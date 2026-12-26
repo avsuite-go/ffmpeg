@@ -9,7 +9,7 @@ get() { # URL-name, bytes, output
   [[ -s $3 ]] || curl -sSL --retry 3 "https://media.xiph.org/video/derf/y4m/$1.y4m" | head -c "$2" > "$3" || true; }
 if [[ ! -f done ]]; then
   sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg x265 svt-av1 aom-tools >/dev/null
-  get pedestrian_area_1080p25 189734967 ped.y4m & get in_to_tree_420_720p50 138240000 town.y4m & wait
+  get pedestrian_area_1080p25 189734967 ped.y4m & get old_town_cross_420_720p50 138240000 town.y4m & wait
   E="/usr/bin/ffmpeg -v error -y"; ls -la
   $E -i ped.y4m -frames:v 60 -c:v libx264 -crf 23 ped.h264
   $E -i town.y4m -frames:v 100 -c:v libx264 -b:v 5M town.h264
