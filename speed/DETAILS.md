@@ -53,6 +53,12 @@ Use `hevc_nvenc` for `gpu-hevc.mp4`, and `av1_nvenc` without `-bf 2` for `gpu-av
 
 The originals for the processor are FFmpeg 9.1 with dav1d 1.6.0 and x264, and ImageMagick 7.1.2-39 with OpenMP. They have all of their assembly code. The reference builds for the tests do not have it, so do not use them here. The installed FFmpeg on the laptop is the version N-127043 (September 2026).
 
+## Known causes of large differences
+
+- `picture-lab` on one core is slow because of a fault in the vector build of PictureMagic. When Go interrupts the calculation, the upper halves of the vector registers contain data again, and each change between SSE and AVX instructions is then very slow. With `GODEBUG=asyncpreemptoff=1`, or in a build without vector code, two pictures need 0.7 s and not 7.9 s. The change to Luv and the option `-gamma` have the same problem.
+- The installed FFmpeg on the laptop needs the NVIDIA driver 610.00 or later to write video with the NVIDIA interface.
+- The filters `yadif` and `gblur` of the port use only one core.
+
 ## Limits of the results
 
 - The video for the processor is camera video with 8 Mbit/s. Other video can give a different factor.

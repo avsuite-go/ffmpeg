@@ -84,7 +84,7 @@ func TestDescribe(t *testing.T) {
 		factor float64
 		want   string
 	}{
-		{0, "–"}, {0.5, "🟢 2.0× faster"}, {0.9, "🟢 1.1× faster"}, {0.92, "⚪ same"}, {1.1, "⚪ same"}, {1.2, "🟠 1.2× slower"}, {2, "🔴 2.0× slower"},
+		{0, "–"}, {0.5, "🟢 2.0× faster"}, {0.9, "🟢 1.1× faster"}, {0.92, "⚪ same"}, {1.1, "⚪ same"}, {1.2, "🟠 1.2× slower"}, {1.94, "🟠 1.9× slower"}, {1.96, "🔴 2.0× slower"}, {2, "🔴 2.0× slower"},
 	} {
 		if got := speedText(test.factor); got != test.want {
 			t.Errorf("%v: got %q, want %q", test.factor, got, test.want)

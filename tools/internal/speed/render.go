@@ -58,7 +58,8 @@ var modeTexts = []struct {
 }{
 	{OneCore, "One core", "Each program can use only one processor core."},
 	{AllCores, "Four cores", "Each program can use all four processor cores."},
-	{Graphics, "Graphics card", "The graphics card does the work, and the frames stay in its memory. PictureMagic does not use graphics cards."},
+	{Graphics, "Graphics card", "The graphics card does the work, and the frames stay in its memory. PictureMagic does not use graphics cards. " +
+		"\"Not possible\" shows that the program cannot do the work with this graphics driver."},
 }
 
 // Render writes the dashboard as Markdown.
@@ -198,7 +199,7 @@ func mark(factor float64) string {
 		return markFaster
 	case factor <= sameLimit:
 		return markSame
-	case factor < slowLimit:
+	case math.Round(factor*10)/10 < slowLimit: // The dashboard shows one decimal. The color must agree with it.
 		return markSlower
 	}
 	return markMuchSlower
