@@ -1,0 +1,6 @@
+dxv/dxv-na.nut rgba 1920x1080 1 b1ab8a26 0
+dxv/dxv-wa.nut rgba 1920x1080 1 b1ab8a26 0
+dxv/dxv3-hqna.nut yuv420p 256x256 1 a1dbbb7c 0
+dxv/dxv3-hqwa.nut yuva420p 256x256 1 b629723e 0
+dxv/dxv3-nqna.nut rgba 1920x1080 1 628b9aee 0
+dxv/dxv3-nqwa.nut rgba 1920x1080 1 b1ab8a26 0

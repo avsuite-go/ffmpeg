@@ -1,7 +1,5 @@
 // This file converts the pixels of a TIFF file after their decompression.
 // Copyright (c) 2006 Konstantin Shishkov
-// case TIFF_COPYRIGHT:
-// ADD_METADATA(count, "copyright", NULL);
 //
 // This file is part of ffmpeg-go.
 //

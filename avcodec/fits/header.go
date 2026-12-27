@@ -71,6 +71,13 @@ type Header struct {
 //   - first: true for the first header in the file.
 func NewHeader(first bool) *Header { return &Header{first: first, GroupCount: 1, Scale: 1} }
 
+// NewPacketHeader makes an empty header for a packet with a picture. The packet does not contain the first line.
+func NewPacketHeader() *Header {
+	h := NewHeader(true)
+	h.next = stepBits
+	return h
+}
+
 // split returns the keyword and the value in a line. A text value keeps its quotation marks.
 //
 // Parameters:

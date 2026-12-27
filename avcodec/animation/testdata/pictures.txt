@@ -1,0 +1,10 @@
+anm/intro1.nut pal8 320x200 3 d38a55f7 0
+cdgraphics/brotherjohn.nut pal8 300x216 212 7cba1c21 0
+cdxl/bitline.nut bgr24 162x130 2 32d7be64 0
+cdxl/cat.nut bgr24 160x120 2 36f429ab 0
+cdxl/fruit.nut pal8 128x80 2 587dc78f 0
+cdxl/maku.nut pal8 176x128 2 563fd18a 0
+cdxl/mirage.nut bgr24 176x128 2 1a89d930 0
+flic/fli-engines.nut pal8 320x200 4 c2026b34 0
+flic/intel.nut pal8 320x200 4 c611f303 0
+flic/jj00c2.nut pal8 640x480 2 7f27723f 0
