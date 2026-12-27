@@ -13,7 +13,6 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"math"
 	"os"
@@ -25,48 +24,11 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/gpu/nvidia/internal/driver"
 	"github.com/avsuite-go/ffmpeg/gpu/nvidia/internal/fakedriver"
-	"github.com/avsuite-go/ffmpeg/internal/ffmpeg"
+	"github.com/avsuite-go/ffmpeg/internal/commandtest"
 )
 
 // envSamples is the environment variable with a directory of video files for the test on a graphics card.
 const envSamples = "NVIDIA_TEST_SAMPLES"
-
-// convert runs the ffmpeg command. The results are its messages and an error if the exit code is not zero.
-//
-// Parameters:
-//   - arguments: the arguments with a space between them. IN and OUT are the names of the files.
-//   - in, out: the files.
-func convert(arguments, in, out string) (messages string, err error) {
-	words := []string{"-y"}
-	for _, word := range strings.Fields(arguments) {
-		switch word {
-		case "IN":
-			word = in
-		case "OUT":
-			word = out
-		}
-		words = append(words, word)
-	}
-	var text bytes.Buffer
-	if code := ffmpeg.Run(words, &text, &text); code != 0 {
-		err = fmt.Errorf("the exit code is %d", code)
-	}
-	return text.String(), err
-}
-
-// mustConvert is convert for a command that must have no error.
-//
-// Parameters:
-//   - t: the current test.
-//   - arguments, in, out: refer to convert.
-func mustConvert(t *testing.T, arguments, in, out string) (messages string) {
-	t.Helper()
-	messages, err := convert(arguments, in, out)
-	if err != nil {
-		t.Fatalf("%s: %v\n%s", arguments, err, messages)
-	}
-	return messages
-}
 
 // pictures is the number of pictures in the streams of the tests.
 const pictures = 12
@@ -108,14 +70,14 @@ func TestFakeCard(t *testing.T) {
 			if size == "" {
 				size = "64x48"
 			}
-			mustConvert(t, fmt.Sprintf("-f lavfi -i testsrc2=size=%s:rate=25 -frames:v %d -pix_fmt yuv420p %s OUT", size, pictures, test.encoder), "", file)
+			commandtest.MustConvert(t, fmt.Sprintf("-f lavfi -i testsrc2=size=%s:rate=25 -frames:v %d -pix_fmt yuv420p %s OUT", size, pictures, test.encoder), "", file)
 
 			before, after := "", test.reference
 			if strings.HasPrefix(after, "-stream_loop") {
 				before, after = after, ""
 			}
-			mustConvert(t, before+" -i IN "+after+" -pix_fmt yuv420p -f framemd5 OUT", file, want)
-			messages := mustConvert(t, test.input+" -i IN "+test.output+" -pix_fmt yuv420p -f framemd5 OUT", file, got)
+			commandtest.MustConvert(t, before+" -i IN "+after+" -pix_fmt yuv420p -f framemd5 OUT", file, want)
+			messages := commandtest.MustConvert(t, test.input+" -i IN "+test.output+" -pix_fmt yuv420p -f framemd5 OUT", file, got)
 			if err := card.Leaks(); err != nil {
 				t.Error(err)
 			}
@@ -125,7 +87,7 @@ func TestFakeCard(t *testing.T) {
 			if !strings.Contains(messages, test.message) {
 				t.Errorf("the messages do not have the text %q\n%s", test.message, messages)
 			}
-			compare(t, got, want)
+			commandtest.Compare(t, got, want)
 		})
 	}
 }
@@ -152,17 +114,17 @@ func TestFakeEncoder(t *testing.T) {
 			card := fakedriver.Install()
 			dir := t.TempDir()
 			file, want, got := filepath.Join(dir, "in.mkv"), filepath.Join(dir, "want"), filepath.Join(dir, "got")
-			mustConvert(t, "-f lavfi -i testsrc2=size=64x48:rate=25 -frames:v 40 -pix_fmt yuv420p -c:v mpeg2video OUT", "", file)
+			commandtest.MustConvert(t, "-f lavfi -i testsrc2=size=64x48:rate=25 -frames:v 40 -pix_fmt yuv420p -c:v mpeg2video OUT", "", file)
 			filters := strings.TrimSuffix(test.filters, ",hwupload")
 			if filters == "" {
 				filters = "null"
 			}
-			mustConvert(t, "-i IN -vf "+filters+" -pix_fmt "+test.pixels+" -f framemd5 OUT", file, want)
+			commandtest.MustConvert(t, "-i IN -vf "+filters+" -pix_fmt "+test.pixels+" -f framemd5 OUT", file, want)
 			card.Decoded = 0
 			if test.filters != "" {
 				test.filters = "-vf " + test.filters
 			}
-			messages := mustConvert(t, test.input+" -i IN "+test.filters+" -c:v "+test.encoder+" -f framemd5 OUT", file, got)
+			messages := commandtest.MustConvert(t, test.input+" -i IN "+test.filters+" -c:v "+test.encoder+" -f framemd5 OUT", file, got)
 			if err := card.Leaks(); err != nil {
 				t.Error(err)
 			}
@@ -231,11 +193,11 @@ func TestFakeScale(t *testing.T) {
 				filters = strings.Replace(filters, "hwupload_cuda", "hwupload_cuda,crop=48:36:8:6", 1)
 				usual = strings.Replace(usual, "scale", "crop=48:36:8:6,scale", 1)
 			}
-			messages := mustConvert(t, "-f lavfi -i testsrc2=size=64x48:rate=25 -frames:v 2 -lavfi [0:v]"+filters+"[a];[0:v]"+usual+"[b];[a][b]psnr -f null -", "", "")
+			messages := commandtest.MustConvert(t, "-f lavfi -i testsrc2=size=64x48:rate=25 -frames:v 2 -lavfi [0:v]"+filters+"[a];[0:v]"+usual+"[b];[a][b]psnr -f null -", "", "")
 			if err := card.Leaks(); err != nil {
 				t.Error(err)
 			}
-			if quality := psnr(t, messages); quality < test.quality {
+			if quality := commandtest.PSNR(t, messages); quality < test.quality {
 				t.Errorf("%.2f dB instead of %.2f dB\n%s", quality, test.quality, messages)
 			}
 		})
@@ -254,7 +216,7 @@ func TestScaleErrors(t *testing.T) {
 		{"format=nv12,hwupload_cuda=device=7", "invalid device ordinal"},
 	} {
 		card := fakedriver.Install()
-		messages, err := convert("-f lavfi -i testsrc2=size=64x48 -frames:v 1 -vf "+test.filters+" -f null -", "", "")
+		messages, err := commandtest.Convert("-f lavfi -i testsrc2=size=64x48 -frames:v 1 -vf "+test.filters+" -f null -", "", "")
 		if err == nil || !strings.Contains(messages, test.message) {
 			t.Errorf("%s: the messages do not have the text %q\n%s", test.filters, test.message, messages)
 		}
@@ -262,20 +224,6 @@ func TestScaleErrors(t *testing.T) {
 			t.Errorf("%s: %v", test.filters, err)
 		}
 	}
-}
-
-// psnr reads the result of the filter psnr.
-//
-// Parameters:
-//   - t: the current test.
-//   - messages: the messages of the program.
-func psnr(t *testing.T, messages string) (quality float64) {
-	t.Helper()
-	_, text, _ := strings.Cut(messages, "average:")
-	if _, err := fmt.Sscan(strings.Fields(text + " none")[0], &quality); err != nil {
-		t.Fatalf("no result: %v\n%s", err, messages)
-	}
-	return quality
 }
 
 // TestGraphicsScale changes frames with the graphics card of the computer, and compares them with those of the simulated card.
@@ -288,15 +236,15 @@ func TestGraphicsScale(t *testing.T) {
 			command := "-f lavfi -i testsrc2=size=64x48:rate=25 -frames:v 3 -vf " + scaleFilters(test.format, test.options) + " -f framemd5 OUT"
 			useGraphicsCard(t)
 			start := time.Now()
-			mustConvert(t, command, "", got)
+			commandtest.MustConvert(t, command, "", got)
 			t.Logf("%.3f s", time.Since(start).Seconds())
 			fakedriver.Install()
-			mustConvert(t, command, "", want)
+			commandtest.MustConvert(t, command, "", want)
 			if test.name == "direct Lanczos" || test.name == "direct bilinear" {
 				t.Log("there is no comparison: the card has a different precision for these instructions")
 				return
 			}
-			compare(t, got, want)
+			commandtest.Compare(t, got, want)
 		})
 	}
 }
@@ -321,33 +269,6 @@ func pictureHashes(t *testing.T, path string) (hashes []string) {
 	return hashes
 }
 
-// compare compares two files.
-//
-// Parameters:
-//   - t: the current test.
-//   - got, want: the files.
-func compare(t *testing.T, got, want string) {
-	t.Helper()
-	texts := [2]string{}
-	for i, path := range []string{got, want} {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		texts[i] = string(data)
-	}
-	if texts[0] == texts[1] {
-		return
-	}
-	a, b := strings.Split(texts[0], "\n"), strings.Split(texts[1], "\n")
-	for i := range min(len(a), len(b)) {
-		if a[i] != b[i] {
-			t.Fatalf("%d lines instead of %d, and line %d is\n%s\ninstead of\n%s", len(a), len(b), i+1, a[i], b[i])
-		}
-	}
-	t.Fatalf("%d lines instead of %d", len(a), len(b))
-}
-
 // TestErrors examines the messages for incorrect options.
 func TestErrors(t *testing.T) {
 	for _, test := range []struct{ arguments, message string }{
@@ -360,8 +281,8 @@ func TestErrors(t *testing.T) {
 		card := fakedriver.Install()
 		dir := t.TempDir()
 		file := filepath.Join(dir, "in.mkv")
-		mustConvert(t, "-f lavfi -i testsrc2=size=64x48 -frames:v 1 -pix_fmt yuv420p -c:v mpeg4 OUT", "", file)
-		messages, _ := convert(test.arguments+" -i IN -f framemd5 OUT", file, filepath.Join(dir, "out"))
+		commandtest.MustConvert(t, "-f lavfi -i testsrc2=size=64x48 -frames:v 1 -pix_fmt yuv420p -c:v mpeg4 OUT", "", file)
+		messages, _ := commandtest.Convert(test.arguments+" -i IN -f framemd5 OUT", file, filepath.Join(dir, "out"))
 		if !strings.Contains(messages, test.message) {
 			t.Errorf("%s: the messages do not have the text %q\n%s", test.arguments, test.message, messages)
 		}
@@ -403,37 +324,9 @@ var different = map[string]string{
 }
 
 // TestGraphicsCard decodes all files in the directory of envSamples with the graphics card of the computer, and compares the
-// pictures with the usual decoder. Each picture must be the same, but not for the files in the list different.
+// pictures with the usual decoder.
 func TestGraphicsCard(t *testing.T) {
-	dir := useGraphicsCard(t)
-	files, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, file := range files {
-		t.Run(file.Name(), func(t *testing.T) {
-			in := filepath.Join(dir, file.Name())
-			out := t.TempDir()
-			got, want := filepath.Join(out, "got"), filepath.Join(out, "want")
-			// The formats of the card have the same samples as these planar formats.
-			const output = " -i IN -map 0:v:0 -fps_mode passthrough -vf format=yuv420p|yuv420p10le|yuv420p12le|yuv444p|yuv444p10le|yuv444p12le -f framemd5 OUT"
-			start := time.Now()
-			messages := mustConvert(t, "-hwaccel cuda -hwaccel_output_format cuda -i IN -map 0:v:0 -fps_mode passthrough -c:v wrapped_avframe -f null -", in, "")
-			inCard := time.Since(start)
-			if strings.Contains(messages, "in this program does it") {
-				t.Skipf("the card does not support this stream\n%s", messages)
-			}
-			mustConvert(t, "-hwaccel cuda"+output, in, got)
-			start = time.Now()
-			mustConvert(t, strings.TrimSpace(output), in, want)
-			t.Logf("%.2f s with the card, %.2f s with the usual decoder and the checksums", inCard.Seconds(), time.Since(start).Seconds())
-			if reason := different[file.Name()]; reason != "" {
-				t.Logf("there is no comparison: %s", reason)
-				return
-			}
-			compare(t, got, want)
-		})
-	}
+	commandtest.CompareDecoders(t, useGraphicsCard(t), "-hwaccel cuda", "cuda", different)
 }
 
 // TestGraphicsEncoder codes pictures with the graphics card of the computer, decodes them with the usual decoder, and compares
@@ -488,7 +381,7 @@ func TestGraphicsEncoder(t *testing.T) {
 				test.pixels = "yuv420p"
 			}
 			start := time.Now()
-			messages, err := convert(fmt.Sprintf("%s%s -vf %snull -frames:v %d -c:v %s OUT", test.input, source, test.filters, cardPictures, test.encoder), "", file)
+			messages, err := commandtest.Convert(fmt.Sprintf("%s%s -vf %snull -frames:v %d -c:v %s OUT", test.input, source, test.filters, cardPictures, test.encoder), "", file)
 			if err != nil && strings.Contains(messages, "not support") {
 				t.Skipf("the card does not support this\n%s", messages)
 			} else if err != nil {
@@ -498,9 +391,9 @@ func TestGraphicsEncoder(t *testing.T) {
 
 			// The conversion to the format of the encoder is not a part of the measurement.
 			reference := strings.Replace(test.filters, "hwupload,", "", 1)
-			messages = mustConvert(t, fmt.Sprintf("-i IN%s -lavfi [1:v]%sformat=%[3]s,trim=end_frame=%[4]d,settb=1/25[b];[0:v]format=%[3]s,settb=1/25[a];[a][b]psnr -f null -",
+			messages = commandtest.MustConvert(t, fmt.Sprintf("-i IN%s -lavfi [1:v]%sformat=%[3]s,trim=end_frame=%[4]d,settb=1/25[b];[0:v]format=%[3]s,settb=1/25[a];[a][b]psnr -f null -",
 				source, reference, test.pixels, cardPictures), file, "")
-			quality := psnr(t, messages)
+			quality := commandtest.PSNR(t, messages)
 			times := pictureHashes(t, mustHash(t, file))
 			t.Logf("%.2f dB, %.2f s, %d pictures", quality, spent.Seconds(), len(times))
 			if quality < test.quality || len(times) != cardPictures {
@@ -521,6 +414,6 @@ const cardPictures = 60
 func mustHash(t *testing.T, file string) string {
 	t.Helper()
 	hashes := file + ".md5"
-	mustConvert(t, "-i IN -fps_mode passthrough -f framemd5 OUT", file, hashes)
+	commandtest.MustConvert(t, "-i IN -fps_mode passthrough -f framemd5 OUT", file, hashes)
 	return hashes
 }

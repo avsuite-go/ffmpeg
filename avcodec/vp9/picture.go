@@ -94,10 +94,20 @@ type picture struct {
 	format
 	samples
 	buffer   *avutil.Buffer
-	strides  [3]int       // In samples.
-	motion   []motion     // For each unit of 8x8 samples.
-	segments []uint8      // For each unit of 8x8 samples.
-	frame    avutil.Frame // The properties for the user.
+	strides  [3]int        // In samples.
+	motion   []motion      // For each unit of 8x8 samples.
+	segments []uint8       // For each unit of 8x8 samples.
+	frame    avutil.Frame  // The properties for the user.
+	surface  *avutil.Frame // The frame from an engine, or nil. It replaces the frame and the buffer.
+}
+
+// release gives back the memory of the samples.
+func (p *picture) release() {
+	p.buffer.Release()
+	if p.surface != nil {
+		p.surface.Release()
+	}
+	p.buffer, p.surface = nil, nil
 }
 
 // squares returns the number of squares with 64x64 samples in each direction.

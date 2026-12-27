@@ -20,6 +20,7 @@ package av1
 import (
 	"fmt"
 
+	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
 	"github.com/avsuite-go/ffmpeg/avutil"
 )
@@ -74,6 +75,11 @@ func ParseSequence(payload []byte) (Sequence, error) {
 	if c.Position() != bitLength(payload) {
 		return Sequence{}, fmt.Errorf("the size of the AV1 sequence header is not correct: %w", avutil.ErrInvalidData)
 	}
+	return raw.sequence(), nil
+}
+
+// sequence returns the part of the header that describes the format of the video.
+func (raw *RawSequenceHeader) sequence() Sequence {
 	color := &raw.ColorConfig
 	s := Sequence{
 		Profile: uint8(raw.SeqProfile), Level: uint8(raw.SeqLevelIdx[0]), BitDepth: uint8(color.bitDepth()),
@@ -86,7 +92,49 @@ func ParseSequence(payload []byte) (Sequence, error) {
 	if raw.SeqTier[0] {
 		s.Tier = 1
 	}
-	return s, nil
+	return s
+}
+
+// PixelFormat returns the format of the pictures.
+//
+// Parameters:
+//   - isRGB: true if the planes contain green, blue and red.
+func (s *Sequence) PixelFormat(isRGB bool) avutil.PixelFormat {
+	formats := [3]avutil.PixelFormat{avutil.PixelFormatYUV420P, avutil.PixelFormatYUV420P10LE, avutil.PixelFormatYUV420P12LE}
+	switch {
+	case s.Monochrome:
+		formats = [3]avutil.PixelFormat{avutil.PixelFormatGRAY8, avutil.PixelFormatGRAY10LE, avutil.PixelFormatGRAY12LE}
+	case !s.HalfWidth && isRGB:
+		formats = [3]avutil.PixelFormat{avutil.PixelFormatGBRP, avutil.PixelFormatGBRP10LE, avutil.PixelFormatGBRP12LE}
+	case !s.HalfWidth:
+		formats = [3]avutil.PixelFormat{avutil.PixelFormatYUV444P, avutil.PixelFormatYUV444P10LE, avutil.PixelFormatYUV444P12LE}
+	case !s.HalfHeight:
+		formats = [3]avutil.PixelFormat{avutil.PixelFormatYUV422P, avutil.PixelFormatYUV422P10LE, avutil.PixelFormatYUV422P12LE}
+	}
+	return formats[(s.BitDepth-8)/2]
+}
+
+// Describe sets the properties of a stream, but not its size.
+//
+// Parameters:
+//   - p: the properties.
+func (s *Sequence) Describe(p *avcodec.Parameters) {
+	p.Profile, p.Level = avcodec.KnownGrade(int(s.Profile)), avcodec.KnownGrade(int(s.Level))
+	switch s.SamplePosition {
+	case cspVertical:
+		p.Color.Location = avutil.ChromaLeft
+	case cspColocated:
+		p.Color.Location = avutil.ChromaTopleft
+	}
+	if s.HasColor {
+		p.Color.Space, p.Color.Primaries, p.Color.Transfer = s.Space, s.Primaries, s.Transfer
+	}
+	p.Color.Range = avutil.RangeLimited
+	isSRGB := s.Primaries == avutil.PrimariesBT709 && s.Transfer == avutil.TransferIEC6196621 && s.Space == avutil.SpaceRGB
+	if s.FullRange || isSRGB {
+		p.Color.Range = avutil.RangeFull
+	}
+	p.PixelFormat = s.PixelFormat(p.Color.Space == avutil.SpaceRGB)
 }
 
 // bitDepth returns the number of bits in a sample.

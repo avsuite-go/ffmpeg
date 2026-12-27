@@ -82,8 +82,11 @@ type decoder struct {
 	isSkipped   bool // The user does not want the picture.
 	time        int64
 
-	packets int      // The number of packets.
-	outputs []output // In the sequence for the user.
+	packets int          // The number of packets.
+	outputs []output     // In the sequence for the user.
+	engine  *engineState // It makes the pixels. It is nil if the decoder does this itself.
+	units   [][]byte     // The slices of the current picture for the engine.
+	first   *RawSlice    // The header of the first slice of the picture.
 	queue   progress.Queue[worker]
 }
 
@@ -93,6 +96,14 @@ type decoder struct {
 //   - stream: the format of the stream.
 //   - options: refer to [settings].
 func newDecoder(stream *avcodec.Parameters, options *avutil.Options) (avcodec.Decoder, error) {
+	return createDecoder(stream, options), nil
+}
+
+// createDecoder is the same as [newDecoder] with the type of the result.
+//
+// Parameters:
+//   - stream, options: the parameters of [newDecoder].
+func createDecoder(stream *avcodec.Parameters, options *avutil.Options) *decoder {
 	d := &decoder{
 		parameters: *stream, settings: readSettings(options), syntax: newSyntax(), setBytes: map[[2]int][]byte{},
 		layouts: map[*RawPPS]*layout{}, recovery: recoveryUnknown, afterEnd: true,
@@ -105,7 +116,7 @@ func newDecoder(stream *avcodec.Parameters, options *avutil.Options) (avcodec.De
 		d.setParameters(s)
 	}
 	d.forAll = slices.Clip(d.messages.common.AttachGlobal(nil))
-	return d, nil
+	return d
 }
 
 // Parameters implements [avcodec.Decoder].
@@ -221,10 +232,15 @@ func (d *decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error)
 	d.vision.Configure(packet.SideData)
 	d.packets++
 	d.time = packet.DTS
-	d.current, d.independent, d.slices, d.isSkipped = nil, nil, nil, false
+	d.current, d.independent, d.slices, d.units, d.isSkipped = nil, nil, nil, d.units[:0], false
 	err := d.readUnits(packet)
-	if d.current != nil {
+	if d.current != nil && d.engine != nil {
+		d.runEngine()
+	} else if d.current != nil {
 		d.startJob()
+	}
+	if failed := d.engine.TakeError(); failed != nil {
+		return failed
 	}
 	return errors.Join(err, d.emit(d.settings.threads-1, emit))
 }
@@ -334,7 +350,7 @@ func (d *decoder) readSlice(unit []byte, packet *avcodec.Packet) error {
 			return invalid("sequence of the slices")
 		}
 		d.independent = independent
-		d.slices = append(d.slices, independent.continueWith(h))
+		d.slices, d.units = append(d.slices, independent.continueWith(h)), append(d.units, unit)
 		return nil
 	}
 
@@ -370,7 +386,7 @@ func (d *decoder) readSlice(unit []byte, packet *avcodec.Packet) error {
 	s.skipsDeblocking = s.skipsDeblocking || s.skipsFilters
 	s.owner = uint16(len(d.current.lists))
 	d.current.lists = append(d.current.lists, *s.referenceLists)
-	d.slices, d.independent = append(d.slices, s), s
+	d.slices, d.units, d.independent = append(d.slices, s), append(d.units, unit), s
 	return nil
 }
 
@@ -424,7 +440,7 @@ func (d *decoder) startPicture(h *RawSlice, pps *RawPPS, layer int, packet *avco
 	if isInstant(kind) {
 		d.buffer.clearReferences()
 	}
-	d.kind, d.layout, d.order = kind, l, 0
+	d.kind, d.layout, d.order, d.first = kind, l, 0, h
 	if !isInstant(kind) {
 		d.order = pictureOrder(d.reference, h.PicOrderCntLsb, l.sps.Log2MaxPicOrderCntLsbMinus4+4, byte(kind))
 	}
@@ -439,6 +455,11 @@ func (d *decoder) startPicture(h *RawSlice, pps *RawPPS, layer int, packet *avco
 
 	if d.buffer.find(int32(d.order), -1, nil) != nil {
 		return invalid("position of a picture")
+	}
+	if d.engine != nil {
+		if err := d.engine.Prepare(l.sps, &d.parameters, known.Format); err != nil {
+			return err
+		}
 	}
 	p := d.newPicture(l)
 	d.current = p
@@ -530,7 +551,12 @@ func (d *decoder) newPicture(l *layout) *picture {
 		d.buffer.pictures = append(d.buffer.pictures, p)
 	}
 	p.release()
-	p.allocate(l)
+	if d.engine == nil {
+		p.allocate(l)
+	} else {
+		p.prepare(l)
+		p.surface = d.engine.NewFrame()
+	}
 	return p
 }
 
@@ -595,12 +621,19 @@ func (d *decoder) show(p *picture, time int64, emit func(*avutil.Frame) error) e
 	if p.discard {
 		return nil
 	}
-	f := p.frame
-	f.PTS = d.times.Guess(f.PTS, time)
-	f.SetBuffer(p.buffer)
+	p.frame.PTS = d.times.Guess(p.frame.PTS, time)
+	var f *avutil.Frame
+	if p.surface != nil {
+		f = p.surface.Share()
+		f.CopyProperties(&p.frame)
+	} else {
+		shown := p.frame
+		f = &shown
+		f.SetBuffer(p.buffer)
+	}
 	if d.settings.crop {
 		f.ApplyCrop(d.settings.unaligned)
 	}
 	defer f.Release()
-	return emit(&f)
+	return emit(f)
 }

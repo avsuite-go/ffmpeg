@@ -46,6 +46,7 @@ type decoder struct {
 	work       work
 	models     [4]model
 	times      avcodec.TimeGuesser
+	engine     *engineState // Makes the pixels, or nil.
 
 	references [8]*picture
 	previous   *picture   // The last decoded frame, if the current frame can use its vectors.
@@ -60,6 +61,14 @@ type decoder struct {
 //   - options: threads is the number of blocks that the decoder decodes at the same time. The value 1 stops all other threads.
 //     With a larger value, the decoder uses one thread for each column of tiles and one thread for the loop filter.
 func newDecoder(stream *avcodec.Parameters, options *avutil.Options) (avcodec.Decoder, error) {
+	return createDecoder(stream, options)
+}
+
+// createDecoder makes a decoder without an engine.
+//
+// Parameters:
+//   - stream, options: refer to newDecoder.
+func createDecoder(stream *avcodec.Parameters, options *avutil.Options) (*decoder, error) {
 	reader, err := cbs.NewStream(avcodec.VP9)
 	if err != nil {
 		return nil, err
@@ -109,8 +118,12 @@ func (d *decoder) show(p *picture, packet *avcodec.Packet, emit func(*avutil.Fra
 		return nil
 	}
 	f := p.frame
+	if p.surface != nil {
+		f = *p.surface.Share()
+	} else {
+		f.SetBuffer(p.buffer)
+	}
 	f.PTS = d.times.Guess(packet.PTS, packet.DTS)
-	f.SetBuffer(p.buffer)
 	defer f.Release()
 	return emit(&f)
 }
@@ -146,9 +159,40 @@ func (d *decoder) decodeFrame(packet *avcodec.Packet) (*picture, error) {
 	if err != nil {
 		return nil, err
 	}
+	if d.engine != nil {
+		err = d.runEngine(units[0].Data, raw, f, packet)
+	} else {
+		err = d.decodePixels(raw, f, packet, last, retainSegments)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range d.references {
+		if h.refresh>>uint(i)&1 != 0 {
+			d.references[i] = w.picture
+		}
+	}
+	if h.hidden {
+		return nil, nil
+	}
+	return w.picture, nil
+}
+
+// decodePixels decodes the frame after the first part of the header.
+//
+// Parameters:
+//   - raw: the elements in the stream.
+//   - f: the format of the frame.
+//   - packet: the packet with the frame.
+//   - last: the previous frame.
+//   - retainSegments: the last map of segments stays valid if the size does not change.
+func (d *decoder) decodePixels(raw *vpx.RawVP9Frame, f format, packet *avcodec.Packet, last *picture, retainSegments bool) error {
+	w := &d.work
+	h := &w.header
 	coder, ok := vpx.NewCoder(raw.Data, raw.HeaderSizeInBytes)
 	if !ok || raw.HeaderSizeInBytes > len(raw.Data) || coder.Bit(128) {
-		return nil, invalid("header")
+		return invalid("header")
 	}
 	h.readModel(&coder, &d.models[raw.FrameContextIdx], &w.used)
 
@@ -168,24 +212,15 @@ func (d *decoder) decodeFrame(packet *avcodec.Packet) (*picture, error) {
 	}
 	total, err := w.decode(raw.Data[raw.HeaderSizeInBytes:])
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if h.keepsModel && !h.parallel {
 		d.models[h.model].adapt(h, &w.used.probabilities, total)
 	}
 	if w.hasInvalidReference() {
-		return nil, invalid("size of a reference")
+		return invalid("size of a reference")
 	}
-
-	for i := range d.references {
-		if h.refresh>>uint(i)&1 != 0 {
-			d.references[i] = w.picture
-		}
-	}
-	if h.hidden {
-		return nil, nil
-	}
-	return w.picture, nil
+	return nil
 }
 
 // readHeader reads the first part of the header of a frame, and prepares the references and the probabilities. It returns the
@@ -300,8 +335,7 @@ func (d *decoder) newPicture(f format, packet *avcodec.Packet) *picture {
 	var p *picture
 	for _, old := range d.pictures {
 		if !inUse[old] {
-			old.buffer.Release()
-			old.buffer = nil
+			old.release()
 			p = old
 		}
 	}
@@ -309,13 +343,20 @@ func (d *decoder) newPicture(f format, packet *avcodec.Packet) *picture {
 		p = &picture{}
 		d.pictures = append(d.pictures, p)
 	}
-	p.allocate(f)
-	h := &d.work.header
-	p.frame.Duration, p.frame.Key, p.frame.Picture = packet.Duration, h.key, avutil.PictureP
-	if h.withoutMotion() {
-		p.frame.Picture = avutil.PictureI
+	frame := &p.frame
+	if d.engine != nil {
+		p.format, p.surface = f, d.engine.NewFrame()
+		frame = p.surface
+		frame.Width, frame.Height = f.width, f.height // The pool can have larger frames.
+	} else {
+		p.allocate(f)
 	}
-	p.frame.SampleAspect, p.frame.Color = d.parameters.SampleAspect, d.parameters.Color
+	h := &d.work.header
+	frame.Duration, frame.Key, frame.Picture = packet.Duration, h.key, avutil.PictureP
+	if h.withoutMotion() {
+		frame.Picture = avutil.PictureI
+	}
+	frame.SampleAspect, frame.Color = d.parameters.SampleAspect, d.parameters.Color
 	return p
 }
 

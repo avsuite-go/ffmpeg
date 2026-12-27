@@ -49,6 +49,7 @@ type pictureFormat struct {
 // picture is a frame or two fields.
 type picture struct {
 	pictureFormat
+	surface *avutil.Frame // The samples in a device. It is nil if the samples are in the buffer.
 	buffer  *avutil.Buffer
 	id      int32 // Pictures with the same samples have the same number.
 	planes  [3][]byte
@@ -148,6 +149,9 @@ func (p *picture) allocate(id int32) {
 // Parameters:
 //   - first: the first plane.
 func (p *picture) fillGray(first int) {
+	if p.surface != nil {
+		return
+	}
 	for plane := first; plane < 3; plane++ {
 		if p.depth == 8 {
 			intra.Fill(p.bytes[plane], 0, 0, len(p.bytes[plane]), 1, 128)
@@ -163,7 +167,11 @@ func (p *picture) fillGray(first int) {
 //   - other: the other picture.
 func (p *picture) share(other *picture) {
 	p.release()
-	p.buffer, p.id = other.buffer.Retain(), other.id
+	if p.id = other.id; other.surface != nil {
+		p.surface = other.surface.Share()
+		return
+	}
+	p.buffer = other.buffer.Retain()
 	p.planes, p.strides, p.bytes, p.words = other.planes, other.strides, other.bytes, other.words
 	p.ready = other.ready
 }
@@ -173,6 +181,10 @@ func (p *picture) release() {
 	if p.buffer != nil {
 		p.buffer.Release()
 		p.buffer = nil
+	}
+	if p.surface != nil {
+		p.surface.Release()
+		p.surface = nil
 	}
 }
 

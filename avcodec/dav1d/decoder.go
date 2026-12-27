@@ -18,8 +18,6 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avcodec/av1"
-	"github.com/avsuite-go/ffmpeg/avcodec/dovi"
-	"github.com/avsuite-go/ffmpeg/avcodec/sei"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/progress"
 )
@@ -83,9 +81,7 @@ type output struct {
 	isShown  bool
 	isLast   bool // The frame is in the highest spatial layer.
 	unit     int  // The number of the temporal unit.
-	messages sei.Messages
-	forAll   avutil.FrameDataList
-	vision   *dovi.Metadata // The metadata of Dolby Vision, or nil.
+	metadata av1.FrameInformation
 	time     int64
 	duration int64
 	discard  bool
@@ -106,11 +102,8 @@ type decoder struct {
 
 	header   *frameHeader // The header of the current frame. The value is nil if the current frame is complete.
 	groups   []tileGroup
-	tiles    int                  // The number of tiles in groups.
-	messages sei.Messages         // The messages for the next frame.
-	forAll   avutil.FrameDataList // The information for all subsequent frames.
-	tracker  *dovi.Tracker        // Reads the metadata of Dolby Vision.
-	vision   *dovi.Metadata       // This metadata for the next frame, or nil.
+	tiles    int // The number of tiles in groups.
+	metadata av1.Information
 
 	unit         int // The number of the temporal unit.
 	unitSpatial  int // The smallest spatial layer that can come next in the temporal unit.
@@ -130,8 +123,7 @@ type decoder struct {
 //   - stream: the format of the stream.
 //   - options: refer to DETAILS.md.
 func newDecoder(stream *avcodec.Parameters, options *avutil.Options) (avcodec.Decoder, error) {
-	d := &decoder{parameters: *stream, settings: readSettings(options), unitTime: avutil.NoTimestamp}
-	d.tracker = dovi.NewTracker(stream.SideData, 10) // The profile 10 is the usual one for AV1.
+	d := &decoder{parameters: *stream, settings: readSettings(options), unitTime: avutil.NoTimestamp, metadata: av1.NewInformation(stream)}
 	data := stream.Extradata
 	if len(data) > 0 && data[0]&0x80 != 0 {
 		data = data[min(len(data), 4):] // These bytes are the start of the record in an MP4 file.
@@ -160,43 +152,14 @@ func (d *decoder) Parameters() *avcodec.Parameters { return &d.parameters }
 // Parameters:
 //   - s: the sequence header.
 func (d *decoder) describe(s *sequenceHeader) {
-	p, point := &d.parameters, &s.operatingPoints[0]
-	p.Profile, p.Level = avcodec.KnownGrade(s.profile), avcodec.KnownGrade((point.level-2)<<2|point.minor)
-	switch s.position {
-	case 1:
-		p.Color.Location = avutil.ChromaLeft
-	case 2:
-		p.Color.Location = avutil.ChromaTopleft
+	point := &s.operatingPoints[0]
+	format := av1.Sequence{
+		Profile: uint8(s.profile), Level: uint8((point.level-2)<<2 | point.minor), BitDepth: uint8(s.depth), Monochrome: s.monochrome,
+		HalfWidth: s.smallX, HalfHeight: s.smallY, SamplePosition: uint8(s.position), HasColor: s.hasColor,
+		Primaries: avutil.FromColorCode[avutil.ColorPrimaries](s.primaries), Transfer: avutil.FromColorCode[avutil.ColorTransfer](s.transfer),
+		Space: avutil.FromColorCode[avutil.ColorSpace](s.matrix), FullRange: s.fullRange,
 	}
-	if s.hasColor {
-		p.Color.Space = avutil.FromColorCode[avutil.ColorSpace](s.matrix)
-		p.Color.Primaries = avutil.FromColorCode[avutil.ColorPrimaries](s.primaries)
-		p.Color.Transfer = avutil.FromColorCode[avutil.ColorTransfer](s.transfer)
-	}
-	p.Color.Range = avutil.RangeLimited
-	if s.fullRange {
-		p.Color.Range = avutil.RangeFull
-	}
-	p.PixelFormat = s.pixelFormat(p.Color.Space == avutil.SpaceRGB)
-}
-
-// pixelFormat returns the format of the pictures.
-//
-// Parameters:
-//   - isRGB: true if the planes contain green, blue and red.
-func (s *sequenceHeader) pixelFormat(isRGB bool) avutil.PixelFormat {
-	formats := [3]avutil.PixelFormat{avutil.PixelFormatYUV420P, avutil.PixelFormatYUV420P10LE, avutil.PixelFormatYUV420P12LE}
-	switch {
-	case s.monochrome:
-		formats = [3]avutil.PixelFormat{avutil.PixelFormatGRAY8, avutil.PixelFormatGRAY10LE, avutil.PixelFormatGRAY12LE}
-	case !s.smallX && isRGB:
-		formats = [3]avutil.PixelFormat{avutil.PixelFormatGBRP, avutil.PixelFormatGBRP10LE, avutil.PixelFormatGBRP12LE}
-	case !s.smallX:
-		formats = [3]avutil.PixelFormat{avutil.PixelFormatYUV444P, avutil.PixelFormatYUV444P10LE, avutil.PixelFormatYUV444P12LE}
-	case !s.smallY:
-		formats = [3]avutil.PixelFormat{avutil.PixelFormatYUV422P, avutil.PixelFormatYUV422P10LE, avutil.PixelFormatYUV422P12LE}
-	}
-	return formats[(s.depth-8)/2]
+	format.Describe(&d.parameters)
 }
 
 // Decode implements [avcodec.Decoder].
@@ -252,7 +215,7 @@ func (d *decoder) readUnit(u *av1.Unit, packet *avcodec.Packet) error {
 		d.unit++
 		d.unitSpatial, d.hasDelimiter = 0, true
 	case av1.Metadata:
-		return d.readMetadata(r, u.Payload)
+		return d.metadata.Read(u.Payload)
 	case av1.RedundantFrameHeader, av1.FrameHeader, av1.Frame:
 		if u.Type == av1.RedundantFrameHeader && d.header != nil {
 			return nil
@@ -293,7 +256,7 @@ func (d *decoder) readSequence(r *headerReader) error {
 	d.last = lastLayer(d.layers)
 	if d.sequence != nil && !d.sequence.isSameSequence(s) {
 		d.dropIncomplete()
-		d.forAll = nil
+		d.metadata.Forget()
 		for i := range d.stored {
 			d.store(i, nil, nil)
 		}
@@ -452,8 +415,7 @@ func (d *decoder) newOutput(p *picture, h *frameHeader, packet *avcodec.Packet) 
 		discard: packet.Discard,
 	}
 	if h.isShown || h.showsStored {
-		o.messages, o.forAll, o.vision = d.messages, d.forAll, d.vision
-		d.messages, d.vision = sei.Messages{}, nil
+		o.metadata = d.metadata.Take()
 	}
 	d.queue = append(d.queue, o)
 	return o
@@ -480,60 +442,6 @@ func (d *decoder) showStored(packet *avcodec.Packet) error {
 		for i := range d.stored {
 			if i != h.stored {
 				d.store(i, stored, p)
-			}
-		}
-	}
-	return nil
-}
-
-// readMetadata reads information about the colors of the stream.
-//
-// Parameters:
-//   - r: the reader.
-//   - payload: the same data.
-func (d *decoder) readMetadata(r *headerReader, payload []byte) error {
-	const (
-		contentLight     = 1
-		masteringDisplay = 2
-		registered       = 4
-	)
-	kind := r.LEB128()
-	if r.isShort() {
-		return errTruncated
-	}
-	switch kind {
-	case contentLight:
-		light := avcodec.ContentLight{Max: r.Bits(16), MaxAverage: r.Bits(16)}
-		if r.Flag(); r.isShort() {
-			return errTruncated
-		}
-		d.forAll = avutil.SetFrameData(d.forAll, avcodec.FrameContentLight{ContentLight: light})
-	case masteringDisplay:
-		position := func() avcodec.SideRational { return avcodec.SideRational{Num: int32(r.Bits(16)), Den: 1 << 16} }
-		m := avcodec.MasteringDisplay{HasPrimaries: 1, HasLuminance: 1}
-		for i := range m.Primaries {
-			m.Primaries[i] = [2]avcodec.SideRational{position(), position()}
-		}
-		m.WhitePoint = [2]avcodec.SideRational{position(), position()}
-		m.MaxLuminance = avcodec.SideRational{Num: int32(r.Bits(32)), Den: 1 << 8}
-		m.MinLuminance = avcodec.SideRational{Num: int32(r.Bits(32)), Den: 1 << 14}
-		if r.Flag(); r.isShort() {
-			return errTruncated
-		}
-		// The list of the user starts with this information.
-		others := avutil.RemoveFrameData[avcodec.FrameMasteringDisplay](d.forAll)
-		d.forAll = append(avutil.FrameDataList{avcodec.FrameMasteringDisplay{MasteringDisplay: m}}, others...)
-	case registered:
-		// A bit with the value 1 is after the message.
-		data := payload[r.Position()/8:]
-		for len(data) > 0 && data[len(data)-1] == 0 {
-			data = data[:len(data)-1]
-		}
-		if len(data) > 1 && data[len(data)-1] == 0x80 {
-			data = data[:len(data)-1]
-			d.messages.AddRegistered(data)
-			if rpu, ok := bytes.CutPrefix(data, dolbyCode); ok && d.tracker.Read(rpu) {
-				d.vision = d.tracker.Last()
 			}
 		}
 	}
@@ -624,11 +532,7 @@ func (d *decoder) show(o *output, emit func(*avutil.Frame) error) error {
 	f.PTS, f.Duration, f.Key = d.times.Guess(o.time, o.time), o.duration, h.kind == frameKey
 	f.SampleAspect, f.Color = s.SampleAspect, s.Color
 	f.Picture = [4]avutil.PictureType{avutil.PictureI, avutil.PictureP, avutil.PictureI, avutil.PictureSP}[h.kind]
-	f.SideData = o.forAll
-	o.messages.Attach(&f)
-	if o.vision != nil {
-		f.SideData = append(f.SideData, o.vision)
-	}
+	o.metadata.Attach(&f)
 	f.SetBuffer(p.buffer)
 	defer f.Release()
 	return emit(&f)
@@ -636,6 +540,3 @@ func (d *decoder) show(o *output, emit func(*avutil.Frame) error) error {
 
 // errFrameData shows that the data of a frame is not correct.
 var errFrameData = errors.New("the data of an AV1 frame is incorrect")
-
-// dolbyCode is the start of a registered message that contains an RPU of Dolby Vision.
-var dolbyCode = append([]byte{dovi.CountryUSA}, dovi.ProviderCode...)

@@ -159,6 +159,12 @@ func (f *Frame) ApplyCrop(exact bool) {
 	if c.Left+c.Right >= f.Width || c.Top+c.Bottom >= f.Height {
 		return
 	}
+	if f.surface != nil { // The start of a frame in a device cannot change.
+		f.Crop = Crop{Left: c.Left, Top: c.Top}
+		f.Width -= c.Right
+		f.Height -= c.Bottom
+		return
+	}
 	steps := d.PixelSteps()
 	// column returns the distance in bytes from the start of a row to the first visible sample.
 	column := func(plane int) int {

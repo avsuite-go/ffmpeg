@@ -209,6 +209,7 @@ type SurfaceFormat struct {
 	Format        PixelFormat // The format of the frames, which shows the type of the device.
 	Contents      PixelFormat // The format of the pixels in the device.
 	Width, Height int
+	Use           any // A special use of the frames that only the driver of the device knows, or nil.
 }
 
 // SurfacePool supplies frames in the memory of a device. All frames have the same format. A frame goes back to the pool

@@ -51,6 +51,7 @@ type RawSliceHeader struct {
 	PicOrderCntLsb            int
 	ShortTermRefPicSetSPSFlag bool
 	ShortTermRefPicSet        RawRefPicSet
+	ShortTermRefPicSetSize    int // The number of bits of the set. It is not an element of the syntax.
 	ShortTermRefPicSetIdx     int
 	NumLongTermSPS            int
 	NumLongTermPics           int
@@ -213,7 +214,9 @@ func (h *RawSliceHeader) codePictures(c *cbs.Coder, sps *RawSPS, pps *RawPPS) (c
 	c.Flag("short_term_ref_pic_set_sps_flag", &h.ShortTermRefPicSetSPSFlag)
 	switch sets := sps.ShortTermRefPicSets; {
 	case !h.ShortTermRefPicSetSPSFlag:
+		start := c.Position()
 		set.code(c, sets, true)
+		h.ShortTermRefPicSetSize = c.Position() - start
 	case len(sets) > 1:
 		c.Range(bits.Len(uint(len(sets)-1)), "short_term_ref_pic_set_idx", &h.ShortTermRefPicSetIdx, 0, len(sets)-1)
 		set = &sets[h.ShortTermRefPicSetIdx]

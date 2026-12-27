@@ -22,5 +22,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/gpu/nvidia/cudafilter"
 	_ "github.com/avsuite-go/ffmpeg/gpu/nvidia/cuvid"
 	_ "github.com/avsuite-go/ffmpeg/gpu/nvidia/nvenc"
+	_ "github.com/avsuite-go/ffmpeg/gpu/vulkan/vulkancodec"
+	_ "github.com/avsuite-go/ffmpeg/gpu/vulkan/vulkanfilter"
 	_ "github.com/avsuite-go/ffmpeg/x264/libx264"
 )

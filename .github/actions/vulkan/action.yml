@@ -1,0 +1,19 @@
+name: Test packages with Vulkan
+description: Test Go packages with a Vulkan device that operates on the processor. The Windows programs operate in Wine.
+inputs:
+  packages:
+    description: The packages to test, with a space between them.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes --no-install-recommends wine64 xvfb xauth mesa-vulkan-drivers vulkan-validationlayers
+    - shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+      run: |
+        read -ra packages <<< "$PACKAGES"
+        scripts/test-vulkan.sh "${packages[@]}"
