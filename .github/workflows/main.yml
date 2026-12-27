@@ -41,3 +41,28 @@ jobs:
           reference: "true"
           sox-reference: "true"
           x264-reference: "true"
+
+  plugins:
+    name: Test plugins (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          level: plugins
+      - name: Build all packages, and list the packages that use cgo
+        id: plugins
+        run: |
+          modules=$(go list -m -f '{{.Dir}}/...')
+          go build $modules
+          echo "packages=$(go list -f '{{if .CgoFiles}}{{.ImportPath}}{{end}}' $modules | xargs)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/test
+        with:
+          packages: ${{ steps.plugins.outputs.packages }}
+          reference: "false"
+          sox-reference: ${{ runner.os == 'Linux' }} # The script for the C version is only for Linux.
+          x264-reference: "false"

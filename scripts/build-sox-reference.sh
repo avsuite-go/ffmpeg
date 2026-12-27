@@ -68,11 +68,12 @@ cd "$work/source"
 sed -i 's/ libebur128 / /; s/ libgsm / /' Makefile.am
 sed -i 's, libebur128/Makefile libgsm/Makefile , ,' configure.ac
 # With static libraries, the program does not need other packages. CI does not install them if the program is in the cache.
-sed -i 's/ -lgsm"/ -l:libgsm.a"/; s/ -lpng -lz"/ -l:libpng.a -l:libz.a"/' configure.ac
+sed -i 's/ -lgsm"/ -l:libgsm.a"/; s/ -lpng -lz"/ -l:libpng.a -l:libz.a"/; s/ -lltdl"/ -l:libltdl.a -ldl"/' configure.ac
 autoreconf --install
 
-./configure --prefix="$output" --disable-shared --disable-openmp --without-libltdl --without-magic \
-    --without-fftw --without-ladspa --without-ffmpeg --without-ebur128 \
+./configure --prefix="$output" --disable-shared --disable-openmp --with-libltdl --without-magic \
+    --without-fftw --without-ffmpeg --without-ebur128 \
     CFLAGS="$FLAGS" CPPFLAGS="-I$work/libraries/include" LDFLAGS="-L$work/libraries/lib"
 make -j"$(nproc)" SUBDIRS="libdolbyb lpc10 src"
 install -D src/sox_ng "$output/bin/sox_ng"
+"$output/bin/sox_ng" --help-effect ladspa | grep "module \[plugin\]" >/dev/null # Some options of configure are only requests.

@@ -1,9 +1,18 @@
 # GOEXPERIMENT=simd enables Go's vector package. Without it, the port uses plain Go code.
 export GOEXPERIMENT ?= simd
 export CGO_ENABLED ?= 0
+comma := ,
 # "make ASM=1" adds the assembly code.
 ifeq ($(ASM),1)
-export GOFLAGS += -tags=ffasm
+TAGS := ffasm
+endif
+# "make PLUGINS=1" adds the effects that use plugins of other projects. It needs a C compiler.
+ifeq ($(PLUGINS),1)
+TAGS := $(if $(TAGS),$(TAGS)$(comma))ffplugins
+CGO_ENABLED := 1
+endif
+ifneq ($(TAGS),)
+export GOFLAGS += -tags=$(TAGS)
 endif
 
 MODULES   := $(shell go list -m -f '{{.Dir}}/...')
@@ -11,7 +20,7 @@ REFERENCE := $(CURDIR)/.reference
 SOX       := $(CURDIR)/.reference-sox
 X264      := $(CURDIR)/.reference-x264
 
-.PHONY: build test test-reference test-sox test-x264 bench reference sox-reference x264-reference parity
+.PHONY: build test test-reference test-sox test-plugins test-x264 bench reference sox-reference x264-reference parity
 
 build:
 	go build $(MODULES)
@@ -27,6 +36,10 @@ test-reference: reference
 # Compare the effects with the C version of SoX.
 test-sox: sox-reference
 	SOX_REFERENCE=$(SOX)/bin/sox_ng go test ./sox/... ./sox/dolby/...
+
+# Compare the effects that use plugins with the C version of SoX.
+test-plugins: sox-reference
+	CGO_ENABLED=1 SOX_REFERENCE=$(SOX)/bin/sox_ng go test -tags ffplugins ./sox/effect/ladspa
 
 # Compare the encoder with the C version of x264.
 test-x264: x264-reference
