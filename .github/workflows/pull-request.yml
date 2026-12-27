@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       packages: ${{ steps.affected.outputs.packages }}
+      plugins: ${{ steps.affected.outputs.plugins }}
       reference: ${{ steps.affected.outputs.reference }}
       sox-reference: ${{ steps.affected.outputs.sox_reference }}
       x264-reference: ${{ steps.affected.outputs.x264_reference }}
@@ -33,6 +34,8 @@ jobs:
         run: go run ./tools/cmd/fused $(go list -m -f '{{.Dir}}/...')
       - name: Find AVX-512 instructions in AVX2 code
         run: go run ./tools/cmd/avx2 $(go list -m -f '{{.Dir}}/...')
+      - name: Check that the usual build does not use cgo
+        run: test -z "$(CGO_ENABLED=1 go list -f '{{if .CgoFiles}}{{.ImportPath}}{{end}}' $(go list -m -f '{{.Dir}}/...') | tee /dev/stderr)"
       - name: Check the parity ledger
         run: go run ./tools/cmd/parity check
       - name: Find the affected packages
@@ -69,11 +72,32 @@ jobs:
           sox-reference: ${{ needs.select.outputs.sox-reference }}
           x264-reference: ${{ needs.select.outputs.x264-reference }}
 
+  plugins:
+    name: Test plugins (${{ matrix.runner }})
+    needs: select
+    if: needs.select.outputs.plugins != ''
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          level: plugins
+      - uses: ./.github/actions/test
+        with:
+          packages: ${{ needs.select.outputs.plugins }}
+          reference: "false"
+          sox-reference: ${{ runner.os == 'Linux' }} # The script for the C version is only for Linux.
+          x264-reference: "false"
+
   # The branch rule for main requires this check. A skipped matrix job does not
   # report its expanded names, so this job reports one result for all jobs.
   passed:
     name: CI passed
-    needs: [select, test]
+    needs: [select, test, plugins]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -82,12 +106,11 @@ jobs:
           SELECT: ${{ needs.select.result }}
           TEST: ${{ needs.test.result }}
           PACKAGES: ${{ needs.select.outputs.packages }}
+          PLUGINS: ${{ needs.plugins.result }}
+          PLUGIN_PACKAGES: ${{ needs.select.outputs.plugins }}
         run: |
-          echo "select: $SELECT, test: $TEST"
+          echo "select: $SELECT, test: $TEST, plugins: $PLUGINS"
           test "$SELECT" = success || exit 1
-          # The test job can be skipped only when no package is affected.
-          if test -z "$PACKAGES"; then
-            test "$TEST" = skipped
-          else
-            test "$TEST" = success
-          fi
+          # A test job can be skipped only when no package for it is affected.
+          test "$TEST" = "$(test -z "$PACKAGES" && echo skipped || echo success)" || exit 1
+          test "$PLUGINS" = "$(test -z "$PLUGIN_PACKAGES" && echo skipped || echo success)"

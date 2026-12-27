@@ -141,6 +141,7 @@ func TestErrors(t *testing.T) {
 		"spectrogram -L -R 0:9k", "spectrogram -R 100", "spectrogram -R 9:x", "spectrogram -R 9:8", "spectrogram -w H", "spectrogram -d x",
 		"spectrogram -S x", "spectrogram -S 2", "spectrogram -f 44100", "spectrogram -Z 101", "noiseprof 1 2", "noiseprof testdata/missing/file", "noisered testdata/missing.txt", "noisered testdata/noise.txt 2",
 		"speexdsp 1", "speexdsp -x", "speexdsp -agc 0", "speexdsp -denoise 101", "speexdsp -spf", "speexdsp -spf -agc", "speexdsp -fps x",
+		"ladspa", "ladspa -x", "ladspa testdata/missing",
 	} {
 		args := soxtest.Split(text)[0]
 		chain := soxtest.NewChain(t, soxtest.Case{}, 88200)
