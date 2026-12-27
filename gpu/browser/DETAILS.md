@@ -134,4 +134,23 @@ On the same laptop, we changed a video of 4 seconds from 1920x1080 to 1280x720 a
 
 A software version of WebGPU is slower than the Go scaler: approximately 12 frames in a second against 27 on 4 processor cores. Thus the filters write a message if the browser has only such a version.
 
+The next values are for the filters, in Edge 159 on a laptop with an RTX 5000 Ada. Each value is the mean of 3 runs. If the pixels are in the program, the time includes the copies to and from the browser.
+
+| Filter, frames in a second | Go | WebGPU, pixels in the program | WebGPU, frames in the browser |
+| --- | --- | --- | --- |
+| 1920x1080 to 1280x720 | 9 | 58 | 276 |
+| 1920x1080 to 3840x2160 | 2 | 42 | 187 |
+| Change to RGBA | 25 | 47 | 193 |
+| Blur | 5 | 37 | 248 |
+
+On the same laptop, we changed a video of 4 seconds from 1920x1080 to 1280x720 and wrote it as H.264. The browser encoded the video each time.
+
+| Time in seconds | H.264 input | HEVC input |
+| --- | --- | --- |
+| Go decoder, `scale` | 39.5 | 37.0 |
+| Browser decoder, `scale` | 22.0 | 17.5 |
+| Browser decoder, `scale_webgpu` | 3.9 | 3.9 |
+
+A software version of WebGPU is slower than the Go scaler: approximately 4 frames in a second against 7 on 4 processor cores. Thus the filters write a message if the browser has only such a version.
+
 To measure again, add `-run '^$' -bench .` to the command for the tests.

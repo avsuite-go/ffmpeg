@@ -25,12 +25,13 @@ import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/gpu/nvidia/internal/driver"
+	"github.com/avsuite-go/ffmpeg/gpu/nvidia/internal/fakedriver/ptx"
 )
 
 // alignment is the alignment of the rows in the memory of the card.
 const alignment = 256
 
-// Card is a graphics card for tests. It implements [driver.CUDA], [driver.Video] and [driver.Encoding].
+// Card is a graphics card for tests. It implements [driver.CUDA], [driver.Compute], [driver.Video] and [driver.Encoding].
 type Card struct {
 	// Unsupported makes the card refuse all streams.
 	Unsupported bool
@@ -52,15 +53,19 @@ type Card struct {
 	decoders map[driver.Decoder]*decoder
 	mapped   int
 	sessions int
+	modules  map[driver.Module]map[string]*ptx.Program
+	programs map[driver.Function]*ptx.Program
+	textures map[driver.Texture]*texture
 
 	encoderLeaks int // The number of resources of encoders that were open when the encoder closed.
 }
 
 // Install makes a card and replaces the driver with it.
 func Install() *Card {
-	c := &Card{next: 1 << 20, memory: map[driver.Pointer][]byte{}, parsers: map[driver.Parser]*parser{}, decoders: map[driver.Decoder]*decoder{}}
+	c := &Card{next: 1 << 20, memory: map[driver.Pointer][]byte{}, parsers: map[driver.Parser]*parser{}, decoders: map[driver.Decoder]*decoder{},
+		modules: map[driver.Module]map[string]*ptx.Program{}, programs: map[driver.Function]*ptx.Program{}, textures: map[driver.Texture]*texture{}}
 	driver.Load = func() (*driver.Libraries, error) {
-		return &driver.Libraries{CUDA: c, Video: c, Encoding: func() (driver.Encoding, error) { return c, nil }}, nil
+		return &driver.Libraries{CUDA: c, Compute: c, Video: c, Encoding: func() (driver.Encoding, error) { return c, nil }}, nil
 	}
 	return c
 }
@@ -70,9 +75,9 @@ func (c *Card) Leaks() error {
 	c.lock.Lock()
 	defer c.lock.Unlock()
 	if c.contexts != 0 || len(c.memory) != 0 || len(c.parsers) != 0 || len(c.decoders) != 0 || c.mapped != 0 ||
-		c.sessions != 0 || c.encoderLeaks != 0 {
-		return fmt.Errorf("resources in use: %d contexts, %d blocks of memory, %d parsers, %d decoders, %d mapped pictures, %d encoders with %d resources",
-			c.contexts, len(c.memory), len(c.parsers), len(c.decoders), c.mapped, c.sessions, c.encoderLeaks)
+		c.sessions != 0 || c.encoderLeaks != 0 || len(c.modules) != 0 || len(c.textures) != 0 {
+		return fmt.Errorf("resources in use: %d contexts, %d blocks of memory, %d parsers, %d decoders, %d mapped pictures, %d encoders with %d resources, %d modules, %d textures",
+			c.contexts, len(c.memory), len(c.parsers), len(c.decoders), c.mapped, c.sessions, c.encoderLeaks, len(c.modules), len(c.textures))
 	}
 	return nil
 }
@@ -170,15 +175,17 @@ func (c *Card) bytes(p *driver.Plane, width, height uint64) ([]byte, error) {
 	if p.Type == driver.HostMemory {
 		return unsafe.Slice((*byte)(p.Host), start+size)[start:], nil
 	}
-	for address, block := range c.memory {
-		if p.Device >= address && p.Device < address+driver.Pointer(len(block)) {
-			start += uint64(p.Device - address)
-			if start+size <= uint64(len(block)) {
-				return block[start:][:size], nil
-			}
+	return c.Memory(uint64(p.Device)+start, int(size))
+}
+
+// Memory implements [ptx.Machine].
+func (c *Card) Memory(address uint64, size int) ([]byte, error) {
+	for first, block := range c.memory {
+		if start := address - uint64(first); address >= uint64(first) && start+uint64(size) <= uint64(len(block)) {
+			return block[start:][:size], nil
 		}
 	}
-	return nil, fmt.Errorf("the copy uses memory after the address %#x that is not in a block", p.Device)
+	return nil, fmt.Errorf("the %d bytes after the address %#x are not in a block of memory", size, address)
 }
 
 // StartCopy implements [driver.CUDA].

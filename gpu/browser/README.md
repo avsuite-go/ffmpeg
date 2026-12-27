@@ -6,6 +6,8 @@ In our first tests, a browser read Full HD video 13 to 22 times as fast as our o
 
 The module can also change the size and the colors of video, and blur it, with the graphics card. The quality is the same as that of our own code. On a laptop with an NVIDIA graphics card, ffmpeg-go made a Full HD video smaller 5 to 7 times as fast as without the hardware.
 
+The module can also change the size and the colors of video, and blur it, with the graphics card. The quality is the same as that of our own code. On a laptop with an NVIDIA graphics card, ffmpeg-go made a Full HD video smaller approximately 10 times as fast as without the hardware.
+
 ## What you need
 
 - A browser with the WebCodecs interface, such as a current version of Chrome, Edge, Firefox or Safari.

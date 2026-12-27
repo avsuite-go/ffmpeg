@@ -33,6 +33,11 @@ func TestLayouts(t *testing.T) {
 		got, want uintptr
 	}{
 		{"Copy", unsafe.Sizeof(Copy{}), 128},
+		{"TextureSource", unsafe.Sizeof(TextureSource{}), 144},
+		{"TextureSource.Memory", unsafe.Offsetof(TextureSource{}.Memory), 8},
+		{"TextureSource.Pitch", unsafe.Offsetof(TextureSource{}.Pitch), 40},
+		{"TextureMode", unsafe.Sizeof(TextureMode{}), 104},
+		{"TextureMode.Linear", unsafe.Offsetof(TextureMode{}.Linear), 12},
 		{"VideoFormat", unsafe.Sizeof(format), 64},
 		{"VideoFormat.Display", unsafe.Offsetof(format.Display), 24},
 		{"VideoFormat.Signal", unsafe.Offsetof(format.Signal), 56},

@@ -9,6 +9,7 @@ This module is a port of the NVIDIA parts of FFmpeg 9.1.
 | `cuda` | The type of device `cuda`: frames in the memory of the card, and the copies to and from them. Port of `libavutil/hwcontext_cuda.c` |
 | `cuvid` | The decoders. Port of `libavcodec/cuviddec.c` |
 | `nvenc` | The encoders. Port of `libavcodec/nvenc.c`, `nvenc_h264.c`, `nvenc_hevc.c` and `nvenc_av1.c` |
+| `cudafilter` | The filters `hwupload_cuda` and `scale_cuda`. Port of `libavfilter/vf_hwupload_cuda.c` and `vf_scale_cuda.c` |
 | `internal/driver` | The functions and the structures of the driver |
 | `internal/fakedriver` | A simulated card for the tests |
 | `cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of this module |
@@ -47,6 +48,33 @@ The encoder needs version 13.0 of the interface for encoding. Drivers from versi
 
 Each frame uses one surface. The encoder keeps some pictures to select the types and the sizes, thus the packets come later than the frames. The options `surfaces`, `delay` and `rc-lookahead` control the number of these pictures.
 
+## Filters
+
+| Filter | Result |
+| --- | --- |
+| `hwupload_cuda` | Copies frames to the card. The option `device` selects the card |
+| `scale_cuda` | Changes the size and the pixel format of frames on the card |
+
+`scale_cuda` has the options of FFmpeg, with the same names and the same usual values. Its usual bicubic filter is softer than the one of the filter `scale`. The option `param=0.6` gives the same filter as `scale`.
+
+The filter runs one program of the card for each step, or a pair of programs if the format has separate chroma:
+
+- If a dimension becomes smaller, or with `interp_algo=lanczos`, one step changes the width and the next step changes the height.
+- If the size changes between YUV and RGB, these steps operate on RGB with floating-point numbers. An additional step changes the colors.
+- For all other work, one step is sufficient.
+
+### Programs for the card
+
+The programs are the files of FFmpeg in `cudafilter/kernels`. Clang compiles them to PTX, the text form of a program for the card. The Go package contains this text, thus a build needs no compiler for the card. The driver compiles the text again for the card of the computer.
+
+After a change of a program, make the PTX text again and commit it:
+
+```
+scripts/build-cuda-kernels.sh
+```
+
+The file has 740 programs. The filter gives only the necessary programs to the driver, because the driver needs much time for all of them.
+
 ## Differences from FFmpeg
 
 - In FFmpeg, `-hwaccel cuda` reads the headers with the decoder of FFmpeg, and only the pictures with the card. The port uses the parser of the driver for both. Thus frames do not have the data that only a full decoder finds, such as HDR metadata in the stream and closed captions.
@@ -58,11 +86,12 @@ Each frame uses one surface. The encoder keeps some pictures to select the types
 - The encoders do not accept the pixel formats NV24 and P410 to P416.
 - Intra refresh does not operate with B-pictures, because the driver then makes incorrect pictures. The program shows a warning and turns the B-pictures off.
 - The options of an encoder cannot change while it operates.
+- `hwupload_cuda` cannot make CUDA arrays, and does not accept Vulkan frames.
 - The options `primary_ctx` and `current_ctx` of the device give an error.
 
 ## Tests
 
-The usual tests use the simulated card, so they need no hardware. It decodes with the Go decoders, and its encoder writes the pixels without a change. It also finds memory that stays allocated, incorrect addresses, and calls without a context.
+The usual tests use the simulated card, so they need no hardware. It decodes with the Go decoders, and its encoder writes the pixels without a change. It does the instructions of the PTX programs on the processor (`internal/fakedriver/ptx`). If a new program has an instruction that this package does not know, add it there. It also finds memory that stays allocated, incorrect addresses, and calls without a context.
 
 To test a real card, make the test program and copy it to a computer with a card:
 
@@ -78,6 +107,8 @@ $env:NVIDIA_TEST_SAMPLES = 'C:\samples'
 ```
 
 `TestGraphicsEncoder` codes a test picture with many options, decodes it with the Go decoder, and measures the difference.
+
+`TestGraphicsScale` changes the size and the format of pictures, and compares them with those of the simulated card.
 
 `TestGraphicsCard` decodes each file with the card and with the Go decoder, and compares each frame. It also shows the time of both.
 
@@ -99,3 +130,14 @@ These are the results for 1800 frames of H.264 video with 1920x1080 pixels, on a
 | Decode and code as HEVC, preset `p1` | 683 frames per second | Not measured |
 | Decode and code as AV1, preset `p4` | 418 frames per second | Not measured |
 | Decode with the Go decoder | 54 frames per second | Not measured |
+
+These are the results for 1200 frames of H.264 video with 1920x1080 pixels, which become 1280x720. They are the medians of 3 runs. This version of FFmpeg cannot encode with the driver.
+
+| Work | ffmpeg-go | FFmpeg |
+| --- | --- | --- |
+| Decode only | 716 frames per second | 710 frames per second |
+| Decode and scale with `scale_cuda` | 719 frames per second | 691 frames per second |
+| Decode, scale with `scale_cuda` and code as HEVC | 655 frames per second | Not measured |
+| Decode on the card and scale with `scale` | 231 frames per second | 454 frames per second |
+
+The filter `scale_cuda` gives the same pixels as the filter of FFmpeg on this card.

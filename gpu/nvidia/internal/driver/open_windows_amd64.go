@@ -27,7 +27,8 @@ import (
 func open() (*Libraries, error) {
 	memory, err := openLibrary("nvcuda.dll", "cuInit", "cuDeviceGet", "cuDeviceGetAttribute", "cuCtxCreate_v2",
 		"cuCtxDestroy_v2", "cuCtxPushCurrent_v2", "cuCtxPopCurrent_v2", "cuMemAlloc_v2", "cuMemFree_v2",
-		"cuMemcpy2DAsync_v2", "cuStreamSynchronize", "cuGetErrorString")
+		"cuMemcpy2DAsync_v2", "cuStreamSynchronize", "cuGetErrorString", "cuModuleLoadData",
+		"cuModuleUnload", "cuModuleGetFunction", "cuTexObjectCreate", "cuTexObjectDestroy", "cuLaunchKernel")
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +42,7 @@ func open() (*Libraries, error) {
 	if err := c.check("cuInit", c.call("cuInit", 0)); err != nil {
 		return nil, fmt.Errorf("%w: %w", err, avutil.ErrUnsupported)
 	}
-	return &Libraries{CUDA: c, Video: &videoLibrary{library: video, cuda: c}, Encoding: loadEncoding}, nil
+	return &Libraries{CUDA: c, Compute: c, Video: &videoLibrary{library: video, cuda: c}, Encoding: loadEncoding}, nil
 }
 
 // library is an open library with the addresses of its functions.
@@ -86,7 +87,7 @@ func (l library) call(function string, arguments ...uintptr) Status {
 	return Status(result)
 }
 
-// cudaLibrary implements [CUDA].
+// cudaLibrary implements [CUDA] and [Compute].
 type cudaLibrary struct{ library }
 
 // check converts the result of a function to an error.
@@ -187,6 +188,52 @@ func (c *cudaLibrary) StartCopy(description *Copy) error {
 // Wait implements [CUDA].
 func (c *cudaLibrary) Wait() error {
 	return c.check("cuStreamSynchronize", c.call("cuStreamSynchronize", 0))
+}
+
+// LoadModule implements [Compute].
+func (c *cudaLibrary) LoadModule(code string) (m Module, err error) {
+	text, err := syscall.BytePtrFromString(code)
+	if err != nil {
+		return 0, err
+	}
+	err = c.check("cuModuleLoadData", c.call("cuModuleLoadData", uintptr(unsafe.Pointer(&m)), uintptr(unsafe.Pointer(text))))
+	return m, err
+}
+
+// UnloadModule implements [Compute].
+func (c *cudaLibrary) UnloadModule(m Module) error {
+	return c.check("cuModuleUnload", c.call("cuModuleUnload", uintptr(m)))
+}
+
+// Function implements [Compute].
+func (c *cudaLibrary) Function(m Module, name string) (f Function, err error) {
+	text, err := syscall.BytePtrFromString(name)
+	if err != nil {
+		return 0, err
+	}
+	status := c.call("cuModuleGetFunction", uintptr(unsafe.Pointer(&f)), uintptr(m), uintptr(unsafe.Pointer(text)))
+	return f, c.check("cuModuleGetFunction", status)
+}
+
+// NewTexture implements [Compute].
+func (c *cudaLibrary) NewTexture(source *TextureSource, mode *TextureMode) (t Texture, err error) {
+	source.kind = resourcePitch2D
+	status := c.call("cuTexObjectCreate", uintptr(unsafe.Pointer(&t)), uintptr(unsafe.Pointer(source)), uintptr(unsafe.Pointer(mode)), 0)
+	return t, c.check("cuTexObjectCreate", status)
+}
+
+// DeleteTexture implements [Compute].
+func (c *cudaLibrary) DeleteTexture(t Texture) error {
+	return c.check("cuTexObjectDestroy", c.call("cuTexObjectDestroy", uintptr(t)))
+}
+
+// Launch implements [Compute].
+func (c *cudaLibrary) Launch(f Function, blocks, threads [2]int, parameters unsafe.Pointer) error {
+	list := &[1]unsafe.Pointer{parameters}
+	status := c.call("cuLaunchKernel", uintptr(f), uintptr(blocks[0]), uintptr(blocks[1]), 1, uintptr(threads[0]), uintptr(threads[1]), 1,
+		0, 0, uintptr(unsafe.Pointer(list)), 0)
+	runtime.KeepAlive(parameters)
+	return c.check("cuLaunchKernel", status)
 }
 
 // videoLibrary implements [Video].

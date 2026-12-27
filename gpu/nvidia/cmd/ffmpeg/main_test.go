@@ -173,6 +173,134 @@ func TestFakeEncoder(t *testing.T) {
 	}
 }
 
+// scaleTests has the options of the filter scale_cuda for the tests.
+var scaleTests = []struct {
+	name, format string // The format is the one of the input.
+	options      string
+	usual        string  // The same work for the usual filters.
+	quality      float64 // The smallest correct PSNR in relation to the usual filters.
+}{
+	{"no change", "yuv420p", "", "null", math.Inf(1)},
+	{"copy", "nv12", "passthrough=0", "null", math.Inf(1)},
+	{"copy with filters", "p010le", "passthrough=0:use_filters=1:interp_algo=bicubic", "null", math.Inf(1)},
+	{"smaller", "yuv420p", "40:30:param=0.6", "scale=40:30", 50},
+	{"larger", "nv12", "128:96:param=0.6", "scale=128:96", 50},
+	{"only the width", "yuv422p", "40:48:param=0.6", "scale=40:48", 50},
+	{"only the height", "yuv444p", "64:30:param=0.6", "scale=64:30", 50},
+	{"Lanczos", "yuv420p", "40:30:interp_algo=lanczos", "scale=40:30:flags=lanczos", 50},
+	{"bilinear", "yuv420p", "40:30:interp_algo=bilinear", "scale=40:30:flags=bilinear", 48},
+	{"nearest", "yuv420p", "128:96:interp_algo=nearest", "scale=128:96:flags=neighbor", math.Inf(1)},
+	{"direct bicubic", "yuv420p", "50:36:param=0.6:use_filters=0", "scale=50:36", 25},
+	{"direct bilinear", "nv12", "50:36:interp_algo=bilinear:use_filters=0", "scale=50:36:flags=bilinear", 20},
+	{"direct Lanczos", "p010le", "50:36:interp_algo=lanczos:use_filters=0", "scale=50:36:flags=lanczos", 25},
+	{"aspect", "nv12", "40:40:force_original_aspect_ratio=decrease:force_divisible_by=2:param=0.6", "scale=40:30", 50},
+	{"to 10 bits", "nv12", "40:30:param=0.6:format=p010le", "scale=40:30,format=p010le", 45},
+	{"from 10 bits", "yuv444p10le", "40:30:param=0.6:format=yuv420p", "scale=40:30,format=yuv420p", 40},
+	{"from 16 bits", "p016le", "format=nv12", "format=nv12", 45},
+	{"semi-planar", "yuv420p", "format=nv12", "format=nv12", math.Inf(1)},
+	{"to RGB", "yuv444p", "format=bgra", "format=bgra", 45},
+	{"to RGB with other size", "yuv444p", "40:30:format=rgba:param=0.6", "scale=40:30,format=rgba", 40},
+	{"RGB", "bgr0", "40:30:format=rgba:param=0.6", "scale=40:30,format=rgba", 50},
+	{"from RGB", "bgra", "format=yuv444p", "format=yuv444p", 45},
+	{"from RGB with BT.709", "rgba", "format=yuv444p10le:out_color_matrix=bt709:out_range=full", "scale=out_color_matrix=bt709:out_range=full,format=yuv444p10le", 45},
+	{"from RGB with other size", "bgra", "40:30:format=nv12:param=0.6", "scale=40:30:flags=bicubic+full_chroma_inp+accurate_rnd,format=nv12", 38},
+	{"crop", "yuv420p", "40:30:param=0.6", "scale=40:30", 50},
+}
+
+// scaleFilters returns the filters that change frames in the memory of a card.
+//
+// Parameters:
+//   - format: the format of the input. The output has the same one if the options do not select a format.
+//   - options: the options of the filter scale_cuda.
+func scaleFilters(format, options string) string {
+	output := format
+	if _, after, found := strings.Cut(options, "format="); found {
+		output, _, _ = strings.Cut(after, ":")
+	}
+	return "format=" + format + ",hwupload_cuda,scale_cuda=" + options + ",hwdownload,format=" + output
+}
+
+// TestFakeScale changes frames with a simulated card, which does the instructions of the programs for the real card. The test
+// compares the frames with those of the usual filters.
+func TestFakeScale(t *testing.T) {
+	for _, test := range scaleTests {
+		t.Run(test.name, func(t *testing.T) {
+			card := fakedriver.Install()
+			filters, usual := scaleFilters(test.format, test.options), "format="+test.format+","+test.usual
+			if test.name == "crop" { // The filter crop only marks the visible area of frames in a card.
+				filters = strings.Replace(filters, "hwupload_cuda", "hwupload_cuda,crop=48:36:8:6", 1)
+				usual = strings.Replace(usual, "scale", "crop=48:36:8:6,scale", 1)
+			}
+			messages := mustConvert(t, "-f lavfi -i testsrc2=size=64x48:rate=25 -frames:v 2 -lavfi [0:v]"+filters+"[a];[0:v]"+usual+"[b];[a][b]psnr -f null -", "", "")
+			if err := card.Leaks(); err != nil {
+				t.Error(err)
+			}
+			if quality := psnr(t, messages); quality < test.quality {
+				t.Errorf("%.2f dB instead of %.2f dB\n%s", quality, test.quality, messages)
+			}
+		})
+	}
+}
+
+// TestScaleErrors examines the messages for a change that the filter cannot do.
+func TestScaleErrors(t *testing.T) {
+	for _, test := range []struct{ filters, message string }{
+		{"scale_cuda=40:30", "scale_cuda"},
+		{"format=yuva420p,hwupload_cuda,scale_cuda=40:30", "does not support the format yuva420p"},
+		{"format=bgra,hwupload_cuda,scale_cuda=format=yuv444p16le", "there is no program"},
+		{"format=nv12,hwupload_cuda,scale_cuda=40:30:interp_algo=lanczos:param=0.5", "does not have the parameters"},
+		{"format=nv12,hwupload_cuda,scale_cuda=format=bgra:out_range=full", "cannot be used with RGB output"},
+		{"format=nv12,setrange=limited,hwupload_cuda,scale_cuda=out_range=full", "if the input is RGB"},
+		{"format=nv12,hwupload_cuda=device=7", "invalid device ordinal"},
+	} {
+		card := fakedriver.Install()
+		messages, err := convert("-f lavfi -i testsrc2=size=64x48 -frames:v 1 -vf "+test.filters+" -f null -", "", "")
+		if err == nil || !strings.Contains(messages, test.message) {
+			t.Errorf("%s: the messages do not have the text %q\n%s", test.filters, test.message, messages)
+		}
+		if err := card.Leaks(); err != nil {
+			t.Errorf("%s: %v", test.filters, err)
+		}
+	}
+}
+
+// psnr reads the result of the filter psnr.
+//
+// Parameters:
+//   - t: the current test.
+//   - messages: the messages of the program.
+func psnr(t *testing.T, messages string) (quality float64) {
+	t.Helper()
+	_, text, _ := strings.Cut(messages, "average:")
+	if _, err := fmt.Sscan(strings.Fields(text + " none")[0], &quality); err != nil {
+		t.Fatalf("no result: %v\n%s", err, messages)
+	}
+	return quality
+}
+
+// TestGraphicsScale changes frames with the graphics card of the computer, and compares them with those of the simulated card.
+func TestGraphicsScale(t *testing.T) {
+	useGraphicsCard(t)
+	for _, test := range scaleTests {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			got, want := filepath.Join(dir, "got"), filepath.Join(dir, "want")
+			command := "-f lavfi -i testsrc2=size=64x48:rate=25 -frames:v 3 -vf " + scaleFilters(test.format, test.options) + " -f framemd5 OUT"
+			useGraphicsCard(t)
+			start := time.Now()
+			mustConvert(t, command, "", got)
+			t.Logf("%.3f s", time.Since(start).Seconds())
+			fakedriver.Install()
+			mustConvert(t, command, "", want)
+			if test.name == "direct Lanczos" || test.name == "direct bilinear" {
+				t.Log("there is no comparison: the card has a different precision for these instructions")
+				return
+			}
+			compare(t, got, want)
+		})
+	}
+}
+
 // pictureHashes reads the presentation time and the checksum of each picture in a file. The order is the one of the times.
 //
 // Parameters:
@@ -372,11 +500,7 @@ func TestGraphicsEncoder(t *testing.T) {
 			reference := strings.Replace(test.filters, "hwupload,", "", 1)
 			messages = mustConvert(t, fmt.Sprintf("-i IN%s -lavfi [1:v]%sformat=%[3]s,trim=end_frame=%[4]d,settb=1/25[b];[0:v]format=%[3]s,settb=1/25[a];[a][b]psnr -f null -",
 				source, reference, test.pixels, cardPictures), file, "")
-			_, text, _ := strings.Cut(messages, "average:")
-			var quality float64
-			if _, err := fmt.Sscan(strings.Fields(text + " none")[0], &quality); err != nil {
-				t.Fatalf("no result: %v\n%s", err, messages)
-			}
+			quality := psnr(t, messages)
 			times := pictureHashes(t, mustHash(t, file))
 			t.Logf("%.2f dB, %.2f s, %d pictures", quality, spent.Seconds(), len(times))
 			if quality < test.quality || len(times) != cardPictures {

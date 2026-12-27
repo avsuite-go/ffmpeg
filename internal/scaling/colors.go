@@ -124,3 +124,25 @@ func NewOverrides(o *avutil.Options, side string) Overrides {
 	}
 	return v
 }
+
+// Inverse returns the inverse of a matrix for three colors.
+//
+// Parameters:
+//   - m: the matrix.
+func Inverse(m [3][3]float64) (result [3][3]float64) {
+	// cofactor returns the determinant of the matrix without one row and one column.
+	cofactor := func(i, j int) float64 {
+		r1, r2, c1, c2 := (i+1)%3, (i+2)%3, (j+1)%3, (j+2)%3
+		return float64(m[r1][c1]*m[r2][c2]) - float64(m[r1][c2]*m[r2][c1])
+	}
+	determinant := 0.0
+	for j := range 3 {
+		determinant += float64(m[0][j] * cofactor(0, j))
+	}
+	for i := range 3 {
+		for j := range 3 {
+			result[i][j] = cofactor(j, i) / determinant
+		}
+	}
+	return result
+}

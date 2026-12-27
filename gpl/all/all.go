@@ -19,6 +19,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/gpl/ahx"
 	_ "github.com/avsuite-go/ffmpeg/gpl/picture"
 	_ "github.com/avsuite-go/ffmpeg/gpl/sid"
+	_ "github.com/avsuite-go/ffmpeg/gpu/nvidia/cudafilter"
 	_ "github.com/avsuite-go/ffmpeg/gpu/nvidia/cuvid"
 	_ "github.com/avsuite-go/ffmpeg/gpu/nvidia/nvenc"
 	_ "github.com/avsuite-go/ffmpeg/x264/libx264"

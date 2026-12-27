@@ -95,7 +95,20 @@ func (t *transfer) send(in, out *avutil.Frame, err error) error {
 }
 
 // upload copies frames to a device.
-type upload struct{ transfer }
+type upload struct {
+	transfer
+	inputs []avutil.PixelFormat // The formats of the input.
+}
+
+// NewUploader makes a filter that copies frames to a device. A module for a device can use it for its own filter.
+//
+// Parameters:
+//   - c: the filter.
+//   - device: the device. The filter releases it.
+//   - inputs: the formats of the input. If a format is a format of the device, the filter does not change these frames.
+func NewUploader(c *avfilter.Context, device *avutil.Device, inputs []avutil.PixelFormat) avfilter.Filter {
+	return &upload{transfer{context: c, device: device}, inputs}
+}
 
 // newUpload makes the filter hwupload.
 func newUpload(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
@@ -103,21 +116,21 @@ func newUpload(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) 
 	if device == nil {
 		return nil, errors.New("a hardware device reference is required to upload frames to")
 	}
-	u := &upload{transfer{context: c, device: device.Retain()}}
+	t := transfer{context: c, device: device.Retain()}
 	if name := o.String("derive_device", ""); name != "" {
-		if err := u.derive(device, name); err != nil {
-			u.Close()
+		if err := t.derive(device, name); err != nil {
+			t.Close()
 			return nil, err
 		}
 	}
-	return u, nil
+	limits := t.device.Driver.Constraints()
+	return NewUploader(c, t.device, slices.Concat(limits.Formats, limits.Contents)), nil
 }
 
 // Negotiate implements [avfilter.Negotiator]. The filter does not change frames that are in a device.
 func (u *upload) Negotiate() error {
-	c := u.device.Driver.Constraints()
-	u.context.Inputs[0].To.PixelFormats = avfilter.NewList(slices.Concat(c.Formats, c.Contents)...)
-	u.context.Outputs[0].From.PixelFormats = avfilter.NewList(c.Formats...)
+	u.context.Inputs[0].To.PixelFormats = avfilter.NewList(u.inputs...)
+	u.context.Outputs[0].From.PixelFormats = avfilter.NewList(u.device.Driver.Constraints().Formats...)
 	return nil
 }
 

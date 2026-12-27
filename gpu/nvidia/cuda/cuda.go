@@ -83,6 +83,12 @@ func open(name string, options map[string]string) (avutil.DeviceDriver, error) {
 //   - work: the function. It must not call the driver from a different goroutine.
 func (d *Device) Do(work func() error) error { return d.CUDA.Do(d.Context, work) }
 
+// AlignRow returns the number of bytes from one row to the next that all parts of the card can use.
+//
+// Parameters:
+//   - size: the number of bytes in a row.
+func (d *Device) AlignRow(size int) int { return (size + d.alignment - 1) / d.alignment * d.alignment }
+
 // Constraints implements [avutil.DeviceDriver].
 func (d *Device) Constraints() avutil.DeviceConstraints {
 	c := avutil.DeviceConstraints{Formats: []avutil.PixelFormat{avutil.PixelFormatCUDA}}
@@ -105,15 +111,13 @@ func (d *Device) NewPool(p *avutil.SurfacePool) (avutil.PoolDriver, error) {
 		return nil, err
 	}
 	isYUV420P := p.Contents == avutil.PixelFormatYUV420P
-	alignment := d.alignment
-	if isYUV420P {
-		alignment *= 2 // The encoder needs chroma rows with half the size of the luma rows.
-	}
 	for i, width := range widths {
-		s.linesize[i] = (width + alignment - 1) / alignment * alignment
+		s.linesize[i] = d.AlignRow(width)
 	}
 	if isYUV420P {
-		s.linesize[1], s.linesize[2] = s.linesize[0]/2, s.linesize[0]/2
+		// The encoder needs chroma rows with half the size of the luma rows.
+		half := d.AlignRow((widths[0] + 1) / 2)
+		s.linesize[0], s.linesize[1], s.linesize[2] = 2*half, half, half
 	}
 	s.offsets, s.size = PlacePlanes(p.Contents, p.Height, s.linesize)
 	return s, nil
