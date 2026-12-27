@@ -13,7 +13,7 @@
 // Package driver calls the libraries of the NVIDIA graphics driver without cgo.
 //
 // The libraries are a part of the driver, and the program loads them when it opens a device. Thus a program with this
-// package also starts on a computer without an NVIDIA card. The interfaces [CUDA], [Video] and [Encoding] contain only the
+// package also starts on a computer without an NVIDIA card. The interfaces [CUDA], [Compute], [Video] and [Encoding] contain only the
 // functions that the port uses, so that a test can replace the driver.
 //
 // The layouts of the structures are from the nv-codec-headers of FFmpeg, version 13.1.
@@ -28,8 +28,9 @@ import (
 
 // Libraries contains the open libraries of the driver.
 type Libraries struct {
-	CUDA  CUDA
-	Video Video
+	CUDA    CUDA
+	Compute Compute
+	Video   Video
 
 	// Encoding opens the library for the encoder. A driver without it can still decode.
 	Encoding func() (Encoding, error)

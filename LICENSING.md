@@ -11,7 +11,7 @@ ffmpeg-go is a direct port of FFmpeg, so it has the same licences. Some decoders
 | `x264` module | GPL 2 or later | [x264/LICENSE](x264/LICENSE) |
 | Gopher images in `branding` | CC BY 4.0 | [branding/README.md](branding/README.md#credit) |
 
-Some files have a different, compatible licence, such as the zlib licence. The top of each such file gives its licence. The AV1 decoder is a port of dav1d and has the BSD 2-clause licence, [avcodec/dav1d/COPYING](avcodec/dav1d/COPYING).
+Some files have a different, compatible licence, such as the zlib licence. The top of each such file gives its licence. The AV1 decoder is a port of dav1d and has the BSD 2-clause licence, [avcodec/dav1d/COPYING](avcodec/dav1d/COPYING). The programs for NVIDIA graphics cards in `gpu/nvidia/cudafilter/kernels` have the MIT licence.
 
 ## If you distribute a program
 

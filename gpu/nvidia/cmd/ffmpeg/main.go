@@ -10,11 +10,12 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Command ffmpeg converts media files. It has the components of the core module, and the decoders, the encoders and the
-// frames of NVIDIA graphics cards. Its licence is the LGPL.
+// Command ffmpeg converts media files. It has the components of the core module, and the decoders, the encoders, the
+// filters and the frames of NVIDIA graphics cards. Its licence is the LGPL.
 package main
 
 import (
+	_ "github.com/avsuite-go/ffmpeg/gpu/nvidia/cudafilter"
 	_ "github.com/avsuite-go/ffmpeg/gpu/nvidia/cuvid"
 	_ "github.com/avsuite-go/ffmpeg/gpu/nvidia/nvenc"
 	"github.com/avsuite-go/ffmpeg/internal/ffmpeg"

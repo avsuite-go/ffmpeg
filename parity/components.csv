@@ -1869,7 +1869,7 @@ filter,huesaturation,core,yes,done,avfilter/picture,libavfilter/vf_huesaturation
 filter,hwdownload,core,yes,in_progress,avfilter/flow,libavfilter/vf_hwdownload.c,
 filter,hwmap,core,yes,in_progress,avfilter/flow,libavfilter/vf_hwmap.c,
 filter,hwupload,core,yes,in_progress,avfilter/flow,libavfilter/vf_hwupload.c,
-filter,hwupload_cuda,gpu,no,todo,,libavfilter/vf_hwupload_cuda.c,ffnvcodec
+filter,hwupload_cuda,gpu,no,done,gpu/nvidia/cudafilter,libavfilter/vf_hwupload_cuda.c,ffnvcodec
 filter,hysteresis,core,yes,done,avfilter/picture,libavfilter/vf_hysteresis.c libavfilter/framesync.c,
 filter,iccdetect,wrappers,no,todo,,libavfilter/vf_iccdetect.c libavfilter/fflcms2.c,lcms2
 filter,iccgen,wrappers,no,todo,,libavfilter/vf_iccgen.c libavfilter/fflcms2.c,lcms2
@@ -2006,7 +2006,7 @@ filter,rubberband,wrappers,no,todo,,libavfilter/af_rubberband.c,librubberband
 filter,sab,gpl,yes,done,gpl/picture,libavfilter/vf_sab.c,gpl swscale
 filter,scale,core,yes,done,avfilter/picture,libavfilter/vf_scale.c libavfilter/scale_eval.c libavfilter/framesync.c,swscale
 filter,scale2ref,core,yes,done,avfilter/picture,libavfilter/vf_scale.c libavfilter/scale_eval.c libavfilter/framesync.c,swscale
-filter,scale_cuda,gpu,no,todo,,libavfilter/vf_scale_cuda.c libavfilter/scale_eval.c libavfilter/scale_filters.c libavfilter/cuda/load_helper.c,ffnvcodec cuda_nvcc cuda_llvm
+filter,scale_cuda,gpu,no,done,gpu/nvidia/cudafilter,libavfilter/vf_scale_cuda.c libavfilter/scale_eval.c libavfilter/scale_filters.c libavfilter/cuda/load_helper.c,ffnvcodec cuda_nvcc cuda_llvm
 filter,scale_d3d11,gpu,no,todo,,libavfilter/vf_scale_d3d11.c libavfilter/scale_eval.c,d3d11va
 filter,scale_d3d12,gpu,no,todo,,libavfilter/vf_scale_d3d12.c libavfilter/scale_eval.c,d3d12va ID3D12VideoProcessor
 filter,scale_qsv,gpu,no,todo,,libavfilter/vf_vpp_qsv.c,libmfx qsvvpp
