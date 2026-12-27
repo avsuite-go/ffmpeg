@@ -19,7 +19,7 @@
 
 package vp8
 
-import "github.com/avsuite-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/kernels/base/kernel"
 
 // adder adds a transformed block of coefficients to pixels and clears the coefficients.
 //

@@ -20,7 +20,7 @@
 
 package sound
 
-import "github.com/avsuite-go/ffmpeg/internal/vec"
+import "github.com/avsuite-go/kernels/base/vec"
 
 func init() { addSlidingSums.Add(vec.NameAVX2, addSlidingSumsAVX2, vec.HasAVX2()) }
 

@@ -22,8 +22,8 @@ package x264
 import (
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() { byteKernels.Add(vec.NameAVX2, vectorKernels(plainKernels[uint8]()), vec.HasAVX2()) }
@@ -62,8 +62,8 @@ func vectorKernels(k kernels[uint8]) kernels[uint8] {
 func newSADAVX2(width, height int) compareFunc[uint8] {
 	rows := 16 / width
 	return func(a []uint8, strideA int, b []uint8, strideB int) int {
-		pixels.PrepareSmallVectors()
-		p, q := pixels.NewView(a, strideA, width, height), pixels.NewView(b, strideB, width, height)
+		pixelvec.PrepareSmallVectors()
+		p, q := pixelvec.NewView(a, strideA, width, height), pixelvec.NewView(b, strideB, width, height)
 		sum := vec.BroadcastUint64x2(0)
 		for y := 0; y < height; y += rows {
 			sum = sum.Add(p.LoadGroup(y*strideA, strideA, width).SumOf8AbsDiff(q.LoadGroup(y*strideB, strideB, width)))
@@ -78,7 +78,7 @@ func newSADAVX2(width, height int) compareFunc[uint8] {
 //   - v: the block.
 //   - at: the position of the first row.
 //   - step: the distance to the second row.
-func loadPair4(v pixels.View, at, step int) vec.Uint8x16 {
+func loadPair4(v pixelvec.View, at, step int) vec.Uint8x16 {
 	return v.Load4(at).AsUint32x4().InterleaveLo(v.Load4(at + step).AsUint32x4()).AsUint8x16()
 }
 
@@ -90,8 +90,8 @@ func loadPair4(v pixels.View, at, step int) vec.Uint8x16 {
 //go:noinline
 func newSAD4AVX2(height int) compareFunc[uint8] {
 	return func(a []uint8, strideA int, b []uint8, strideB int) int {
-		pixels.PrepareSmallVectors()
-		p, q := pixels.NewView(a, strideA, 4, height), pixels.NewView(b, strideB, 4, height)
+		pixelvec.PrepareSmallVectors()
+		p, q := pixelvec.NewView(a, strideA, 4, height), pixelvec.NewView(b, strideB, 4, height)
 		sum := vec.BroadcastUint64x2(0)
 		for y := 0; y < height; y += 2 {
 			sum = sum.Add(loadPair4(p, y*strideA, strideA).SumOf8AbsDiff(loadPair4(q, y*strideB, strideB)))
@@ -140,7 +140,7 @@ func addLanes(v vec.Int32x8) int {
 func newSSDAVX2(width, height int) compareFunc[uint8] {
 	rows := 16 / width
 	return func(a []uint8, strideA int, b []uint8, strideB int) int {
-		p, q := pixels.NewView(a, strideA, width, height), pixels.NewView(b, strideB, width, height)
+		p, q := pixelvec.NewView(a, strideA, width, height), pixelvec.NewView(b, strideB, width, height)
 		sum := vec.BroadcastInt32x8(0)
 		for y := 0; y < height; y += rows {
 			d := subtract(p.LoadGroup(y*strideA, strideA, width), q.LoadGroup(y*strideB, strideB, width))
@@ -198,7 +198,7 @@ func transform4x4(d0, d1, d2, d3 vec.Int16x16) vec.Int32x8 {
 //go:noinline
 func newSATD16AVX2(height int) compareFunc[uint8] {
 	return func(a []uint8, strideA int, b []uint8, strideB int) int {
-		p, q := pixels.NewView(a, strideA, 16, height), pixels.NewView(b, strideB, 16, height)
+		p, q := pixelvec.NewView(a, strideA, 16, height), pixelvec.NewView(b, strideB, 16, height)
 		sum := vec.BroadcastInt32x8(0)
 		for y := 0; y < height; y += 4 {
 			i, j := y*strideA, y*strideB
@@ -220,7 +220,7 @@ func newSATD16AVX2(height int) compareFunc[uint8] {
 //go:noinline
 func newSATD8AVX2(height int) compareFunc[uint8] {
 	return func(a []uint8, strideA int, b []uint8, strideB int) int {
-		p, q := pixels.NewView(a, strideA, 8, height), pixels.NewView(b, strideB, 8, height)
+		p, q := pixelvec.NewView(a, strideA, 8, height), pixelvec.NewView(b, strideB, 8, height)
 		sum := vec.BroadcastInt32x8(0)
 		for y := 0; y < height; y += 8 {
 			i, j, m, n := y*strideA, y*strideB, 4*strideA, 4*strideB
@@ -243,7 +243,7 @@ func newSATD8AVX2(height int) compareFunc[uint8] {
 //go:noinline
 func newSATD4AVX2(height int) compareFunc[uint8] {
 	return func(a []uint8, strideA int, b []uint8, strideB int) int {
-		p, q := pixels.NewView(a, strideA, 4, height), pixels.NewView(b, strideB, 4, height)
+		p, q := pixelvec.NewView(a, strideA, 4, height), pixelvec.NewView(b, strideB, 4, height)
 		sum := vec.BroadcastInt32x8(0)
 		for y := 0; y < height; y += 8 {
 			i, j, m, n := y*strideA, y*strideB, 4*strideA, 4*strideB
@@ -261,7 +261,7 @@ func newSATD4AVX2(height int) compareFunc[uint8] {
 //
 // Parameters: refer to [compareFunc].
 func satd8x4AVX2(a []uint8, strideA int, b []uint8, strideB int) int {
-	p, q := pixels.NewView(a, strideA, 8, 4), pixels.NewView(b, strideB, 8, 4)
+	p, q := pixelvec.NewView(a, strideA, 8, 4), pixelvec.NewView(b, strideB, 8, 4)
 	return addLanes(transform4x4(
 		subtract(p.Load8(0), q.Load8(0)), subtract(p.Load8(strideA), q.Load8(strideB)),
 		subtract(p.Load8(2*strideA), q.Load8(2*strideB)), subtract(p.Load8(3*strideA), q.Load8(3*strideB)),
@@ -272,7 +272,7 @@ func satd8x4AVX2(a []uint8, strideA int, b []uint8, strideB int) int {
 //
 // Parameters: refer to [compareFunc].
 func satd4x4AVX2(a []uint8, strideA int, b []uint8, strideB int) int {
-	p, q := pixels.NewView(a, strideA, 4, 4), pixels.NewView(b, strideB, 4, 4)
+	p, q := pixelvec.NewView(a, strideA, 4, 4), pixelvec.NewView(b, strideB, 4, 4)
 	return addLanes(transform4x4(
 		subtract(p.Load4(0), q.Load4(0)), subtract(p.Load4(strideA), q.Load4(strideB)),
 		subtract(p.Load4(2*strideA), q.Load4(2*strideB)), subtract(p.Load4(3*strideA), q.Load4(3*strideB)),
@@ -296,7 +296,7 @@ func finishRows8(a, b vec.Int16x16) vec.Int16x16 {
 //   - i, j: the positions of the first row.
 //   - m, n: the distances to the second row.
 //   - size: the number of columns.
-func subtractRows8(p, q pixels.View, i, j, m, n, size int) (sum, difference vec.Int16x16) {
+func subtractRows8(p, q pixelvec.View, i, j, m, n, size int) (sum, difference vec.Int16x16) {
 	a, b := subtract(p.LoadPart(i, size), q.LoadPart(j, size)), subtract(p.LoadPart(i+m, size), q.LoadPart(j+n, size))
 	return a.Add(b), a.Sub(b)
 }
@@ -317,7 +317,7 @@ func finishHalf8(d0, d1, d2, d3 vec.Int16x16) vec.Int32x8 {
 //go:noinline
 func newSA8DAVX2(size int) compareFunc[uint8] {
 	return func(a []uint8, strideA int, b []uint8, strideB int) int {
-		p, q := pixels.NewView(a, strideA, size, size), pixels.NewView(b, strideB, size, size)
+		p, q := pixelvec.NewView(a, strideA, size, size), pixelvec.NewView(b, strideB, size, size)
 		sum := vec.BroadcastInt32x8(0)
 		for y := 0; y < size; y += 8 {
 			i, j := y*strideA, y*strideB
@@ -351,8 +351,8 @@ func partWidth(left int) int {
 //
 // Parameters: refer to meanBlocks.
 func meanBlocksAVX2(dst []uint8, strideD int, a []uint8, strideA int, b []uint8, strideB, width, height int) {
-	pixels.PrepareSmallVectors()
-	d, p, q := pixels.NewView(dst, strideD, width, height), pixels.NewView(a, strideA, width, height), pixels.NewView(b, strideB, width, height)
+	pixelvec.PrepareSmallVectors()
+	d, p, q := pixelvec.NewView(dst, strideD, width, height), pixelvec.NewView(a, strideA, width, height), pixelvec.NewView(b, strideB, width, height)
 	for x := 0; x < width; {
 		part := partWidth(width - x)
 		if part == 16 {
@@ -372,7 +372,7 @@ func meanBlocksAVX2(dst []uint8, strideD int, a []uint8, strideA int, b []uint8,
 //
 // Parameters: refer to weightedMean.
 func weightedMeanAVX2(dst []uint8, strideD int, a []uint8, strideA int, b []uint8, strideB, width, height, weightA int) {
-	d, p, q := pixels.NewView(dst, strideD, width, height), pixels.NewView(a, strideA, width, height), pixels.NewView(b, strideB, width, height)
+	d, p, q := pixelvec.NewView(dst, strideD, width, height), pixelvec.NewView(a, strideA, width, height), pixelvec.NewView(b, strideB, width, height)
 	factorA, factorB := vec.BroadcastInt16x16(int16(weightA)), vec.BroadcastInt16x16(int16(64-weightA))
 	round := vec.BroadcastInt16x16(32)
 	for x := 0; x < width; {
@@ -380,7 +380,7 @@ func weightedMeanAVX2(dst []uint8, strideD int, a []uint8, strideA int, b []uint
 		for y := range height {
 			u := p.LoadPart(y*strideA+x, part).ExtendToUint16().AsInt16x16().Mul(factorA)
 			v := q.LoadPart(y*strideB+x, part).ExtendToUint16().AsInt16x16().Mul(factorB)
-			d.StorePart(y*strideD+x, part, pixels.LimitToBytes(u.Add(v).Add(round).ShiftAllRight(6)))
+			d.StorePart(y*strideD+x, part, pixelvec.LimitToBytes(u.Add(v).Add(round).ShiftAllRight(6)))
 		}
 		x += part
 	}
@@ -391,7 +391,7 @@ func weightedMeanAVX2(dst []uint8, strideD int, a []uint8, strideA int, b []uint
 //
 // Parameters: refer to weighBlock.
 func weighBlockAVX2(dst []uint8, strideD int, src []uint8, strideS int, w *weight, width, height int) {
-	d, s := pixels.NewView(dst, strideD, width, height), pixels.NewView(src, strideS, width, height)
+	d, s := pixelvec.NewView(dst, strideD, width, height), pixelvec.NewView(src, strideS, width, height)
 	// A multiplication replaces the shift, because a shift by a variable needs a slow instruction. It cannot replace a shift by zero.
 	factor, shift := w.scale, w.denom
 	if shift == 0 {
@@ -403,7 +403,7 @@ func weighBlockAVX2(dst []uint8, strideD int, src []uint8, strideS int, w *weigh
 		part := partWidth(width - x)
 		for y := range height {
 			v := s.LoadPart(y*strideS+x, part).ExtendToUint16().Mul(scale).Add(round).MulHigh(divisor).AsInt16x16().Add(offset)
-			d.StorePart(y*strideD+x, part, pixels.LimitToBytes(v))
+			d.StorePart(y*strideD+x, part, pixelvec.LimitToBytes(v))
 		}
 		x += part
 	}
@@ -414,8 +414,8 @@ func weighBlockAVX2(dst []uint8, strideD int, src []uint8, strideS int, w *weigh
 //
 // Parameters: refer to copyBlock.
 func copyBlockAVX2(dst []uint8, strideD int, src []uint8, strideS, width, height int) {
-	pixels.PrepareSmallVectors()
-	d, s := pixels.NewView(dst, strideD, width, height), pixels.NewView(src, strideS, width, height)
+	pixelvec.PrepareSmallVectors()
+	d, s := pixelvec.NewView(dst, strideD, width, height), pixelvec.NewView(src, strideS, width, height)
 	for x := 0; x < width; {
 		part := partWidth(width - x)
 		for y := range height {
@@ -466,8 +466,8 @@ func moveChromaAVX2(blue, red []uint8, strideD int, src []uint8, at, strideS, x,
 //   - height: the number of rows.
 //   - above, below: the factors for a row and for the next row.
 func moveChroma8AVX2(blue, red []uint8, strideD int, src []uint8, strideS, height int, above, below uint16) {
-	s := pixels.NewView(src, strideS, 18, height+1)
-	u, v := pixels.NewView(blue, strideD, 8, height), pixels.NewView(red, strideD, 8, height)
+	s := pixelvec.NewView(src, strideS, 18, height+1)
+	u, v := pixelvec.NewView(blue, strideD, 8, height), pixelvec.NewView(red, strideD, 8, height)
 	order, split := vec.LoadInt8x32Array(&neighborPairs), vec.LoadInt8x16Array(&splitPlanes)
 	factors, factorsBelow := vec.BroadcastUint16x16(above).AsInt8x32(), vec.BroadcastUint16x16(below).AsInt8x32()
 	round := vec.BroadcastInt16x16(32)
@@ -476,7 +476,7 @@ func moveChroma8AVX2(blue, red []uint8, strideD int, src []uint8, strideS, heigh
 		next := (i + 1) * strideS
 		following := vec.BroadcastUint8x32(0).SetLo(s.Load16(next)).SetHi(s.Load16(next + 2)).PermuteOrZeroGrouped(order)
 		sum := row.DotProductPairsSaturated(factors).Add(following.DotProductPairsSaturated(factorsBelow))
-		planes := pixels.LimitToBytes(sum.Add(round).ShiftAllRight(6)).PermuteOrZero(split).AsUint64x2()
+		planes := pixelvec.LimitToBytes(sum.Add(round).ShiftAllRight(6)).PermuteOrZero(split).AsUint64x2()
 		u.Store8(i*strideD, planes.AsUint8x16())
 		v.Store8(i*strideD, planes.InterleaveHi(planes).AsUint8x16())
 		row = following
@@ -488,9 +488,9 @@ func moveChroma8AVX2(blue, red []uint8, strideD int, src []uint8, strideS, heigh
 //
 // Parameters: refer to moveChroma8AVX2.
 func moveChroma4AVX2(blue, red []uint8, strideD int, src []uint8, strideS, height int, above, below uint16) {
-	pixels.PrepareSmallVectors()
-	s := pixels.NewView(src, strideS, 10, height+1)
-	u, v := pixels.NewView(blue, strideD, 4, height), pixels.NewView(red, strideD, 4, height)
+	pixelvec.PrepareSmallVectors()
+	s := pixelvec.NewView(src, strideS, 10, height+1)
+	u, v := pixelvec.NewView(blue, strideD, 4, height), pixelvec.NewView(red, strideD, 4, height)
 	order, split := vec.LoadInt8x16Array(&neighborPairs4), vec.LoadInt8x16Array(&splitPlanes4)
 	factors, factorsBelow := vec.BroadcastUint16x8(above).AsInt8x16(), vec.BroadcastUint16x8(below).AsInt8x16()
 	round := vec.BroadcastInt16x8(32)
@@ -537,9 +537,9 @@ func halfPlanesAVX2(p *planes[uint8], at, stride, width, height int, buffer []in
 		return
 	}
 	buffer = buffer[:width+5]
-	src := pixels.NewView(p[0][at-2*stride-2:], stride, width+5, height+5)
-	beside, between, center := pixels.NewView(p[1][at:], stride, width, height), pixels.NewView(p[2][at-2:], stride, width+5, height),
-		pixels.NewView(p[3][at:], stride, width, height)
+	src := pixelvec.NewView(p[0][at-2*stride-2:], stride, width+5, height+5)
+	beside, between, center := pixelvec.NewView(p[1][at:], stride, width, height), pixelvec.NewView(p[2][at-2:], stride, width+5, height),
+		pixelvec.NewView(p[3][at:], stride, width, height)
 	half, halfWide := vec.BroadcastInt16x16(16), vec.BroadcastInt32x8(512)
 	for y := range height {
 		row := y * stride
@@ -547,7 +547,7 @@ func halfPlanesAVX2(p *planes[uint8], at, stride, width, height int, buffer []in
 			x := min(x, width+5-16) // The last group overlaps the group before it.
 			i := row + x
 			v := tap6Words(src.Load16(i), src.Load16(i+stride), src.Load16(i+2*stride), src.Load16(i+3*stride), src.Load16(i+4*stride), src.Load16(i+5*stride))
-			between.Store16(i, pixels.LimitToBytes(v.Add(half).ShiftAllRight(5)))
+			between.Store16(i, pixelvec.LimitToBytes(v.Add(half).ShiftAllRight(5)))
 			v.GetLo().ExtendToInt32().Store(buffer[x:])
 			v.GetHi().ExtendToInt32().Store(buffer[x+8:])
 		}
@@ -556,10 +556,10 @@ func halfPlanesAVX2(p *planes[uint8], at, stride, width, height int, buffer []in
 			x := min(x, width-16)
 			i := middle + x
 			v := tap6Words(src.Load16(i), src.Load16(i+1), src.Load16(i+2), src.Load16(i+3), src.Load16(i+4), src.Load16(i+5))
-			beside.Store16(row+x, pixels.LimitToBytes(v.Add(half).ShiftAllRight(5)))
+			beside.Store16(row+x, pixelvec.LimitToBytes(v.Add(half).ShiftAllRight(5)))
 			low, high := tap6Wide(buffer[x:]).Add(halfWide).ShiftAllRight(10), tap6Wide(buffer[x+8:]).Add(halfWide).ShiftAllRight(10)
 			words := low.ConcatPermute128Scalars(0, 2, high).SaturateToInt16ConcatGrouped(low.ConcatPermute128Scalars(1, 3, high))
-			center.Store16(row+x, pixels.LimitToBytes(words))
+			center.Store16(row+x, pixelvec.LimitToBytes(words))
 		}
 	}
 	vec.ClearUpperHalves()
@@ -573,14 +573,14 @@ func shrinkAVX2(dst *planes[uint8], at, strideD int, src []uint8, strideS, width
 		shrink(dst, at, strideD, src, strideS, width, height)
 		return
 	}
-	s := pixels.NewView(src, strideS, 2*width+1, 2*height+1)
-	var out [4]pixels.View
+	s := pixelvec.NewView(src, strideS, 2*width+1, 2*height+1)
+	var out [4]pixelvec.View
 	for i := range out {
-		out[i] = pixels.NewView(dst[i][at:], strideD, width, height)
+		out[i] = pixelvec.NewView(dst[i][at:], strideD, width, height)
 	}
 	low := vec.BroadcastUint16x16(0xFF)
 	// mean returns the averages of the samples in two columns.
-	mean := func(a, b vec.Uint16x16) vec.Uint8x16 { return pixels.ToBytes(a.Average(b)) }
+	mean := func(a, b vec.Uint16x16) vec.Uint8x16 { return pixelvec.ToBytes(a.Average(b)) }
 	for y := range height {
 		for x := 0; x < width; x += 16 {
 			x := min(x, width-16)

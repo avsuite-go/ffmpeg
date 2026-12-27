@@ -24,11 +24,11 @@ import (
 	"sync"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // weights has the weights of the coefficients.

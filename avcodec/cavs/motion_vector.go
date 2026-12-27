@@ -22,8 +22,8 @@ package cavs
 import (
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() { moveCross.Add(vec.NameAVX2, moveCrossAVX2, vec.HasAVX2()) }
@@ -32,7 +32,7 @@ func init() { moveCross.Add(vec.NameAVX2, moveCrossAVX2, vec.HasAVX2()) }
 //
 // Parameters: refer to moveCrossPlain.
 func moveCrossAVX2(dst, src []byte, dstStride, srcStride, whole, size int, f *crossFilter) {
-	in, out := pixels.NewView(src, srcStride, size+5, size+5), pixels.NewView(dst, dstStride, size, size)
+	in, out := pixelvec.NewView(src, srcStride, size+5, size+5), pixelvec.NewView(dst, dstStride, size, size)
 	// load returns the pixels that start at a position of the source.
 	load := func(at, next int) vec.Int16x16 {
 		if size == macroblockSize {
@@ -59,11 +59,11 @@ func moveCrossAVX2(dst, src []byte, dstStride, srcStride, whole, size int, f *cr
 		sum.Store(middle[y*size:])
 	}
 
-	c0 := vec.BroadcastInt32x8(pixels.JoinFactors(f.columns[0], f.columns[1])).AsInt16x16()
-	c2 := vec.BroadcastInt32x8(pixels.JoinFactors(f.columns[2], f.columns[3])).AsInt16x16()
-	c4 := vec.BroadcastInt32x8(pixels.JoinFactors(f.columns[4], f.columns[5])).AsInt16x16()
+	c0 := vec.BroadcastInt32x8(pixelvec.JoinFactors(f.columns[0], f.columns[1])).AsInt16x16()
+	c2 := vec.BroadcastInt32x8(pixelvec.JoinFactors(f.columns[2], f.columns[3])).AsInt16x16()
+	c4 := vec.BroadcastInt32x8(pixelvec.JoinFactors(f.columns[4], f.columns[5])).AsInt16x16()
 	// The last product is for the nearest pixel and for the rounding.
-	c6 := vec.BroadcastInt32x8(pixels.JoinFactors(int16(f.whole), int16(f.round()))).AsInt16x16()
+	c6 := vec.BroadcastInt32x8(pixelvec.JoinFactors(int16(f.whole), int16(f.round()))).AsInt16x16()
 	// A shift with a variable number of bits for all elements uses an old instruction, which is very slow here.
 	shift := vec.BroadcastUint32x8(uint32(f.shift))
 	one := vec.BroadcastInt16x16(1)
@@ -74,7 +74,7 @@ func moveCrossAVX2(dst, src []byte, dstStride, srcStride, whole, size int, f *cr
 			Add(m4.InterleaveLoGrouped(m5).DotProductPairs(c4)).Add(nearest.InterleaveLoGrouped(one).DotProductPairs(c6))
 		high := m0.InterleaveHiGrouped(m1).DotProductPairs(c0).Add(m2.InterleaveHiGrouped(m3).DotProductPairs(c2)).
 			Add(m4.InterleaveHiGrouped(m5).DotProductPairs(c4)).Add(nearest.InterleaveHiGrouped(one).DotProductPairs(c6))
-		v := pixels.LimitToBytes(low.ShiftRight(shift).SaturateToInt16ConcatGrouped(high.ShiftRight(shift)))
+		v := pixelvec.LimitToBytes(low.ShiftRight(shift).SaturateToInt16ConcatGrouped(high.ShiftRight(shift)))
 		if at := y * dstStride; size == macroblockSize {
 			out.Store16(at, v)
 		} else {

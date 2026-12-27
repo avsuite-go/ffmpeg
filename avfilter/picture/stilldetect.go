@@ -24,6 +24,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -195,7 +196,7 @@ func (f *freezeDetector) equal(a, b *avutil.Frame) bool {
 	others := pixels.PlaneRows(b)
 	for i, rows := range pixels.PlaneRows(a) {
 		for y := range rows.Height {
-			sum += pixels.SumDifferences(rows.Row(y), others[i].Row(y), depth)
+			sum += pixelvec.SumDifferences(rows.Row(y), others[i].Row(y), depth)
 		}
 		count += rows.Width / ((depth + 7) / 8) * rows.Height
 	}

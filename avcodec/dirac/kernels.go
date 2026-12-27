@@ -19,7 +19,7 @@ package dirac
 
 import (
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // halfTaps is the number of pixels before a position between two pixels that the filter uses. It uses the same number after it.

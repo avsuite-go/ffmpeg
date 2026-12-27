@@ -18,7 +18,7 @@
 
 package vc1
 
-import "github.com/avsuite-go/ffmpeg/avcodec/blocks"
+import "github.com/avsuite-go/kernels/ffmpeg/blocks"
 
 // coefficients has the blocks of a macroblock. The two blocks of a column are adjacent, thus the order of the luma blocks is 0, 2, 1
 // and 3.

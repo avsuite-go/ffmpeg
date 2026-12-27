@@ -17,8 +17,8 @@
 package mpegenc
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
-	"github.com/avsuite-go/ffmpeg/internal/cpu"
+	"github.com/avsuite-go/kernels/base/cpu"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // quantizeAllAsm is [quantizeAll] in assembly.

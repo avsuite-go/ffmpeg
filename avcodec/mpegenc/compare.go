@@ -21,8 +21,8 @@ package mpegenc
 import (
 	"math/bits"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // comparison is a method to compare two blocks. The numbers are the same as in FFmpeg.

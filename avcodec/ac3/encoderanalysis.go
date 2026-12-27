@@ -25,7 +25,8 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 // energy is the type of a sum of squares: float32, or int64 for the fixed-point encoder.
@@ -55,7 +56,7 @@ type analysis[T coefficient, E energy] struct {
 func newAnalysis[T coefficient, E energy](e *encoder) (analyzer, error) {
 	a := &analysis[T, E]{encoder: e}
 	var window [blockSize]float32
-	audiodsp.KBDWindow(window[:], 5)
+	audiowindow.KBDWindow(window[:], 5)
 	scale, windowScale, limit := -2.0/(2*blockSize), 1.0, 1.0-1.0/(1<<24)
 	if isFixed[T]() {
 		scale, windowScale, limit = -1, 1<<22, 1<<24-1

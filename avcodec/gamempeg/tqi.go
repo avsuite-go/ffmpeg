@@ -21,12 +21,12 @@ import (
 	"encoding/binary"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/losslessvideo"
 	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // tqi decodes the TQI format, which has only independent pictures.

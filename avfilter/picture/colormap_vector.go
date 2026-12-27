@@ -14,7 +14,7 @@
 
 package picture
 
-import "github.com/avsuite-go/ffmpeg/internal/vec"
+import "github.com/avsuite-go/kernels/base/vec"
 
 func init() { addDistances.Add(vec.NameAVX2, addDistancesAVX2, vec.HasAVX2()) }
 

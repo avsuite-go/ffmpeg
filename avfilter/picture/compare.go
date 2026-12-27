@@ -32,6 +32,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -50,7 +51,7 @@ func init() {
 		}
 		return float64(countEqual(a, b))
 	})))
-	differences := rowScores(func(a, b []byte, depth int) float64 { return float64(pixels.SumDifferences(a, b, depth)) })
+	differences := rowScores(func(a, b []byte, depth int) float64 { return float64(pixelvec.SumDifferences(a, b, depth)) })
 	registerComparison("msad", "Calculate the MSAD between two video streams.", nil, nil,
 		score(blurFormats, func(a, b pixels.RowSet, depth int, size float64) float64 {
 			return differences(a, b, depth, size) / float64(int(1)<<depth-1)
@@ -390,7 +391,7 @@ func (n *noiseRatio) compare(main, second *avutil.Frame) error {
 	for i, rows := range pixels.PlaneRows(main) {
 		sum := uint64(0)
 		for y := range rows.Height {
-			sum += pixels.SumSquares(rows.Row(y), others[i].Row(y), depth)
+			sum += pixelvec.SumSquares(rows.Row(y), others[i].Row(y), depth)
 		}
 		values[i] = float64(sum) / n.sizes[i]
 		mean += float64(values[i] * n.weights[i])

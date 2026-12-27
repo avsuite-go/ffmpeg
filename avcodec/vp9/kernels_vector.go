@@ -23,8 +23,8 @@ package vp9
 import (
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -70,13 +70,13 @@ func filterBlockAVX2(dst, src area[uint8], step, width, height int, f *taps, mix
 		filterBlock(dst, src, step, width, height, f, mix, most)
 		return
 	}
-	pixels.PrepareSmallVectors() // Go can use SSE instructions to clear the filter.
+	pixelvec.PrepareSmallVectors() // Go can use SSE instructions to clear the filter.
 	var pairs tapPairs
 	pairs.set(f)
 	part := min(width, vectorSize)
 	for x := 0; x < width; x += vectorSize {
-		out := pixels.NewView(dst.pix[x:], dst.stride, part, height)
-		in := pixels.NewView(src.pix[x:], src.stride, 7*step+vectorSize, height)
+		out := pixelvec.NewView(dst.pix[x:], dst.stride, part, height)
+		in := pixelvec.NewView(src.pix[x:], src.stride, 7*step+vectorSize, height)
 		if step == 1 {
 			filterRowsAVX2(out, in, dst.stride, src.stride, part, height, &pairs, mix)
 		} else {
@@ -95,7 +95,7 @@ func filterBlockAVX2(dst, src area[uint8], step, width, height int, f *taps, mix
 //   - even, odd: the results.
 //   - width: the number of samples, 32, 16, 8 or 4.
 //   - mix: refer to [filterFunc].
-func finish(dst pixels.View, at int, even, odd vec.Uint16x16, width int, mix bool) {
+func finish(dst pixelvec.View, at int, even, odd vec.Uint16x16, width int, mix bool) {
 	v := even.Or(odd.ShiftAllLeft(8)).AsUint8x32()
 	if width == vectorSize {
 		if mix {
@@ -118,7 +118,7 @@ func finish(dst pixels.View, at int, even, odd vec.Uint16x16, width int, mix boo
 //   - dst, src, width, height, mix: refer to [filterFunc]. The width is not more than 32.
 //   - dstStride, srcStride: the distances between two rows.
 //   - f: the filter.
-func filterRowsAVX2(dst, src pixels.View, dstStride, srcStride, width, height int, f *tapPairs, mix bool) {
+func filterRowsAVX2(dst, src pixelvec.View, dstStride, srcStride, width, height int, f *tapPairs, mix bool) {
 	in := 0
 	for out := 0; out < height*dstStride; out += dstStride {
 		even := f.combine(src.Load32(in), src.Load32(in+2), src.Load32(in+4), src.Load32(in+6))
@@ -141,7 +141,7 @@ func pairRows(a, b vec.Uint8x32) (even, odd vec.Uint8x32) {
 // filterColumnsAVX2 filters in the vertical direction. Each pair of rows is for four rows of the output.
 //
 // Parameters: refer to [filterRowsAVX2].
-func filterColumnsAVX2(dst, src pixels.View, dstStride, srcStride, width, height int, f *tapPairs, mix bool) {
+func filterColumnsAVX2(dst, src pixelvec.View, dstStride, srcStride, width, height int, f *tapPairs, mix bool) {
 	row := func(y int) vec.Uint8x32 { return src.Load32(y * srcStride) }
 	last := row(6)
 	a0, b0 := pairRows(row(0), row(1))
@@ -166,8 +166,8 @@ func filterColumnsAVX2(dst, src pixels.View, dstStride, srcStride, width, height
 //
 // Parameters: refer to copyBlock.
 func copyBlockAVX2(dst, src area[uint8], width, height int, mix bool) {
-	pixels.PrepareSmallVectors()
-	in, out := pixels.NewView(src.pix, src.stride, width, height), pixels.NewView(dst.pix, dst.stride, width, height)
+	pixelvec.PrepareSmallVectors()
+	in, out := pixelvec.NewView(src.pix, src.stride, width, height), pixelvec.NewView(dst.pix, dst.stride, width, height)
 	if width < vectorSize {
 		for y := range height {
 			v := in.LoadPart(y*src.stride, width)
@@ -194,9 +194,9 @@ func copyBlockAVX2(dst, src area[uint8], width, height int, mix bool) {
 //
 // Parameters: refer to addValue.
 func addValueAVX2(dst area[uint8], length int, value, _ int32) {
-	pixels.PrepareSmallVectors()
+	pixelvec.PrepareSmallVectors()
 	more, less := uint8(min(max(value, 0), 255)), uint8(min(max(-value, 0), 255))
-	out, end := pixels.NewView(dst.pix, dst.stride, length, length), length*dst.stride
+	out, end := pixelvec.NewView(dst.pix, dst.stride, length, length), length*dst.stride
 	if length < vectorSize {
 		a, b := vec.BroadcastUint8x16(more), vec.BroadcastUint8x16(less)
 		for at := 0; at < end; at += dst.stride {
@@ -215,14 +215,14 @@ func addValueAVX2(dst area[uint8], length int, value, _ int32) {
 //
 // Parameters: refer to predictGradient.
 func predictGradientAVX2(dst area[uint8], e *edge[uint8], _ int32) {
-	left, line := e.left(), pixels.NewView(e.line[corner+1:], 0, e.length, 1)
+	left, line := e.left(), pixelvec.NewView(e.line[corner+1:], 0, e.length, 1)
 	part := min(e.length, 16)
-	out := pixels.NewView(dst.pix, dst.stride, e.length, e.length)
+	out := pixelvec.NewView(dst.pix, dst.stride, e.length, e.length)
 	for x := 0; x < e.length; x += part {
 		above := line.LoadPart(x, part).ExtendToUint16().BitsToInt16()
 		for y := range e.length {
 			change := int16(left[e.length-1-y]) - int16(e.line[corner])
-			out.StorePart(y*dst.stride+x, part, pixels.LimitToBytes(above.Add(vec.BroadcastInt16x16(change))))
+			out.StorePart(y*dst.stride+x, part, pixelvec.LimitToBytes(above.Add(vec.BroadcastInt16x16(change))))
 		}
 	}
 	vec.ClearUpperHalves()

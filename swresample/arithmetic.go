@@ -21,7 +21,7 @@ import (
 	"math"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // sample lists the types that the resampler can use for its calculations.

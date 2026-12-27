@@ -22,11 +22,11 @@ import (
 	"math/bits"
 	"slices"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avcodec/realvideo"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // These are the sizes of the parts of a picture in pixels.

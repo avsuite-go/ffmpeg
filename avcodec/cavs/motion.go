@@ -18,8 +18,8 @@
 package cavs
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // quarterTaps has the filters for one, two and three quarters of a pixel.

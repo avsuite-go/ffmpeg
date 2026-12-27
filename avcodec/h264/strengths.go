@@ -17,7 +17,7 @@
 
 package h264
 
-import "github.com/avsuite-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/kernels/base/kernel"
 
 // blockData has the data of the blocks with 4x4 samples in a macroblock, and of the blocks above it and at its left side. The
 // reference of a block that does not use a list is listNotUsed.

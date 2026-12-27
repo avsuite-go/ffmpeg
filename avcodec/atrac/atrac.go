@@ -24,8 +24,8 @@
 package atrac
 
 import (
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 // scaleFactors contains the size of the coefficients for each scale factor.

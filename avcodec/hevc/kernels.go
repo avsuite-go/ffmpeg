@@ -21,9 +21,9 @@
 package hevc
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/h26x"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
+	"github.com/avsuite-go/kernels/ffmpeg/h26x"
 )
 
 // painter makes the samples of a picture. There is one implementation for each type of samples.

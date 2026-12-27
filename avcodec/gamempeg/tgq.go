@@ -21,11 +21,11 @@ import (
 	"encoding/binary"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // tgq decodes the TGQ format. It has its own codes for the coefficients.

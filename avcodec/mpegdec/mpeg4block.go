@@ -21,10 +21,10 @@ package mpegdec
 import (
 	"sync"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/mpeg4video"
 	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // These are the tables that only MPEG-4 uses.

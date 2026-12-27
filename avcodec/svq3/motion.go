@@ -18,9 +18,9 @@
 package svq3
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // vector is a motion vector. The unit is 1/6 of a pixel.

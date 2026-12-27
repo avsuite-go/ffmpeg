@@ -26,9 +26,10 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/kernels/base/kernel"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -198,7 +199,7 @@ func (p *perceptualRatio) weightedError(planes, others []pixels.RowSet, index in
 func (p *perceptualRatio) squaredError(a, b pixels.RowSet, left, top, width, height int) (sum uint64) {
 	bytes := (p.depth + 7) / 8
 	for y := top; y < top+height; y++ {
-		sum += pixels.SumSquares(a.Row(y)[left*bytes:][:width*bytes], b.Row(y)[left*bytes:][:width*bytes], p.depth)
+		sum += pixelvec.SumSquares(a.Row(y)[left*bytes:][:width*bytes], b.Row(y)[left*bytes:][:width*bytes], p.depth)
 	}
 	return sum
 }

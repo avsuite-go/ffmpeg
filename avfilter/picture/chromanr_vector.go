@@ -17,7 +17,7 @@ package picture
 import (
 	"math"
 
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
 )
 
 func init() { addNearChroma.Add(vec.NameAVX2, addNearChromaAVX2, vec.HasAVX2()) }

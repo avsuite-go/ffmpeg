@@ -18,7 +18,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/avsuite-go/ffmpeg/internal/kerneltest"
+	"github.com/avsuite-go/kernels/base/kerneltest"
 )
 
 // clearUnused removes the numbers after the end of each row of a block. These numbers have no function.

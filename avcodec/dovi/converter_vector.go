@@ -17,7 +17,7 @@ package dovi
 import (
 	_ "simd/archsimd" // The compiler inlines the methods of vectors only with this import.
 
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
 )
 
 func init() { regressBlock.Add(vec.NameAVX2, regressBlockAVX2, vec.HasAVX2()) }

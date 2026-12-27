@@ -16,7 +16,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // bytesOf returns the low bytes of values.

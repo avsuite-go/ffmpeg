@@ -19,10 +19,10 @@
 package picture
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // simpleLevels is the largest quality of the filter spp.

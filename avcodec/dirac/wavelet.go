@@ -19,7 +19,7 @@
 
 package dirac
 
-import "github.com/avsuite-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/kernels/base/kernel"
 
 // maxReach is the largest distance to a neighbor that a step uses, with the unused space for vectors.
 const maxReach = 8

@@ -19,7 +19,7 @@ package h264
 import (
 	"unsafe"
 
-	"github.com/avsuite-go/ffmpeg/internal/cpu"
+	"github.com/avsuite-go/kernels/base/cpu"
 )
 
 // The functions for motion have the same parameters:

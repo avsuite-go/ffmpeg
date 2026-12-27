@@ -18,8 +18,8 @@
 package vc1
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // transforms has the inverse transforms of a stream.

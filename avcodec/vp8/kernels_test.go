@@ -15,7 +15,7 @@ package vp8
 import (
 	"testing"
 
-	"github.com/avsuite-go/ffmpeg/internal/kerneltest"
+	"github.com/avsuite-go/kernels/base/kerneltest"
 )
 
 // kernelCases returns all kernels of the package.

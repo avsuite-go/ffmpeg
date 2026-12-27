@@ -27,9 +27,9 @@ import (
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 	"unsafe"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/h26x"
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/h26x"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -106,7 +106,7 @@ func interpolateLinearAVX2[P sample](to []int16, src area[P], width, height int,
 //   - fraction: the position in 1/16.
 //   - shift: the number of low bits that are not necessary.
 func mixRows[P sample](to []int16, from []P, stride, step, width, height int, fraction int32, shift uint) {
-	factors := vec.BroadcastInt32x8(pixels.JoinFactors(int16(16-fraction), int16(fraction))).AsInt16x16()
+	factors := vec.BroadcastInt32x8(pixelvec.JoinFactors(int16(16-fraction), int16(fraction))).AsInt16x16()
 	half, unused := vec.BroadcastInt32x8(1<<shift>>1), vec.BroadcastUint32x8(uint32(shift))
 	for y := range height {
 		in, out := from[y*stride:], to[y*partStride:]
@@ -238,8 +238,8 @@ func adaptLumaAVX2[P sample](to, from area[P], width, height int, a *adaptiveSta
 			f0, f1, f2, f3 := filter(0), filter(1), filter(2), filter(3)
 			for i := range v.low {
 				pair := func(f, g *lumaFilter) vec.Int16x16 {
-					first := vec.BroadcastInt32x4(pixels.JoinFactors(f.coefficients[2*i], f.coefficients[2*i+1]))
-					second := vec.BroadcastInt32x4(pixels.JoinFactors(g.coefficients[2*i], g.coefficients[2*i+1]))
+					first := vec.BroadcastInt32x4(pixelvec.JoinFactors(f.coefficients[2*i], f.coefficients[2*i+1]))
+					second := vec.BroadcastInt32x4(pixelvec.JoinFactors(g.coefficients[2*i], g.coefficients[2*i+1]))
 					return vec.Int32x8{}.SetLo(first).SetHi(second).AsInt16x16()
 				}
 				v.low[i], v.high[i] = pair(f0, f2), pair(f1, f3)
@@ -267,7 +267,7 @@ func adaptChromaAVX2[P sample](to, from area[P], width, height int, c, l *[chrom
 	var v tapVectors
 	for i, limit := range l {
 		v.limits[i] = vec.BroadcastInt16x16(limit)
-		factors := vec.BroadcastInt32x8(pixels.JoinFactors(c[i&^1], c[i|1])).AsInt16x16()
+		factors := vec.BroadcastInt32x8(pixelvec.JoinFactors(c[i&^1], c[i|1])).AsInt16x16()
 		v.low[i/2], v.high[i/2] = factors, factors
 	}
 	for x := 0; x < width; x += 16 {
@@ -308,7 +308,7 @@ func transformAVX2(to, from []int32, p *transformPass) {
 		multiply := func(row []int16, count int) vec.Int32x8 {
 			sum := vec.Int32x8{}
 			for k := range count {
-				sum = sum.Add(pairs[k].DotProductPairs(vec.BroadcastInt32x8(pixels.JoinFactors(row[2*k], row[2*k+1])).AsInt16x16()))
+				sum = sum.Add(pairs[k].DotProductPairs(vec.BroadcastInt32x8(pixelvec.JoinFactors(row[2*k], row[2*k+1])).AsInt16x16()))
 			}
 			return sum
 		}

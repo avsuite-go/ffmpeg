@@ -25,8 +25,8 @@ import (
 	"math/bits"
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -61,7 +61,7 @@ func (w *tapWords) load(t *taps) {
 //   - v: the pixels.
 //   - at: the position of the first pixel.
 //   - step: the distance between two pixels for the filter.
-func (w *tapWords) sum(v pixels.View, at, step int) vec.Int16x16 {
+func (w *tapWords) sum(v pixelvec.View, at, step int) vec.Int16x16 {
 	pair := func(i int) vec.Int16x16 {
 		return v.Load16(at + (reach-i)*step).ExtendToUint16().Add(v.Load16(at + (reach+1+i)*step).ExtendToUint16()).BitsToInt16()
 	}
@@ -82,12 +82,12 @@ func filterPixelsAVX2(dst, src []uint8, step, stride, width, height int, t *taps
 		filterPixelsPlain(dst, src, step, stride, width, height, t)
 		return
 	}
-	in, out := pixels.NewView(src, 0, total, 1), pixels.NewView(dst, lineSize, lanes, height)
+	in, out := pixelvec.NewView(src, 0, total, 1), pixelvec.NewView(dst, lineSize, lanes, height)
 	var w tapWords
 	w.load(t)
 	round := vec.BroadcastInt16x16(32)
 	for y := range height {
-		out.Store16(y*lineSize, pixels.LimitToBytes(w.sum(in, y*stride, step).AddSaturated(round).ShiftAllRight(6)))
+		out.Store16(y*lineSize, pixelvec.LimitToBytes(w.sum(in, y*stride, step).AddSaturated(round).ShiftAllRight(6)))
 	}
 	vec.ClearUpperHalves()
 }
@@ -102,7 +102,7 @@ func filterBothAVX2(dst, src []uint8, stride, width, height int, t *taps) {
 		filterBothPlain(dst, src, stride, width, height, t)
 		return
 	}
-	in, out := pixels.NewView(src, 0, total, 1), pixels.NewView(dst, lineSize, lanes, height)
+	in, out := pixelvec.NewView(src, 0, total, 1), pixelvec.NewView(dst, lineSize, lanes, height)
 	var w tapWords
 	w.load(t)
 	var sums [rows][lanes]int16
@@ -117,7 +117,7 @@ func filterBothAVX2(dst, src []uint8, stride, width, height int, t *taps) {
 			low = low.Add(a.InterleaveLoGrouped(b).DotProductPairs(w[i]))
 			high = high.Add(a.InterleaveHiGrouped(b).DotProductPairs(w[i]))
 		}
-		out.Store16(y*lineSize, pixels.LimitToBytes(low.ShiftAllRight(12).SaturateToInt16ConcatGrouped(high.ShiftAllRight(12))))
+		out.Store16(y*lineSize, pixelvec.LimitToBytes(low.ShiftAllRight(12).SaturateToInt16ConcatGrouped(high.ShiftAllRight(12))))
 	}
 	vec.ClearUpperHalves()
 }
@@ -126,23 +126,23 @@ func filterBothAVX2(dst, src []uint8, stride, width, height int, t *taps) {
 //
 // Parameters: refer to mixPointsPlain.
 func mixPointsAVX2(dst []uint8, points *[4]point, count, width, height int) {
-	var in [4]pixels.View
+	var in [4]pixelvec.View
 	var weights [4]vec.Uint16x16
 	for i, p := range points[:count] {
 		if len(p.pix) < (height-1)*p.stride+lanes {
 			mixPointsPlain(dst, points, count, width, height)
 			return
 		}
-		in[i], weights[i] = pixels.NewView(p.pix, p.stride, lanes, height), vec.BroadcastUint16x16(uint16(p.weight))
+		in[i], weights[i] = pixelvec.NewView(p.pix, p.stride, lanes, height), vec.BroadcastUint16x16(uint16(p.weight))
 	}
-	out := pixels.NewView(dst, lineSize, lanes, height)
+	out := pixelvec.NewView(dst, lineSize, lanes, height)
 	round := vec.BroadcastUint16x16(32)
 	for y := range height {
 		total := round
 		for i := range count {
 			total = total.Add(in[i].Load16(y * points[i].stride).ExtendToUint16().Mul(weights[i]))
 		}
-		out.Store16(y*lineSize, pixels.ToBytes(total.ShiftAllRight(6)))
+		out.Store16(y*lineSize, pixelvec.ToBytes(total.ShiftAllRight(6)))
 	}
 	vec.ClearUpperHalves()
 }
@@ -160,12 +160,12 @@ func joinBlocksAVX2(dst []uint8, stride int, residual []int16, residualStride in
 		joinBlocksPlain(dst, stride, residual, residualStride, parts, size, width, height)
 		return
 	}
-	var in, weights [4]pixels.View
+	var in, weights [4]pixelvec.View
 	for i := range parts {
 		p := &parts[i]
-		in[i], weights[i] = pixels.NewView(p.pix, p.stride, lanes, height), pixels.NewView(p.weights, size, lanes, height)
+		in[i], weights[i] = pixelvec.NewView(p.pix, p.stride, lanes, height), pixelvec.NewView(p.weights, size, lanes, height)
 	}
-	out := pixels.NewView(dst, stride, width, height)
+	out := pixelvec.NewView(dst, stride, width, height)
 	round := vec.BroadcastInt16x16(1 << (fractionBits - 1))
 	for y := range height {
 		product := func(i int) vec.Uint16x16 {
@@ -173,7 +173,7 @@ func joinBlocksAVX2(dst []uint8, stride int, residual []int16, residualStride in
 		}
 		total := product(0).Add(product(1)).Add(product(2)).Add(product(3)).ShiftAllRight(2).BitsToInt16()
 		total = total.AddSaturated(vec.LoadInt16x16(residual[y*residualStride:])).AddSaturated(round).ShiftAllRight(fractionBits)
-		if pix := pixels.LimitToBytes(total); bits.OnesCount(uint(width)) == 1 && width > 1 {
+		if pix := pixelvec.LimitToBytes(total); bits.OnesCount(uint(width)) == 1 && width > 1 {
 			out.StorePart(y*stride, width, pix)
 		} else { // This is the last block of a row.
 			var all [lanes]uint8
@@ -191,7 +191,7 @@ func putRowAVX2(dst []uint8, src []int16) {
 	middle := vec.BroadcastInt16x16(128<<fractionBits + 1<<(fractionBits-1))
 	x := 0
 	for ; x+lanes <= len(dst); x += lanes {
-		pixels.LimitToBytes(vec.LoadInt16x16(src[x:]).AddSaturated(middle).ShiftAllRight(fractionBits)).Store(dst[x:])
+		pixelvec.LimitToBytes(vec.LoadInt16x16(src[x:]).AddSaturated(middle).ShiftAllRight(fractionBits)).Store(dst[x:])
 	}
 	vec.ClearUpperHalves()
 	putRowPlain(dst[x:], src[x:])

@@ -21,10 +21,10 @@
 package vc1
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -76,7 +76,7 @@ func rounds(isLast bool) (first, last vec.Int32x8) {
 // Parameters:
 //   - r: the rows.
 //   - isLast: refer to endTransform.
-func inverseEight(r *pixels.WordRows, isLast bool) {
+func inverseEight(r *pixelvec.WordRows, isLast bool) {
 	first, last := rounds(isLast)
 	t1, t2 := product(r[0], r[4], 12, 12), product(r[0], r[4], 12, -12)
 	t3, t4 := product(r[2], r[6], 16, 6), product(r[2], r[6], 6, -16)
@@ -96,7 +96,7 @@ func inverseEight(r *pixels.WordRows, isLast bool) {
 // Parameters:
 //   - r: the rows. Only the first four are important.
 //   - isLast: refer to endTransform.
-func inverseFour(r *pixels.WordRows, isLast bool) {
+func inverseFour(r *pixelvec.WordRows, isLast bool) {
 	round, _ := rounds(isLast)
 	t1, t2 := product(r[0], r[2], 17, 17).Add(round), product(r[0], r[2], 17, -17).Add(round)
 	t3, t4 := product(r[1], r[3], 22, 10), product(r[1], r[3], -10, 22)
@@ -108,7 +108,7 @@ func inverseFour(r *pixels.WordRows, isLast bool) {
 //
 // Parameters: refer to inverse8x8.
 func inverse8x8AVX2(b *blocks.Block) {
-	var r pixels.WordRows
+	var r pixelvec.WordRows
 	for i := range r {
 		r[i] = vec.LoadInt16x8(b[8*i:])
 	}
@@ -127,24 +127,24 @@ func inverse8x8AVX2(b *blocks.Block) {
 //   - dst, stride: the pixels.
 //   - r: the rows.
 //   - count: the number of rows. It is even.
-func addRows(dst []byte, stride int, r *pixels.WordRows, count int) {
-	out := pixels.NewView(dst, stride, 8, count)
+func addRows(dst []byte, stride int, r *pixelvec.WordRows, count int) {
+	out := pixelvec.NewView(dst, stride, 8, count)
 	for y := 0; y < count; y += 2 {
 		v := out.LoadPair8(y*stride, (y+1)*stride).ExtendToUint16().AsInt16x16()
 		v = v.AddSaturated(vec.Int16x16{}.SetLo(r[y]).SetHi(r[y+1]))
-		out.StorePair8(y*stride, (y+1)*stride, pixels.LimitToBytes(v))
+		out.StorePair8(y*stride, (y+1)*stride, pixelvec.LimitToBytes(v))
 	}
 }
 
 // addNarrowRows is addRows for rows with four pixels.
 //
 // Parameters: refer to addRows.
-func addNarrowRows(dst []byte, stride int, r *pixels.WordRows, count int) {
-	out := pixels.NewView(dst, stride, 4, count)
+func addNarrowRows(dst []byte, stride int, r *pixelvec.WordRows, count int) {
+	out := pixelvec.NewView(dst, stride, 4, count)
 	for y := range count {
 		v := out.Load4(y * stride).ExtendLo8ToUint16().BitsToInt16().AddSaturated(r[y])
 		v = v.Max(vec.Int16x8{}).Min(vec.BroadcastInt16x8(255))
-		out.Store4(y*stride, v.AsUint8x16().PermuteOrZero(vec.LoadInt8x16Array(&pixels.LowBytes)))
+		out.Store4(y*stride, v.AsUint8x16().PermuteOrZero(vec.LoadInt8x16Array(&pixelvec.LowBytes)))
 	}
 }
 
@@ -152,8 +152,8 @@ func addNarrowRows(dst []byte, stride int, r *pixels.WordRows, count int) {
 //
 // Parameters: refer to add8x4.
 func add8x4AVX2(dst []byte, stride int, b []int16) {
-	var r pixels.WordRows
-	pixels.PrepareSmallVectors()
+	var r pixelvec.WordRows
+	pixelvec.PrepareSmallVectors()
 	for i := range 4 {
 		r[i] = vec.LoadInt16x8(b[8*i:])
 	}
@@ -171,8 +171,8 @@ func add8x4AVX2(dst []byte, stride int, b []int16) {
 //   - r: gets the coefficients.
 //   - b: the coefficients. The distance between two rows is eight.
 //   - count: the number of rows.
-func loadNarrow(r *pixels.WordRows, b []int16, count int) {
-	in := pixels.NewView(avutil.Bytes(b), 16, 8, count)
+func loadNarrow(r *pixelvec.WordRows, b []int16, count int) {
+	in := pixelvec.NewView(avutil.Bytes(b), 16, 8, count)
 	for i := range count {
 		r[i] = in.Load8(16 * i).AsInt16x8()
 	}
@@ -183,8 +183,8 @@ func loadNarrow(r *pixels.WordRows, b []int16, count int) {
 //
 // Parameters: refer to add4x8.
 func add4x8AVX2(dst []byte, stride int, b []int16) {
-	var r pixels.WordRows
-	pixels.PrepareSmallVectors()
+	var r pixelvec.WordRows
+	pixelvec.PrepareSmallVectors()
 	loadNarrow(&r, b, 8)
 	inverseFour(&r, false)
 	r.Transpose()
@@ -197,8 +197,8 @@ func add4x8AVX2(dst []byte, stride int, b []int16) {
 //
 // Parameters: refer to add4x4.
 func add4x4AVX2(dst []byte, stride int, b []int16) {
-	var r pixels.WordRows
-	pixels.PrepareSmallVectors()
+	var r pixelvec.WordRows
+	pixelvec.PrepareSmallVectors()
 	loadNarrow(&r, b, 4)
 	inverseFour(&r, false)
 	r.Transpose()
@@ -211,10 +211,10 @@ func add4x4AVX2(dst []byte, stride int, b []int16) {
 //
 // Parameters: refer to writeSignedPixels.
 func writeSignedAVX2(dst []byte, stride int, b *blocks.Block) {
-	out, middle := pixels.NewView(dst, stride, 8, 8), vec.BroadcastInt16x16(128)
+	out, middle := pixelvec.NewView(dst, stride, 8, 8), vec.BroadcastInt16x16(128)
 	for y := 0; y < 8; y += 2 {
 		v := vec.LoadInt16x16(b[y*8:]).AddSaturated(middle)
-		out.StorePair8(y*stride, (y+1)*stride, pixels.LimitToBytes(v))
+		out.StorePair8(y*stride, (y+1)*stride, pixelvec.LimitToBytes(v))
 	}
 	vec.ClearUpperHalves()
 }

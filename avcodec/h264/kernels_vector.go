@@ -22,8 +22,8 @@ package h264
 import (
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -39,7 +39,7 @@ func init() {
 // Parameters:
 //   - src: the samples.
 //   - at: the position of the first sample.
-func load(src pixels.View, at int) vec.Int16x16 {
+func load(src pixelvec.View, at int) vec.Int16x16 {
 	return src.Load16(at).ExtendToUint16().BitsToInt16()
 }
 
@@ -57,7 +57,7 @@ func tap6Words(a, b, c, d, e, f vec.Int16x16) vec.Int16x16 {
 // Parameters:
 //   - src: the samples.
 //   - at: the position of the first sample.
-func alongRow(src pixels.View, at int) vec.Int16x16 {
+func alongRow(src pixelvec.View, at int) vec.Int16x16 {
 	return tap6Words(load(src, at), load(src, at+1), load(src, at+2), load(src, at+3), load(src, at+4), load(src, at+5))
 }
 
@@ -70,10 +70,10 @@ func halfHorizontalAVX2(dst, src block[uint8], width, height int, most int32) {
 		return
 	}
 	half := vec.BroadcastInt16x16(16)
-	in, out := pixels.NewView(src.pix, src.stride, vectorSize+5, height), pixels.NewView(dst.pix, dst.stride, width, height)
+	in, out := pixelvec.NewView(src.pix, src.stride, vectorSize+5, height), pixelvec.NewView(dst.pix, dst.stride, width, height)
 	from := 0
 	for to := 0; to < height*dst.stride; to += dst.stride {
-		out.StorePart(to, width, pixels.LimitToBytes(alongRow(in, from).Add(half).ShiftAllRight(5)))
+		out.StorePart(to, width, pixelvec.LimitToBytes(alongRow(in, from).Add(half).ShiftAllRight(5)))
 		from += src.stride
 	}
 	vec.ClearUpperHalves()
@@ -88,14 +88,14 @@ func halfVerticalAVX2(dst, src block[uint8], width, height int, most int32) {
 		return
 	}
 	half := vec.BroadcastInt16x16(16)
-	in, out := pixels.NewView(src.pix, src.stride, vectorSize, height+5), pixels.NewView(dst.pix, dst.stride, width, height)
+	in, out := pixelvec.NewView(src.pix, src.stride, vectorSize, height+5), pixelvec.NewView(dst.pix, dst.stride, width, height)
 	row := func(y int) vec.Int16x16 { return load(in, y*src.stride) }
 	a, b, c, d, e := row(0), row(1), row(2), row(3), row(4)
 	from := 5 * src.stride
 	for to := 0; to < height*dst.stride; to += dst.stride {
 		f := load(in, from)
 		v := tap6Words(a, b, c, d, e, f)
-		out.StorePart(to, width, pixels.LimitToBytes(v.Add(half).ShiftAllRight(5)))
+		out.StorePart(to, width, pixelvec.LimitToBytes(v.Add(half).ShiftAllRight(5)))
 		a, b, c, d, e = b, c, d, e, f
 		from += src.stride
 	}
@@ -113,7 +113,7 @@ func halfBothAVX2(dst, src block[uint8], width, height int, most int32) {
 	// The sum of the products needs more than 16 bits. This order of additions and shifts gives the same result with 16 bits.
 	// If one of the additions gets to the limit, the sample gets the largest or the smallest value in all cases.
 	half := vec.BroadcastInt16x16(32)
-	in, out := pixels.NewView(src.pix, src.stride, vectorSize+5, height+5), pixels.NewView(dst.pix, dst.stride, width, height)
+	in, out := pixelvec.NewView(src.pix, src.stride, vectorSize+5, height+5), pixelvec.NewView(dst.pix, dst.stride, width, height)
 	row := func(y int) vec.Int16x16 { return alongRow(in, y*src.stride) }
 	a, b, c, d, e := row(0), row(1), row(2), row(3), row(4)
 	from := 5 * src.stride
@@ -121,7 +121,7 @@ func halfBothAVX2(dst, src block[uint8], width, height int, most int32) {
 		f := alongRow(in, from)
 		outer, near, middle := a.Add(f), b.Add(e), c.Add(d)
 		v := outer.Sub(near).ShiftAllRight(2).SubSaturated(near).AddSaturated(middle).ShiftAllRight(2).Add(middle)
-		out.StorePart(to, width, pixels.LimitToBytes(v.Add(half).ShiftAllRight(6)))
+		out.StorePart(to, width, pixelvec.LimitToBytes(v.Add(half).ShiftAllRight(6)))
 		a, b, c, d, e = b, c, d, e, f
 		from += src.stride
 	}
@@ -136,8 +136,8 @@ func meanBlockAVX2(dst, src block[uint8], width, height int) {
 		meanBlock(dst, src, width, height)
 		return
 	}
-	pixels.PrepareSmallVectors()
-	in, out := pixels.NewView(src.pix, src.stride, vectorSize, height), pixels.NewView(dst.pix, dst.stride, vectorSize, height)
+	pixelvec.PrepareSmallVectors()
+	in, out := pixelvec.NewView(src.pix, src.stride, vectorSize, height), pixelvec.NewView(dst.pix, dst.stride, vectorSize, height)
 	from := 0
 	for to := 0; to < height*dst.stride; to += dst.stride {
 		out.StorePart(to, width, out.Load16(to).Average(in.Load16(from)))
@@ -149,15 +149,15 @@ func meanBlockAVX2(dst, src block[uint8], width, height int) {
 //
 // Parameters: refer to weighBlock. The scales have 16 bits or less.
 func weighBlockAVX2(dst, src block[uint8], width, height int, w weighting, _ int32) {
-	pixels.PrepareSmallVectors()
-	in, out := pixels.NewView(src.pix, src.stride, width, height), pixels.NewView(dst.pix, dst.stride, width, height)
+	pixelvec.PrepareSmallVectors()
+	in, out := pixelvec.NewView(src.pix, src.stride, width, height), pixelvec.NewView(dst.pix, dst.stride, width, height)
 	scales := vec.BroadcastInt32x4(w.scales[0]&0xFFFF | w.scales[1]<<16).AsInt16x8()
 	offset, shift := vec.BroadcastInt32x4(w.offset), vec.BroadcastUint32x4(uint32(w.shift))
 	// sum calculates the result for four samples, from pairs with one sample of each block.
 	sum := func(pairs vec.Int16x8) vec.Int32x4 {
 		return pairs.DotProductPairs(scales).Add(offset).ShiftRight(shift)
 	}
-	order := vec.LoadInt8x16Array(&pixels.LowBytes)
+	order := vec.LoadInt8x16Array(&pixelvec.LowBytes)
 	zero, largest := vec.BroadcastInt16x8(0), vec.BroadcastInt16x8(255)
 	columns := min(width, 8) // The function writes a block with 16 columns as two blocks.
 	for y := range height {
@@ -179,11 +179,11 @@ func moveChromaAVX2(dst, src block[uint8], width, height, x, y int) {
 		moveChroma(dst, src, width, height, x, y)
 		return
 	}
-	pixels.PrepareSmallVectors()
+	pixelvec.PrepareSmallVectors()
 	scale := func(v int) vec.Uint16x8 { return vec.BroadcastUint16x8(uint16(v)) }
 	a, b, c, d := scale((8-x)*(8-y)), scale(x*(8-y)), scale((8-x)*y), scale(x*y)
-	half, order := scale(32), vec.LoadInt8x16Array(&pixels.LowBytes)
-	in, out := pixels.NewView(src.pix, src.stride, 9, height+1), pixels.NewView(dst.pix, dst.stride, width, height)
+	half, order := scale(32), vec.LoadInt8x16Array(&pixelvec.LowBytes)
+	in, out := pixelvec.NewView(src.pix, src.stride, 9, height+1), pixelvec.NewView(dst.pix, dst.stride, width, height)
 	row := func(at int) (left, right vec.Uint16x8) {
 		return in.Load8(at).ExtendLo8ToUint16(), in.Load8(at + 1).ExtendLo8ToUint16()
 	}
@@ -223,15 +223,15 @@ func deblockLumaAVX2(pix []uint8, e edge, l *limits, most int32) {
 		return
 	}
 	if step := e.across; e.along == 1 {
-		rows := pixels.NewView(pix[e.at-3*step:], step, vectorSize, 6)
+		rows := pixelvec.NewView(pix[e.at-3*step:], step, vectorSize, 6)
 		p1, p0, q0, q1 := filterLumaWords(l,
 			load(rows, 0), load(rows, step), load(rows, 2*step), load(rows, 3*step), load(rows, 4*step), load(rows, 5*step))
-		rows.Store16(step, pixels.LimitToBytes(p1))
-		rows.Store16(2*step, pixels.LimitToBytes(p0))
-		rows.Store16(3*step, pixels.LimitToBytes(q0))
-		rows.Store16(4*step, pixels.LimitToBytes(q1))
+		rows.Store16(step, pixelvec.LimitToBytes(p1))
+		rows.Store16(2*step, pixelvec.LimitToBytes(p0))
+		rows.Store16(3*step, pixelvec.LimitToBytes(q0))
+		rows.Store16(4*step, pixelvec.LimitToBytes(q1))
 	} else {
-		rows := pixels.NewView(pix[e.at-4:], e.along, 8, vectorSize)
+		rows := pixelvec.NewView(pix[e.at-4:], e.along, 8, vectorSize)
 		p2, p1, p0, q0, q1, q2 := loadColumns(rows, e.along)
 		p1, p0, q0, q1 = filterLumaWords(l, p2, p1, p0, q0, q1, q2)
 		storeColumns(rows, e.along, p1, p0, q0, q1)
@@ -282,7 +282,7 @@ func filterLumaWords(l *limits, p2, p1, p0, q0, q1, q2 vec.Int16x16) (newP1, new
 // Parameters:
 //   - pix: the samples, from the fourth sample before the edge.
 //   - stride: the distance between two rows.
-func loadColumns(pix pixels.View, stride int) (p2, p1, p0, q0, q1, q2 vec.Int16x16) {
+func loadColumns(pix pixelvec.View, stride int) (p2, p1, p0, q0, q1, q2 vec.Int16x16) {
 	row := func(y int) vec.Int16x16 {
 		return pix.LoadPair8(y*stride, (y+8)*stride).ExtendToUint16().BitsToInt16()
 	}
@@ -306,7 +306,7 @@ func loadColumns(pix pixels.View, stride int) (p2, p1, p0, q0, q1, q2 vec.Int16x
 //   - pix: the samples, from the fourth sample before the edge.
 //   - stride: the distance between two rows.
 //   - p1, p0, q0, q1: the values.
-func storeColumns(pix pixels.View, stride int, p1, p0, q0, q1 vec.Int16x16) {
+func storeColumns(pix pixelvec.View, stride int, p1, p0, q0, q1 vec.Int16x16) {
 	limit := func(v vec.Int16x16) vec.Int16x16 {
 		return v.Max(vec.BroadcastInt16x16(0)).Min(vec.BroadcastInt16x16(255))
 	}
@@ -334,16 +334,16 @@ func deblockChromaAVX2(pix []uint8, e edge, l *limits, most int32) {
 		deblockChroma(pix, e, l, most)
 		return
 	}
-	pixels.PrepareSmallVectors()
+	pixelvec.PrepareSmallVectors()
 	step, number := e.across, 4 // The stride and the number of rows.
 	if e.along != 1 {
 		step, number = e.along, 8
 	}
-	rows := pixels.NewView(pix[e.at-2*e.across:], step, 8, number)
+	rows := pixelvec.NewView(pix[e.at-2*e.across:], step, 8, number)
 	row := func(at int) vec.Int16x8 { return rows.Load8(at).ExtendLo8ToUint16().BitsToInt16() }
 	if e.along == 1 {
 		p0, q0 := filterChromaWords(l, row(0), row(step), row(2*step), row(3*step))
-		order := vec.LoadInt8x16Array(&pixels.LowBytes)
+		order := vec.LoadInt8x16Array(&pixelvec.LowBytes)
 		rows.Store8(step, p0.AsUint8x16().PermuteOrZero(order))
 		rows.Store8(2*step, q0.AsUint8x16().PermuteOrZero(order))
 		return

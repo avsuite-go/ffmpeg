@@ -22,7 +22,7 @@ import (
 	"math"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // rows holds the input of the vertical scaling for one output row.

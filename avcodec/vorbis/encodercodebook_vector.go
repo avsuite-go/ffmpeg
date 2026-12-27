@@ -17,7 +17,7 @@ package vorbis
 import (
 	"math"
 
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
 )
 
 func init() { nearest.Add(vec.NameAVX2, nearestAVX2, vec.HasAVX2()) }

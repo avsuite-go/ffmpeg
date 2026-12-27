@@ -23,8 +23,8 @@ package mpegenc
 import (
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -54,14 +54,14 @@ func init() {
 func newHalfSADAVX2(width, position int) halfSAD {
 	right, down, rows := position&1, position>>1, 16/width
 	return func(a, b []byte, stride, height int) int {
-		pixels.PrepareSmallVectors()
-		in, other := pixels.NewView(b, stride, width+right, height+down), pixels.NewView(a, stride, width, height)
+		pixelvec.PrepareSmallVectors()
+		in, other := pixelvec.NewView(b, stride, width+right, height+down), pixelvec.NewView(a, stride, width, height)
 		up, below := vec.BroadcastUint8x16(0), down*stride
 		sum := vec.BroadcastUint64x2(0)
 		for at, end, step := 0, height*stride, rows*stride; at < end; at += step {
 			group := in.LoadGroup(at, stride, width)
 			if position == 3 {
-				group = pixels.Mean4(group, in.LoadGroup(at+1, stride, width), in.LoadGroup(at+below, stride, width), in.LoadGroup(at+below+1, stride, width), up)
+				group = pixelvec.Mean4(group, in.LoadGroup(at+1, stride, width), in.LoadGroup(at+below, stride, width), in.LoadGroup(at+below+1, stride, width), up)
 			} else if position != 0 {
 				group = group.Average(in.LoadGroup(at+right+below, stride, width))
 			}
@@ -80,8 +80,8 @@ func newHalfSADAVX2(width, position int) halfSAD {
 func newSADAVX2(width int) func(a, b []byte, stride, height int) int {
 	rows := 16 / width
 	return func(a, b []byte, stride, height int) int {
-		pixels.PrepareSmallVectors()
-		p, q := pixels.NewView(a, stride, width, height), pixels.NewView(b, stride, width, height)
+		pixelvec.PrepareSmallVectors()
+		p, q := pixelvec.NewView(a, stride, width, height), pixelvec.NewView(b, stride, width, height)
 		sum := vec.BroadcastUint64x2(0)
 		for at, end, step := 0, height*stride, rows*stride; at < end; at += step {
 			sum = sum.Add(p.LoadGroup(at, stride, width).SumOf8AbsDiff(q.LoadGroup(at, stride, width)))
@@ -99,8 +99,8 @@ func newSADAVX2(width int) func(a, b []byte, stride, height int) int {
 func newSSEAVX2(width int) func(a, b []byte, stride, height int) int {
 	rows := 16 / width
 	return func(a, b []byte, stride, height int) int {
-		pixels.PrepareSmallVectors()
-		p, q := pixels.NewView(a, stride, width, height), pixels.NewView(b, stride, width, height)
+		pixelvec.PrepareSmallVectors()
+		p, q := pixelvec.NewView(a, stride, width, height), pixelvec.NewView(b, stride, width, height)
 		sum := vec.BroadcastInt32x8(0)
 		for at, end, step := 0, height*stride, rows*stride; at < end; at += step {
 			d := p.LoadGroup(at, stride, width).ExtendToUint16().Sub(q.LoadGroup(at, stride, width).ExtendToUint16()).AsInt16x16()
@@ -124,8 +124,8 @@ func addLanes(v vec.Int32x8) int {
 //
 // Parameters: refer to sumPixels.
 func sumPixelsAVX2(src []byte, stride int) int {
-	pixels.PrepareSmallVectors()
-	in, zero := pixels.NewView(src, stride, 16, 16), vec.BroadcastUint8x16(0)
+	pixelvec.PrepareSmallVectors()
+	in, zero := pixelvec.NewView(src, stride, 16, 16), vec.BroadcastUint8x16(0)
 	sum := vec.BroadcastUint64x2(0)
 	for y := range 16 {
 		sum = sum.Add(in.Load16(y * stride).SumOf8AbsDiff(zero))
@@ -137,7 +137,7 @@ func sumPixelsAVX2(src []byte, stride int) int {
 //
 // Parameters: refer to sumSquares.
 func sumSquaresAVX2(src []byte, stride int) int {
-	in, sum := pixels.NewView(src, stride, 16, 16), vec.BroadcastInt32x8(0)
+	in, sum := pixelvec.NewView(src, stride, 16, 16), vec.BroadcastInt32x8(0)
 	for y := range 16 {
 		v := in.Load16(y * stride).ExtendToUint16().AsInt16x16()
 		sum = sum.Add(v.DotProductPairs(v))

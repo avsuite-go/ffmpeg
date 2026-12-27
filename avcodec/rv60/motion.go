@@ -21,8 +21,8 @@ package rv60
 import (
 	"math/bits"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // vector is a motion vector. Its unit is a quarter of a pixel of the luma.

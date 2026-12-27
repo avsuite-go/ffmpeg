@@ -23,8 +23,8 @@ import (
 	"encoding/binary"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 // The functions in this file join products and change the size of the samples. The portable vector package cannot do
@@ -335,7 +335,7 @@ func mixBytesAVX2(dst []byte, lines [][]int16, filter []int16, bias *[8]int32, s
 			b = b.Add(row.InterleaveHiGrouped(below).DotProductPairs(pair))
 		}
 		words := a.ShiftRight(shifts).SaturateToInt16ConcatGrouped(b.ShiftRight(shifts))
-		pixels.LimitToBytes(words).StoreArray((*[group]uint8)(dst[x:]))
+		pixelvec.LimitToBytes(words).StoreArray((*[group]uint8)(dst[x:]))
 	}
 	vec.ClearUpperHalves()
 	mixBytesPlain(dst[width:], rowsFrom(lines, width), filter, bias, shift)

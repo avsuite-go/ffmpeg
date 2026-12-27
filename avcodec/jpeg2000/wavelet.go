@@ -18,7 +18,7 @@
 
 package jpeg2000
 
-import "github.com/avsuite-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/kernels/base/kernel"
 
 // A number is the type of a coefficient.
 type number interface{ float32 | int32 }

@@ -21,9 +21,9 @@ package intrax8
 import (
 	"sync"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // These are the tables for the coefficients of a block. A picture selects the codes for each one.

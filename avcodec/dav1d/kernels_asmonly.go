@@ -8,7 +8,7 @@
 
 package dav1d
 
-import "github.com/avsuite-go/ffmpeg/internal/mocomp"
+import "github.com/avsuite-go/kernels/dav1d/mocomp"
 
 // Without GOEXPERIMENT=simd, the program has the assembly code but not the vector code.
 func init() { addAssembly() }

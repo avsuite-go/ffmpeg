@@ -24,7 +24,7 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avcodec/mpeg4audio"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
 )
 
 // filterBank converts coefficients to samples for one length of the frames.
@@ -71,10 +71,10 @@ func newFilterBank[T number](length int) (*filterBank[T], error) {
 	for i := range b.longWindows {
 		b.longWindows[i], b.shortWindows[i] = make([]T, length), make([]T, length/8)
 	}
-	audiodsp.SineWindow(b.longWindows[0])
-	audiodsp.SineWindow(b.shortWindows[0])
-	audiodsp.KBDWindow(b.longWindows[1], 4)
-	audiodsp.KBDWindow(b.shortWindows[1], 6)
+	audiowindow.SineWindow(b.longWindows[0])
+	audiowindow.SineWindow(b.shortWindows[0])
+	audiowindow.KBDWindow(b.longWindows[1], 4)
+	audiowindow.KBDWindow(b.shortWindows[1], 6)
 	return b, nil
 }
 
@@ -150,8 +150,8 @@ type lowDelayBank[T number] struct {
 // newLowDelayBank makes a filter bank.
 func newLowDelayBank[T number]() (*lowDelayBank[T], error) {
 	b := &lowDelayBank[T]{}
-	audiodsp.SineWindow(b.long[:])
-	audiodsp.SineWindow(b.short[:128])
+	audiowindow.SineWindow(b.long[:])
+	audiowindow.SineWindow(b.short[:128])
 	var err error
 	b.transform, err = newTransform[T](len(b.long))
 	return b, err

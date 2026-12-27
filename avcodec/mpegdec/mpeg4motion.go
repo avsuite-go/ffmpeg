@@ -19,8 +19,8 @@
 package mpegdec
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/mpeg4video"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // move implements [format].

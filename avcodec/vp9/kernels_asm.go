@@ -19,7 +19,7 @@ package vp9
 import (
 	"math"
 
-	"github.com/avsuite-go/ffmpeg/internal/cpu"
+	"github.com/avsuite-go/kernels/base/cpu"
 )
 
 // repeatedTaps has a vector of 32 bytes for each pair of factors of a filter. The vector contains only this pair.

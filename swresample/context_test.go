@@ -25,8 +25,8 @@ import (
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/reftest"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // contextTest is a conversion that the port and the C version of FFmpeg do with the same input.

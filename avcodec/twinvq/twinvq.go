@@ -33,8 +33,9 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
 	"github.com/avsuite-go/ffmpeg/internal/audiodec"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 const (
@@ -279,7 +280,7 @@ func newDecoder(stream avcodec.Parameters, v variant, m *mode, before, most int)
 			size /= 2
 		}
 		d.windows[i] = make([]float32, size)
-		audiodsp.SineWindow(d.windows[i])
+		audiowindow.SineWindow(d.windows[i])
 	}
 	d.peakVolumes = newVolumes(v.mostPeakVolume(channels), peakCurve, 1.0/(1<<13), 1<<m.gainBits)
 	d.newLayouts(v.extraBits(m))

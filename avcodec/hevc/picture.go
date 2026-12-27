@@ -21,7 +21,7 @@
 package hevc
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/h26x"
+	"github.com/avsuite-go/kernels/ffmpeg/h26x"
 	"unsafe"
 
 	"github.com/avsuite-go/ffmpeg/avutil"

@@ -20,7 +20,7 @@ package picture
 import (
 	"encoding/binary"
 
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
 )
 
 func init() { blockDifference.Add(vec.NameAVX2, blockDifferenceAVX2, vec.HasAVX2()) }

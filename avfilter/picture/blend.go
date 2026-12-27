@@ -21,7 +21,7 @@ package picture
 
 import (
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // blender blends a picture that has alpha with a different picture.

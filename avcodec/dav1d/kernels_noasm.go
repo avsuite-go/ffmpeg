@@ -7,7 +7,7 @@
 
 package dav1d
 
-import "github.com/avsuite-go/ffmpeg/internal/mocomp"
+import "github.com/avsuite-go/kernels/dav1d/mocomp"
 
 // addAssembly does nothing, because the program has no assembly code.
 func addAssembly() {}

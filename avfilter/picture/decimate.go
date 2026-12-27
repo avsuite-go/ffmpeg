@@ -25,6 +25,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -266,7 +267,7 @@ func (d *decimator) compare(a, b *avutil.Frame) (block, total int64) {
 			sums := parts[y/height*columns:][:columns]
 			for i := 0; len(rowA) > 0; i++ {
 				n := min(width, len(rowA))
-				sums[i] += int64(pixels.SumDifferences(rowA[:n], rowB[:n], depth))
+				sums[i] += int64(pixelvec.SumDifferences(rowA[:n], rowB[:n], depth))
 				rowA, rowB = rowA[n:], rowB[n:]
 			}
 		}

@@ -23,7 +23,7 @@ package lame
 import (
 	"math"
 
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // largestOf returns the largest number, or zero if there are no positive numbers.

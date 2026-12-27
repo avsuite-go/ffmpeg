@@ -21,8 +21,8 @@ package lpc
 import (
 	"math"
 
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/kernels/ffmpeg/lpcdsp"
 )
 
 // MinOrder and MaxOrder are the limits of the number of coefficients in a filter.
@@ -77,9 +77,6 @@ type Settings struct {
 	ZeroShift          int // The shift for a filter whose coefficients are all zero.
 }
 
-// margin is the number of zeros before the first sample. The vector functions read them.
-const margin = 64
-
 // Analyzer calculates the filters for blocks of samples. The zero value can be used.
 type Analyzer struct {
 	buffer []float64
@@ -91,11 +88,11 @@ type Analyzer struct {
 // Parameters:
 //   - size: the number of samples.
 func (a *Analyzer) window(size int) (padded, samples []float64) {
-	if need := size + margin + 2; len(a.buffer) < need {
+	if need := size + lpcdsp.Margin + 2; len(a.buffer) < need {
 		a.buffer = make([]float64, need)
 	}
-	clear(a.buffer[margin+size:])
-	return a.buffer[:margin+size], a.buffer[margin:][:size]
+	clear(a.buffer[lpcdsp.Margin+size:])
+	return a.buffer[:lpcdsp.Margin+size], a.buffer[lpcdsp.Margin:][:size]
 }
 
 // Analyze calculates filters for a block of samples and returns the best order. If the method of the search is not
@@ -118,7 +115,7 @@ func (a *Analyzer) Analyze(samples []int32, s *Settings, filters *Coefficients) 
 		padded, windowed := a.window(len(samples))
 		welch(windowed, samples)
 		var correlation [MaxOrder + 1]float64
-		autocorrelate.Best(correlation[:s.MaxOrder+1], padded)
+		lpcdsp.Autocorrelate.Best(correlation[:s.MaxOrder+1], padded)
 		recurse(correlation[:s.MaxOrder+1], &lpc)
 		for i := range s.MaxOrder {
 			reference[i] = math.Abs(lpc[i][i])
@@ -202,7 +199,7 @@ func (a *Analyzer) Reflection(dst []float64, samples []int32) {
 	padded, windowed := a.window(len(samples))
 	welch(windowed, samples)
 	var correlation [MaxOrder + 1]float64
-	autocorrelate.Best(correlation[:len(dst)+1], padded)
+	lpcdsp.Autocorrelate.Best(correlation[:len(dst)+1], padded)
 	reflect(dst, nil, correlation[:len(dst)+1])
 }
 
@@ -237,7 +234,7 @@ func (a *Analyzer) ReflectionFloat(dst []float64, samples []float32, weights []f
 	}
 	var correlation [MaxOrder + 1]float64
 	var errors [MaxOrder]float64
-	autocorrelate.Best(correlation[:len(dst)+1], padded)
+	lpcdsp.Autocorrelate.Best(correlation[:len(dst)+1], padded)
 	reflect(dst, errors[:], correlation[:len(dst)+1])
 	mean := 0.0
 	for i := range dst {
@@ -277,28 +274,6 @@ func welch(dst []float64, samples []int32) {
 		w = 1 - float64(w*w)
 		dst[half-1-i] = float64(samples[half-1-i]) * w
 		dst[half+i] = float64(samples[half+i]) * w
-	}
-}
-
-// autocorrelate calculates the sum of the products of each sample and the sample some positions before it.
-//
-// Parameters:
-//   - dst: the function fills it. Element i is for a distance of i samples.
-//   - padded: the samples, after a number of zeros.
-//
-// All versions add the products in the same order, thus their results are the same.
-var autocorrelate = kernel.New(autocorrelatePlain)
-
-// autocorrelatePlain is the plain version of [autocorrelate].
-func autocorrelatePlain(dst, padded []float64) {
-	for lag := range dst {
-		sum := 1.0
-		late := padded[margin:]
-		early := padded[margin-lag:][:len(late)]
-		for i, v := range late {
-			sum += float64(v * early[i])
-		}
-		dst[lag] = sum
 	}
 }
 

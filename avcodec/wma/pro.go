@@ -28,9 +28,10 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
 	"github.com/avsuite-go/ffmpeg/internal/audiodec"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 const (
@@ -197,7 +198,7 @@ func newProStream(kind kind, packetSize int, flags uint32, rate, sampleBits, cha
 			return nil, err
 		}
 		t.window = make([]float32, size)
-		audiodsp.SineWindow(t.window)
+		audiowindow.SineWindow(t.window)
 	}
 	return s, nil
 }

@@ -20,8 +20,8 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -61,7 +61,7 @@ func transposeBytesAVX2(dst, src [][]uint8, left, top, width, height int) {
 		transposeSquare(dst, src, left, top, width, height)
 		return
 	}
-	pixels.PrepareSmallVectors()
+	pixelvec.PrepareSmallVectors()
 	var parts [4][4]longs // The first index is the group of rows in dst, and the second one is the group of columns.
 	order := vec.LoadInt8x16Array(&byteSquareOrder)
 	for i := range 4 {
@@ -91,7 +91,7 @@ func transposeWordsAVX2(dst, src [][]uint16, left, top, width, height int) {
 		transposeSquare(dst, src, left, top, width, height)
 		return
 	}
-	pixels.PrepareSmallVectors()
+	pixelvec.PrepareSmallVectors()
 	for i := range 4 {
 		x, y := left+i&1*8, top+i>>1*8
 		from, to := src[x:][:8], dst[y:][:8]
@@ -123,7 +123,7 @@ func transposeLongsAVX2(dst, src [][]uint32, left, top, width, height int) {
 		transposeSquare(dst, src, left, top, width, height)
 		return
 	}
-	pixels.PrepareSmallVectors()
+	pixelvec.PrepareSmallVectors()
 	for x := left; x < left+transposeBlock; x += 4 {
 		from := src[x:][:4]
 		for y := top; y < top+transposeBlock; y += 4 {

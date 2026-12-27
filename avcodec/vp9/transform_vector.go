@@ -23,15 +23,15 @@ package vp9
 import (
 	"encoding/binary"
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 // addTransformAVX2 is [addTransform] with vectors.
 //
 // Parameters: refer to [transformer].
 func addTransformAVX2(dst area[uint8], in []int32, size, kind int, e extent, _ int32) {
-	pixels.PrepareSmallVectors()
+	pixelvec.PrepareSmallVectors()
 	// The buffers for the small transforms are small, because the program must clear them before each call.
 	if size <= transform8 {
 		var middle [8]vec.Int32x8

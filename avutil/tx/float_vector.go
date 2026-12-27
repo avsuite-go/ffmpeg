@@ -18,7 +18,7 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
 )
 
 // floatEighth contains the factors for the length 8. The first half of the factors is conjugated. The factor 1 has the

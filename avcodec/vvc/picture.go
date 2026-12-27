@@ -22,9 +22,9 @@ package vvc
 import (
 	"unsafe"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/h26x"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/progress"
+	"github.com/avsuite-go/kernels/ffmpeg/h26x"
 )
 
 // sample is the type of one value in a picture: uint8 for a depth of 8 bits, and uint16 for the other depths.

@@ -19,7 +19,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/avsuite-go/ffmpeg/internal/kerneltest"
+	"github.com/avsuite-go/kernels/base/kerneltest"
 )
 
 // kernelStride is the number of samples in a row of the test pictures.

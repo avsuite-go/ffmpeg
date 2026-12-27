@@ -27,8 +27,8 @@ import (
 	"github.com/avsuite-go/ffmpeg/avcodec/xiph"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 func init() {

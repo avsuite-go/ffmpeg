@@ -87,7 +87,6 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/h264` | The decoder for H.264 also has the profiles with 10 bits, 4:2:2 and 4:4:4, and fields. [The H.264 decoder](#the-h264-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/hevc` | The decoder for HEVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The HEVC decoder](#the-hevc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/vvc` | The decoder for VVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The VVC decoder](#the-vvc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
-| `avcodec/h26x` | The interpolation, the weighted prediction and the sample adaptive offset, which the decoders for HEVC and VVC have in common |
 | `avcodec/cabac` | The arithmetic decoder of HEVC |
 | `avcodec/vp3` | The decoders for VP3, VP4 and Theora, and the parser for these codecs and VP6 |
 | `avcodec/vp6` | The decoders for VP5 and VP6, also with an alpha channel. The interface `version` contains the steps that are different for each format |
@@ -95,7 +94,6 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/vp9` | The decoder for VP9 with all profiles: 8, 10 and 12 bits, and the formats 4:2:0, 4:2:2, 4:4:0, 4:4:4 and RGB. [The VP9 decoder](#the-vp9-decoder) describes its parts |
 | `avcodec/mpegvideo` | The decoders for MPEG-1, MPEG-2 and IPU video, and the parsers for these codecs. It also has the syntax of all headers for `avcodec/cbs`, and the bitstream filters `mpeg2_metadata` and `imxdump`. [The MPEG-1 and MPEG-2 decoder](#the-mpeg-1-and-mpeg-2-decoder) describes its parts |
 | `avcodec/dav1d` | The decoder `libdav1d` for AV1 with all profiles: 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2, 4:4:4 and RGB. It is a port of dav1d, the library that FFmpeg uses for AV1. [The AV1 decoder](#the-av1-decoder) describes its parts |
-| `avcodec/blocks` | The operations on blocks of pixels that many video codecs have in common: the transform with 8x8 coefficients, the inverse transforms for 10 and 12 bits, the movement of blocks by half and quarter pixels, and the interpolation with six pixels. It also has the transforms and the filters of WMV 8, the transforms of ProRes, and the transform for two fields of DV |
 | `avcodec/mpegenc` | The encoders for MPEG-1, MPEG-2 and MPEG-4 video, and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, WMV 1 and 2, motion JPEG, AMV and SpeedHQ. [The MPEG video encoders](#the-mpeg-video-encoders) describes their parts |
 | `avcodec/mpegdec` | The decoders for MPEG-4 part 2 and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, and WMV 7 and 8. The interface `format` has the steps that are different for each format |
 | `avcodec/rv34`, `avcodec/rv60` | The decoders for RealVideo 3 and 4, and for RealVideo 6. The package `avcodec/realvideo` has the codes that they have in common. The tests make random streams and compare them with FFmpeg |
@@ -253,6 +251,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avutil/hash` | The hash functions, by their FFmpeg names |
 | `avutil/eval` | The expressions in the options of the filters |
 | `avutil/crc` | The cyclic redundancy checks |
+| [`kernels`](https://github.com/avsuite-go/kernels) | A separate repository with the vector and assembly functions that are not for only one decoder: [Shared kernels](#shared-kernels) |
 | `internal/pixels` | The parts that picture filters have in common: rows, fields, tables of values, and lists of formats |
 | `internal/scaling` | The options for the size and the colors that the filters for scaling have in common, in the core module and in the modules for devices |
 | `internal/stillimage` | The first picture of a file, for filter options that name an image file |
@@ -264,7 +263,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/g7221` | The parts of G.722.1 that Siren and Cook have in common: the regions, their categories and the codes |
 | `internal/audiodec` | The base of the audio decoders: it makes the frames, divides the packets and registers the codecs |
 | `internal/dsd` | Conversion of DSD to PCM |
-| `internal/audiodsp` | The windows and the functions for groups of samples that several audio codecs use |
+| `internal/audiowindow` | The windows and the critical bands that several audio codecs use |
 | `internal/midisynth` | A synthesizer that has the sound of FluidSynth: voices, envelopes, filters, reverberation and chorus |
 | `internal/soundfont` | The reader of SoundFont files of the versions 2 and 3 |
 | `internal/audiofile` | The base of the demuxers and the muxers for audio files with one stream. A demuxer gives a function that reads the header, and the base makes the stream, the packets and the times. A muxer gives functions that write the header and the end |
@@ -350,7 +349,7 @@ The type `avformat.Output` has the work that all muxers have in common. It puts 
 
 Most decoders do not need all of these steps. They embed `audiodec.Base` from `internal/audiodec` and register with `audiodec.Register`. The decoder gives `Base.Run` a function that decodes the start of a packet and returns the number of bytes that it used. If a packet is always one frame, use `audiodec.Whole`. The function gets its memory from `Base.NewFrame`. `audiodec.Planes` returns the samples of each channel. If a frame can start in one packet and end in a different one, use `audiodec.Reservoir`.
 
-Lossless codecs calculate many sums of products. `internal/audiodsp` has these sums with vector code: `Product16` for 16-bit samples, `Product` for 32-bit samples with a 32-bit sum, and `WideProduct` with a 64-bit sum. For unary codes, use the methods `Unary` and `Ones` of `bitio.Reader`.
+Lossless codecs calculate many sums of products. The package `audiodsp` of [the shared kernels](#shared-kernels) has these sums with vector code: `Product16` for 16-bit samples, `Product` for 32-bit samples with a 32-bit sum, and `WideProduct` with a 64-bit sum. For unary codes, use the methods `Unary` and `Ones` of `bitio.Reader`.
 
 A demuxer for a format with ID3v2 tags uses `id3.WithTags`. A muxer that writes pictures before the audio embeds `cover.Queue`, which keeps the audio until all pictures are there.
 
@@ -561,7 +560,7 @@ The type `decoder` divides a packet into units and controls the pictures. The ty
 | `painter.go`, `intra.go`, `luma.go`, `inter.go`, `refine.go`, `transform.go` | Make the samples. The type `samplePainter` is generic, with one version for 8 bits and one for more bits |
 | `deblock.go`, `filter.go`, `adaptivefilter.go` | Filter the edges of the blocks, add the sample offsets, and apply the adaptive filters |
 
-`kernels.go` has the tables of the functions with vector code. The interpolation, the weighted prediction and the sample offsets are in `avcodec/h26x`. The option `threads` sets the number of pictures that the decoder decodes at the same time. A picture waits for the necessary rows of its reference pictures. The number of threads does not change the output.
+`kernels.go` has the tables of the functions with vector code. The interpolation, the weighted prediction and the sample offsets are in the package `h26x` of [the shared kernels](#shared-kernels). The option `threads` sets the number of pictures that the decoder decodes at the same time. A picture waits for the necessary rows of its reference pictures. The number of threads does not change the output.
 
 ### The VP9 decoder
 
@@ -588,7 +587,7 @@ The type `decoder` reads the headers and controls the pictures. The type `slice`
 | `captions.go` | Reads the closed captions and other information in the user data |
 | `picture.go` | Keeps the pictures, and puts the frames in the order of the output |
 | `codes.go`, `coefficients.go` | The codes of the standard, and the coefficients of a block |
-| `slice.go`, `motion.go` | Read the macroblocks and the vectors, and make the samples with the functions of `avcodec/blocks` |
+| `slice.go`, `motion.go` | Read the macroblocks and the vectors, and make the samples with the functions of the shared package `blocks` |
 | `damage.go` | Gives the slices to the threads, and connects the decoder to `avcodec/conceal` |
 | `ipu.go` | The decoder for IPU video, which uses the macroblocks of `slice.go` without the slices |
 
@@ -732,28 +731,40 @@ CI tests the first three builds on amd64 and on arm64.
 
 No package of this project uses cgo in the usual build, and CI checks this. The build tag `ffplugins`, together with `CGO_ENABLED=1`, adds the parts that load C libraries of other projects. `make PLUGINS=1` sets both. Only the effect `ladspa` of the [SoX port](sox/DETAILS.md#plugins) uses this tag. It is not an acceleration level, and you can use it with each level.
 
+### Shared kernels
+
+The repository [avsuite-go/kernels](https://github.com/avsuite-go/kernels) has the functions that other projects can also use. The packages here have only the functions for one codec or one filter. These modules come from that repository:
+
+| Module | Contents |
+| --- | --- |
+| `kernels/base` | The vector types `vec`, the tables of functions `kernel`, the support of the processor `cpu`, and the common tests `kerneltest` |
+| `kernels/ffmpeg` | The operations on blocks of pixels `blocks`, the filters for HEVC and VVC `h26x`, the rows of pixels `pixelvec`, the groups of samples `audiodsp`, and the sums for linear prediction `lpcdsp` |
+| `kernels/dav1d` | The interpolation `mocomp` for the decoders for AV1, HEVC and VVC |
+
+To change a shared function, change that repository first. After the merge, use `GOWORK=off go get` with the new commit in each module here that names it. To test the two changes together, add the directories of your copy to `go.work`, but do not commit this.
+
 ### Add an accelerated function
 
 1. Write the plain Go function first. Make sure that it agrees with the C version.
-2. Put it in a table from `internal/kernel`.
-3. Write the vector function in a file `*_vector.go` with the build constraint `goexperiment.simd`. If it uses `internal/vec`, the constraint is `goexperiment.simd && (amd64 || arm64 || wasm)`. Add it to the table from an `init` function.
-4. Use the portable `simd` package if it has the necessary operations. Then one function operates on all types of processors. If it does not, use `internal/vec`, which operates on amd64, arm64 and WebAssembly. Do not use `simd/archsimd` in new code, because it is different for each type of processor.
-5. Test and measure all versions with the `All` method of the table. For functions on blocks of pixels, `internal/kerneltest` does this.
+2. Put it in a table from the package `base/kernel` of [the shared kernels](#shared-kernels).
+3. Write the vector function in a file `*_vector.go` with the build constraint `goexperiment.simd`. If it uses `base/vec`, the constraint is `goexperiment.simd && (amd64 || arm64 || wasm)`. Add it to the table from an `init` function.
+4. Use the portable `simd` package if it has the necessary operations. Then one function operates on all types of processors. If it does not, use `base/vec`, which operates on amd64, arm64 and WebAssembly. Do not use `simd/archsimd` in new code, because it is different for each type of processor.
+5. Test and measure all versions with the `All` method of the table. For functions on blocks of pixels, `base/kerneltest` does this.
 
 These rules prevent slow vector code on amd64:
 
-- If a function uses only 128-bit vectors, call `pixels.PrepareSmallVectors` at its start. If it uses 256-bit vectors, call `vec.ClearUpperHalves` at its end. If it uses the package `simd`, call `kernel.FinishVectors` after its last vector operation.
+- If a function uses only 128-bit vectors, call `pixelvec.PrepareSmallVectors` at its start. If it uses 256-bit vectors, call `vec.ClearUpperHalves` at its end. If it uses the package `simd`, call `kernel.FinishVectors` after its last vector operation.
 - Use a broadcast of zero, and not an empty vector such as `vec.Uint8x16{}`. Go makes an empty vector with an SSE instruction.
 - Do not put vectors in an array or in a structure after the first 256-bit instruction. Do not copy arrays there.
-- Use `pixels.View` to read and write the rows of a block. It examines the size of the block one time. A slice needs a check for each row.
+- Use `pixelvec.View` to read and write the rows of a block. It examines the size of the block one time. A slice needs a check for each row.
 - If a function with 256-bit vectors returns a number, put the calculation in an inner function with `//go:noinline`. If you do not, the compiler can move vector instructions after `ClearUpperHalves`.
 
 ### Vectors for amd64, arm64 and WebAssembly
 
-`internal/vec` has one set of vector types with 128 and 256 bits. On amd64, they are the types of `simd/archsimd`. On arm64 and WebAssembly, a type with 256 bits contains two vectors with 128 bits, and the methods have the names and the results of the amd64 methods. Thus the vector functions of the codecs, the filters and the scaler have one source for all types of processors. The versions have the names `avx` and `avx2` on amd64, `neon` on arm64 and `wasm` on WebAssembly. The versions `fma3` are only for amd64, because they round as the x86 assembly code of FFmpeg does.
+The package `base/vec` has one set of vector types with 128 and 256 bits. On amd64, they are the types of `simd/archsimd`. On arm64 and WebAssembly, a type with 256 bits contains two vectors with 128 bits, and the methods have the names and the results of the amd64 methods. Thus the vector functions of the codecs, the filters and the scaler have one source for all types of processors. The versions have the names `avx` and `avx2` on amd64, `neon` on arm64 and `wasm` on WebAssembly. The versions `fma3` are only for amd64, because they round as the x86 assembly code of FFmpeg does.
 
-- If a method is not in `vec_arm64.go` or `vec_wasm.go`, add it there. `vec_test.go` compares the methods that are difficult to make on these processors with plain calculations.
-- One file of each package that uses `internal/vec` must have a blank import of `simd/archsimd`. The compiler inlines a method only if the package imports the package of the method. Without the import, the vector code is much slower. A test finds packages without it.
+- If a method is not in `vec_arm64.go` or `vec_wasm.go`, add it there, in the repository of the shared kernels. `vec_test.go` compares the methods that are difficult to make on these processors with plain calculations.
+- One file of each package that uses `base/vec` must have a blank import of `simd/archsimd`. The compiler inlines a method only if the package imports the package of the method. Without the import, the vector code is much slower. A test finds packages without it.
 - Two results are different on amd64. `ConvertToInt32` gives the smallest integer on amd64 if a number is too large, and the nearest integer on the other processors. If a value is not a number, `Max` and `Min` give one of their two values on amd64, and always the second one on the other processors.
 
 ### WebAssembly
@@ -781,11 +792,11 @@ Write assembly only if a benchmark of the full command shows that the vector cod
 
 1. Put the assembly in `*_asm_amd64.s` and `*_asm_arm64.s`, with the build constraint `!purego`. Write the name of the FFmpeg file at its start. Make sure that the license of this file is the LGPL. Some files are only for the GPL.
 2. Declare the functions in `*_asm.go` with the constraint `!purego && (amd64 || arm64)`, which the two types of processors share, and write a Go function that examines the sizes. The assembly does not examine them. If a function is only for one type of processor, use `*_asm_amd64.go`.
-3. Add the functions to the tables in a function such as `addAssembly`. The `init` function of the vector code calls it last, thus the assembly becomes the best version. The file `*_noasm.go` has an empty `addAssembly` for programs without assembly. The file `*_asmonly.go` has the `init` function for programs without vector code. Thus the assembly functions must not use `internal/vec`. Get the support of the processor from `internal/cpu`.
+3. Add the functions to the tables in a function such as `addAssembly`. The `init` function of the vector code calls it last, thus the assembly becomes the best version. The file `*_noasm.go` has an empty `addAssembly` for programs without assembly. The file `*_asmonly.go` has the `init` function for programs without vector code. Thus the assembly functions must not use `base/vec`. Get the support of the processor from `base/cpu`.
 4. On amd64, end each function with `VZEROUPPER`. The Go code that calls it has SSE instructions.
 5. Put all macros before the first function. If you do not, `go vet` reports errors that are not correct. A `TEXT` line cannot be in a macro.
 6. If a function gets a pointer to a local variable, call the assembly directly and use `//go:noescape`. A call through a variable puts the local variable on the heap. This made the trial for H.264 slower. For the same reason, a function in a table must not have pointers to small local variables as parameters. Use values.
-7. Two packages cannot share the macros of an assembly file. If two packages need the same assembly, put it in one package and export a Go function. For example, `internal/mocomp` has the interpolation for the decoders for AV1, HEVC and VVC.
+7. Two packages cannot share the macros of an assembly file. If two packages need the same assembly, put it in one package and export a Go function. For example, the shared package `dav1d/mocomp` has the interpolation for the decoders for AV1, HEVC and VVC.
 8. The assembler of Go does not have all NEON instructions. For example, it does not have `UABD` and `SQRSHRUN`. Write a macro that makes the instruction with `WORD` from the numbers of the registers. `llvm-mc --triple=aarch64 --show-encoding` shows the correct number.
 9. To test the arm64 code on an amd64 computer, build the test with `GOARCH=arm64 go test -c`, and run it with `qemu-aarch64-static`. Do not use this to measure the speed.
 

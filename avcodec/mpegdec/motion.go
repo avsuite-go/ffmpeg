@@ -19,8 +19,8 @@
 package mpegdec
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // predict makes the prediction of the current macroblock from the other pictures.

@@ -18,8 +18,8 @@
 package ac4
 
 import (
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 const filterHistory = 14 // The number of slots that a filter for diffuse sound needs from the past.

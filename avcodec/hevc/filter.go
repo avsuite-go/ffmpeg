@@ -23,7 +23,7 @@ package hevc
 import (
 	"slices"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/h26x"
+	"github.com/avsuite-go/kernels/ffmpeg/h26x"
 )
 
 // deblockLimits gives the largest change of a sample for a quantizer.

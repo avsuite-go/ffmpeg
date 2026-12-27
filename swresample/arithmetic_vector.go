@@ -25,7 +25,7 @@ import (
 	"math"
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
 )
 
 // The floating-point functions in this file do the operations in the same order as the FMA3 assembly code of

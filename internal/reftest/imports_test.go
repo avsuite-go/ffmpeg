@@ -10,17 +10,13 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-//go:build goexperiment.simd
+package reftest
 
-package kernel
+import (
+	"testing"
 
-import "simd/archsimd"
+	"github.com/avsuite-go/kernels/base/kerneltest"
+)
 
-// FinishVectors clears the upper halves of the vector registers. If they contain data, the subsequent scalar operations are very slow.
-//
-// Call it at the end of each function that uses the package simd, after the last use of a vector.
-func FinishVectors() {
-	if archsimd.X86.AVX() {
-		archsimd.ClearAVXUpperBits()
-	}
-}
+// TestImports checks that each package with vectors imports simd/archsimd. Without this import, its vector code is much slower.
+func TestImports(t *testing.T) { kerneltest.CheckImports(t, "../..") }

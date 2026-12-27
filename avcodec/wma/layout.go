@@ -24,7 +24,7 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
@@ -118,7 +118,7 @@ func newLayout(version, rate, channels int, bitRate int64, flags uint32, hasCode
 			}
 		}
 		s.window = make([]float32, block)
-		audiodsp.SineWindow(s.window)
+		audiowindow.SineWindow(s.window)
 		var err error
 		if s.transform, err = tx.New[float32](tx.MDCT, block, true, 1.0/32768, tx.FullInverse); err != nil {
 			return nil, err
@@ -232,7 +232,7 @@ func exponentBands(version, rate, blockBits int) (bands []int) {
 		return bands
 	}
 	block, last := 1<<blockBits, 0
-	for _, frequency := range audiodsp.CriticalFrequencies {
+	for _, frequency := range audiowindow.CriticalFrequencies {
 		var position int
 		if version == 1 {
 			position = min((block*2*frequency+rate>>1)/rate, block)

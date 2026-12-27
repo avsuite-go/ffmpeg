@@ -28,9 +28,10 @@ import (
 	"github.com/avsuite-go/ffmpeg/avcodec/aac"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/audiodec"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 func init() {
@@ -69,7 +70,7 @@ type channel struct {
 	exponentSize    int  // The index of the size of the block for which the exponents are.
 	exponents       [largestBlock]float32
 	largestExponent float32
-	highBands       [len(audiodsp.CriticalFrequencies)]highBand
+	highBands       [len(audiowindow.CriticalFrequencies)]highBand
 	coefficients    [largestBlock]float32
 	output          [2 * largestBlock]float32 // The present frame, and the part of the next frame that is not complete.
 }

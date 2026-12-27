@@ -33,9 +33,10 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
 	"github.com/avsuite-go/ffmpeg/internal/audiodec"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 const (
@@ -185,7 +186,7 @@ func newDecoder(stream *avcodec.Parameters, options *avutil.Options) (avcodec.De
 		return nil, audiodec.ErrChannels
 	}
 	d.Flush()
-	audiodsp.SineWindow(d.window[:])
+	audiowindow.SineWindow(d.window[:])
 	for i, v := range d.window {
 		d.window[i] = float32(float64(v) * math.Sqrt2)
 	}

@@ -11,7 +11,7 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 // The vector code does each cosine or sine transform as a list of simple operations. Each operation uses two slots. A slot has one
@@ -77,7 +77,7 @@ func turn(part, parts int) (c, s int16) {
 //   - xx, xy: the factors of x and y for the new x.
 //   - yx, yy: the factors of x and y for the new y.
 func newRotation(x, y int, xx, xy, yx, yy int16) rotation {
-	return rotation{uint8(x), uint8(y), [2]int32{pixels.JoinFactors(xx, xy), pixels.JoinFactors(yx, yy)}}
+	return rotation{uint8(x), uint8(y), [2]int32{pixelvec.JoinFactors(xx, xy), pixelvec.JoinFactors(yx, yy)}}
 }
 
 // newCosineNetwork makes the inverse cosine transform. A transform with n values contains the transform with n/2 values, which uses

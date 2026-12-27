@@ -16,7 +16,7 @@
 
 package picture
 
-import "github.com/avsuite-go/ffmpeg/internal/vec"
+import "github.com/avsuite-go/kernels/base/vec"
 
 func init() {
 	addBlocks.Add(vec.NameAVX2, addBlocksAVX2, vec.HasAVX2())

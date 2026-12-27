@@ -14,7 +14,7 @@ package h264
 
 import (
 	"github.com/avsuite-go/ffmpeg/avcodec/intra"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // blockFilter is the type of the filters for samples between two samples.

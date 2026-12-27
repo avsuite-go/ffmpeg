@@ -19,8 +19,8 @@
 package vc1
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // edgeValues has the first coefficients of the row and of the column of an intra block, before the quantizer. The first eight are

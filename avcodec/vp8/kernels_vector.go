@@ -24,8 +24,8 @@ package vp8
 import (
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -38,23 +38,23 @@ func init() {
 //
 // Parameters: refer to edgeFilter.
 func filterEdgeAVX2(a, b []uint8, across, along int, l *limits) {
-	pixels.PrepareSmallVectors()
+	pixelvec.PrepareSmallVectors()
 	var v [8]vec.Uint8x16
 	if across == 1 {
 		if min(len(a), len(b)) < 7*along+16 {
 			filterEdgePlain(a, b, across, along, l)
 			return
 		}
-		pixels.LoadColumns(a, b, along, v[:])
+		pixelvec.LoadColumns(a, b, along, v[:])
 		switch hasChanges := changeLines(&v, l); {
 		case hasChanges && l.isOuter:
-			pixels.StoreColumns(a, b, along, v[:])
+			pixelvec.StoreColumns(a, b, along, v[:])
 		case hasChanges:
-			pixels.StoreMiddleColumns(a, b, along, v[:])
+			pixelvec.StoreMiddleColumns(a, b, along, v[:])
 		}
 		return
 	}
-	first, second := pixels.NewView(a, across, 8, 8), pixels.NewView(b, across, 8, 8)
+	first, second := pixelvec.NewView(a, across, 8, 8), pixelvec.NewView(b, across, 8, 8)
 	for i := range v {
 		v[i] = first.Load8(i * across).AsUint64x2().InterleaveLo(second.Load8(i * across).AsUint64x2()).AsUint8x16()
 	}
@@ -75,22 +75,22 @@ func filterEdgeAVX2(a, b []uint8, across, along int, l *limits) {
 func changeLines(v *[8]vec.Uint8x16, l *limits) bool {
 	p3, p2, p1, p0, q0, q1, q2, q3 := v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]
 	broadcast := func(value int32) vec.Uint8x16 { return vec.BroadcastUint8x16(uint8(value)) }
-	jump := pixels.Differences(p0, q0)
+	jump := pixelvec.Differences(p0, q0)
 	if !l.isOld {
-		half := pixels.Differences(p1, q1).AsUint16x8().ShiftAllRight(1).AsUint8x16().And(broadcast(0x7F))
+		half := pixelvec.Differences(p1, q1).AsUint16x8().ShiftAllRight(1).AsUint8x16().And(broadcast(0x7F))
 		jump = jump.AddSaturated(jump).AddSaturated(half)
 	}
-	mask := pixels.IsAtMost(jump, broadcast(l.edge))
+	mask := pixelvec.IsAtMost(jump, broadcast(l.edge))
 	all := broadcast(0xFF)
 	isHigh := all
 	if !l.isSimple {
-		near := pixels.Differences(p1, p0).Max(pixels.Differences(q1, q0))
-		most := near.Max(pixels.Differences(p3, p2)).Max(pixels.Differences(p2, p1)).
-			Max(pixels.Differences(q2, q1)).Max(pixels.Differences(q3, q2))
-		mask = mask.And(pixels.IsAtMost(most, broadcast(l.inside)))
-		isHigh = all.AndNot(pixels.IsAtMost(near, broadcast(l.high)))
+		near := pixelvec.Differences(p1, p0).Max(pixelvec.Differences(q1, q0))
+		most := near.Max(pixelvec.Differences(p3, p2)).Max(pixelvec.Differences(p2, p1)).
+			Max(pixelvec.Differences(q2, q1)).Max(pixelvec.Differences(q3, q2))
+		mask = mask.And(pixelvec.IsAtMost(most, broadcast(l.inside)))
+		isHigh = all.AndNot(pixelvec.IsAtMost(near, broadcast(l.high)))
 	}
-	if pixels.IsEmpty(mask) {
+	if pixelvec.IsEmpty(mask) {
 		return false
 	}
 
@@ -106,13 +106,13 @@ func changeLines(v *[8]vec.Uint8x16, l *limits) bool {
 	change := base.AddSaturated(step).AddSaturated(step).AddSaturated(step).ToBits().And(mask)
 
 	if l.isOuter {
-		if smooth := change.AndNot(isHigh); !pixels.IsEmpty(smooth) {
+		if smooth := change.AndNot(isHigh); !pixelvec.IsEmpty(smooth) {
 			wide := smooth.BitsToInt8().ExtendToInt16()
 			round, nine := vec.BroadcastInt16x16(63), wide.Mul(vec.BroadcastInt16x16(9))
 			total := nine.Add(round)
 			low := vec.BroadcastUint16x16(0xFF)
 			for i := range 3 {
-				part := pixels.ToBytes(total.ShiftAllRight(7).ToBits().And(low)).BitsToInt8()
+				part := pixelvec.ToBytes(total.ShiftAllRight(7).ToBits().And(low)).BitsToInt8()
 				v[1+i] = signed(v[1+i]).AddSaturated(part).ToBits().Xor(middle)
 				v[6-i] = signed(v[6-i]).SubSaturated(part).ToBits().Xor(middle)
 				total = total.Add(nine)
@@ -176,7 +176,7 @@ func turn(a, b, c, d vec.Int16x8) (first, second vec.Int16x8) {
 //
 // Parameters: refer to [adder].
 func add8AVX2(pix []uint8, stride int, block *[16]int16) {
-	pixels.PrepareSmallVectors()
+	pixelvec.PrepareSmallVectors()
 	upper := func(v vec.Int16x8) vec.Int16x8 {
 		return v.ToBits().ReshapeToUint64s().InterleaveHi(v.ToBits().ReshapeToUint64s()).ReshapeToUint16s().BitsToInt16()
 	}
@@ -188,8 +188,8 @@ func add8AVX2(pix []uint8, stride int, block *[16]int16) {
 	r0, r1, r2, r3 := transform8AVX2(x.Add(round), upper(x), y, upper(y))
 	x, y = turn(r0, r1, r2, r3)
 
-	view := pixels.NewView(pix, stride, 4, 4)
-	low := vec.LoadInt8x16Array(&pixels.LowBytes)
+	view := pixelvec.NewView(pix, stride, 4, 4)
+	low := vec.LoadInt8x16Array(&pixelvec.LowBytes)
 	for i, rows := range [2]vec.Int16x8{x, y} {
 		at := 2 * i * stride
 		old := view.Load4(at).AsUint32x4().InterleaveLo(view.Load4(at + stride).AsUint32x4()).AsUint8x16()

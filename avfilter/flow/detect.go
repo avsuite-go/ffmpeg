@@ -25,6 +25,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -75,7 +76,7 @@ func (s *sceneDetector) compare(frame *avutil.Frame, scale float64, unit int) (m
 				break // Only luma is important.
 			}
 			for y := range rows.Height {
-				sum += pixels.SumDifferences(others[i].Row(y), rows.Row(y), first.Depth)
+				sum += pixelvec.SumDifferences(others[i].Row(y), rows.Row(y), first.Depth)
 			}
 			count += rows.Width / ((first.Depth + 7) / 8) * rows.Height
 		}

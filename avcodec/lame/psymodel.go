@@ -25,8 +25,8 @@ package lame
 import (
 	"math"
 
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 const transformOffset = 272 // The number of samples of the granule before that a long transform includes.

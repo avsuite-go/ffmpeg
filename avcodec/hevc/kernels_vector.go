@@ -28,9 +28,9 @@ import (
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 	"unsafe"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/h26x"
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/h26x"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -69,8 +69,8 @@ func addResidualBytesAVX2(dst area[uint8], residual *[32 * 32]int16, size int, _
 			}
 			sum := before.AsUint8x16().ExtendLo8ToUint16().BitsToInt16().AddSaturated(vec.LoadInt16x8(residual[y*size:]))
 			sum = sum.Max(vec.Int16x8{}).Min(vec.BroadcastInt16x8(255))
-			bytes := sum.AsUint8x16().PermuteOrZero(vec.LoadInt8x16Array(&pixels.LowBytes))
-			pixels.StoreFewBytes(row, bytes, size)
+			bytes := sum.AsUint8x16().PermuteOrZero(vec.LoadInt8x16Array(&pixelvec.LowBytes))
+			pixelvec.StoreFewBytes(row, bytes, size)
 		}
 		return
 	}
@@ -78,7 +78,7 @@ func addResidualBytesAVX2(dst area[uint8], residual *[32 * 32]int16, size int, _
 		row, in := dst.pix[y*dst.stride:][:size], residual[y*size:][:size]
 		for x := 0; x+16 <= size; x += 16 {
 			before := vec.LoadUint8x16(row[x:]).ExtendToUint16().BitsToInt16()
-			pixels.LimitToBytes(before.AddSaturated(vec.LoadInt16x16(in[x:]))).Store(row[x:])
+			pixelvec.LimitToBytes(before.AddSaturated(vec.LoadInt16x16(in[x:]))).Store(row[x:])
 		}
 	}
 	vec.ClearUpperHalves()
@@ -91,7 +91,7 @@ func addResidualWordsAVX2(dst area[uint16], residual *[32 * 32]int16, size int, 
 	if size < 16 {
 		limit := vec.BroadcastInt16x8(int16(most))
 		for y := range size {
-			row, in := pixels.Signed(dst.pix[y*dst.stride:]), residual[y*size:]
+			row, in := pixelvec.Signed(dst.pix[y*dst.stride:]), residual[y*size:]
 			if size == 4 {
 				before := vec.Int64x2{}.SetElem(0, *(*int64)(unsafe.Pointer(&row[:4][0]))).AsInt16x8()
 				sum := before.AddSaturated(vec.LoadInt16x8(in)).Max(vec.Int16x8{}).Min(limit)
@@ -107,7 +107,7 @@ func addResidualWordsAVX2(dst area[uint16], residual *[32 * 32]int16, size int, 
 		row, in := dst.pix[y*dst.stride:][:size], residual[y*size:][:size]
 		for x := 0; x+16 <= size; x += 16 {
 			before := vec.LoadUint16x16(row[x:]).BitsToInt16()
-			pixels.LimitWords(before.AddSaturated(vec.LoadInt16x16(in[x:])), limit).Store(row[x:])
+			pixelvec.LimitWords(before.AddSaturated(vec.LoadInt16x16(in[x:])), limit).Store(row[x:])
 		}
 	}
 	vec.ClearUpperHalves()
@@ -133,8 +133,8 @@ func fillPlaneAVX2[P sample](dst area[P], b *border[P], bits uint) {
 		above, corners := h26x.LoadSamples(b[corner+1+x:]), vec.BroadcastInt16x16(below)
 		aboveLow, aboveHigh := above.InterleaveLoGrouped(corners), above.InterleaveHiGrouped(corners)
 		for y := range size {
-			sides := vec.BroadcastInt32x8(pixels.JoinFactors(int16(b[corner-1-y]), right)).AsInt16x16()
-			rows := vec.BroadcastInt32x8(pixels.JoinFactors(int16(size-1-y), int16(y+1))).AsInt16x16()
+			sides := vec.BroadcastInt32x8(pixelvec.JoinFactors(int16(b[corner-1-y]), right)).AsInt16x16()
+			rows := vec.BroadcastInt32x8(pixelvec.JoinFactors(int16(size-1-y), int16(y+1))).AsInt16x16()
 			first := low.DotProductPairs(sides).Add(aboveLow.DotProductPairs(rows)).Add(half).ShiftRight(unused)
 			second := high.DotProductPairs(sides).Add(aboveHigh.DotProductPairs(rows)).Add(half).ShiftRight(unused)
 			h26x.StoreSamples(dst.pix[y*dst.stride+x:], first.SaturateToInt16ConcatGrouped(second), limit, size-x)

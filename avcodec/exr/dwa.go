@@ -22,11 +22,11 @@ import (
 	"encoding/binary"
 	"math"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"github.com/avsuite-go/ffmpeg/internal/half"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // unpackDWA decompresses a block with a cosine transform of the color channels. The last three channels are blue, green and red.

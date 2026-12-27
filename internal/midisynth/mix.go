@@ -18,7 +18,7 @@
 
 package midisynth
 
-import "github.com/avsuite-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/kernels/base/kernel"
 
 // mixBlock adds a full block to an output. The gain is gain + step*i for sample i.
 var mixBlock = kernel.New(mixBlockPlain)

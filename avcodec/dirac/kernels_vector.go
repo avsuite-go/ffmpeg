@@ -22,8 +22,8 @@ package dirac
 import (
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -63,7 +63,7 @@ func filterHalfAVX2(dst []byte, rows *[2 * halfTaps][]byte) {
 	x := 0
 	for ; x+lanes <= len(dst); x += lanes {
 		sum := pair(0, x).Mul(first).Sub(pair(1, x).Mul(second)).Add(pair(2, x).Mul(third)).Sub(pair(3, x)).Add(round)
-		pixels.LimitToBytes(sum.ShiftAllRight(5)).Store(dst[x:])
+		pixelvec.LimitToBytes(sum.ShiftAllRight(5)).Store(dst[x:])
 	}
 	vec.ClearUpperHalves()
 	if x < len(dst) {
@@ -98,12 +98,12 @@ func mixSamplesAVX2(dst []byte, samples *[4]sample, count, width, height int) {
 		mixSamplesPlain(dst, samples, count, width, height)
 		return
 	}
-	var in [4]pixels.View
+	var in [4]pixelvec.View
 	var factors [4]vec.Uint16x16
 	for i, s := range samples[:count] {
-		in[i], factors[i] = pixels.NewView(s.pix, s.stride, wide, height), vec.BroadcastUint16x16(uint16(s.factor))
+		in[i], factors[i] = pixelvec.NewView(s.pix, s.stride, wide, height), vec.BroadcastUint16x16(uint16(s.factor))
 	}
-	out := pixels.NewView(dst, maxBlock, wide, height)
+	out := pixelvec.NewView(dst, maxBlock, wide, height)
 	first, second := samples[0].stride, samples[1].stride
 	switch {
 	case count == 2 && samples[0].factor == samples[1].factor:
@@ -121,7 +121,7 @@ func mixSamplesAVX2(dst []byte, samples *[4]sample, count, width, height int) {
 				for i := 2; i < count; i++ {
 					sum = sum.Add(in[i].Load16(y*samples[i].stride + x).ExtendToUint16().Mul(factors[i]))
 				}
-				out.Store16(y*maxBlock+x, pixels.ToBytes(sum.ShiftAllRight(4)))
+				out.Store16(y*maxBlock+x, pixelvec.ToBytes(sum.ShiftAllRight(4)))
 			}
 		}
 	}
@@ -137,7 +137,7 @@ func accumulateAVX2(sums []uint16, stride int, pix []byte, pixStride int, overla
 		return
 	}
 	wide := (width + lanes - 1) &^ (lanes - 1)
-	in, factors := pixels.NewView(pix, pixStride, wide, height), pixels.NewView(overlap, maxBlock, wide, height)
+	in, factors := pixelvec.NewView(pix, pixStride, wide, height), pixelvec.NewView(overlap, maxBlock, wide, height)
 	for y := range height {
 		out := sums[y*stride:][:wide]
 		for x := 0; x < wide; x += lanes {
@@ -157,7 +157,7 @@ func addRowAVX2(dst []byte, sums []uint16, residual []int16) {
 	for ; x+lanes <= len(dst); x += lanes {
 		// Two steps, because the sum can have 17 bits.
 		predicted := vec.LoadUint16x16(sums[x:]).ShiftAllRight(weightShift - 1).Add(one).ShiftAllRight(1)
-		pixels.LimitToBytes(predicted.BitsToInt16().AddSaturated(vec.LoadInt16x16(residual[x:]))).Store(dst[x:])
+		pixelvec.LimitToBytes(predicted.BitsToInt16().AddSaturated(vec.LoadInt16x16(residual[x:]))).Store(dst[x:])
 	}
 	vec.ClearUpperHalves()
 	addRowPlain(dst[x:], sums[x:], residual[x:])
@@ -170,7 +170,7 @@ func putWordsAVX2(dst []byte, src []int16) {
 	middle := vec.BroadcastInt16x16(128)
 	x := 0
 	for ; x+lanes <= len(dst); x += lanes {
-		pixels.LimitToBytes(vec.LoadInt16x16(src[x:]).AddSaturated(middle)).Store(dst[x:])
+		pixelvec.LimitToBytes(vec.LoadInt16x16(src[x:]).AddSaturated(middle)).Store(dst[x:])
 	}
 	vec.ClearUpperHalves()
 	putWordsPlain(dst[x:], src[x:])

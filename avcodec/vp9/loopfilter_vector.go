@@ -23,8 +23,8 @@ package vp9
 import (
 	"math"
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 // filterEdgeAVX2 is [filterEdge] with vectors.
@@ -42,11 +42,11 @@ func filterEdgeAVX2(pix []uint8, at, across, along int, widths [2]uint8, limits 
 		return
 	}
 
-	pixels.PrepareSmallVectors()
+	pixelvec.PrepareSmallVectors()
 	var v [16]vec.Uint8x16
 	if across == 1 {
 		for i := 8 - reach; i < 8+reach; i += 8 {
-			pixels.LoadColumns(pix[at+i-8:], pix[at+i-8+8*along:], along, v[i:])
+			pixelvec.LoadColumns(pix[at+i-8:], pix[at+i-8+8*along:], along, v[i:])
 		}
 	} else {
 		for i := 8 - reach; i < 8+reach; i++ {
@@ -61,10 +61,10 @@ func filterEdgeAVX2(pix []uint8, at, across, along int, widths [2]uint8, limits 
 			v[i].Store(pix[at+(i-8)*across:])
 		}
 	case changed <= 4:
-		pixels.StoreColumns(pix[at-4:], pix[at-4+8*along:], along, v[4:])
+		pixelvec.StoreColumns(pix[at-4:], pix[at-4+8*along:], along, v[4:])
 	default:
-		pixels.StoreColumns(pix[at-8:], pix[at-8+8*along:], along, v[:])
-		pixels.StoreColumns(pix[at:], pix[at+8*along:], along, v[8:])
+		pixelvec.StoreColumns(pix[at-8:], pix[at-8+8*along:], along, v[:])
+		pixelvec.StoreColumns(pix[at:], pix[at+8*along:], along, v[8:])
 	}
 }
 
@@ -92,51 +92,51 @@ func filterLines(v *[16]vec.Uint8x16, widths *[2]uint8, limits *[2]thresholds) (
 	high := perSegment(uint8(a.high), uint8(b.high))
 
 	p3, p2, p1, p0, q0, q1, q2, q3 := v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11]
-	atEdge := pixels.Differences(p1, p0).Max(pixels.Differences(q1, q0))
-	most := atEdge.Max(pixels.Differences(p3, p2)).Max(pixels.Differences(p2, p1)).Max(pixels.Differences(q2, q1)).Max(pixels.Differences(q3, q2))
-	step := pixels.Differences(p0, q0)
-	half := pixels.Differences(p1, q1).AsUint16x8().ShiftAllRight(1).AsUint8x16().And(vec.BroadcastUint8x16(0x7F))
-	mask := pixels.IsAtMost(most, inside).And(pixels.IsAtMost(step.AddSaturated(step).AddSaturated(half), edge)).And(perWidth(4))
-	if pixels.IsEmpty(mask) {
+	atEdge := pixelvec.Differences(p1, p0).Max(pixelvec.Differences(q1, q0))
+	most := atEdge.Max(pixelvec.Differences(p3, p2)).Max(pixelvec.Differences(p2, p1)).Max(pixelvec.Differences(q2, q1)).Max(pixelvec.Differences(q3, q2))
+	step := pixelvec.Differences(p0, q0)
+	half := pixelvec.Differences(p1, q1).AsUint16x8().ShiftAllRight(1).AsUint8x16().And(vec.BroadcastUint8x16(0x7F))
+	mask := pixelvec.IsAtMost(most, inside).And(pixelvec.IsAtMost(step.AddSaturated(step).AddSaturated(half), edge)).And(perWidth(4))
+	if pixelvec.IsEmpty(mask) {
 		return 0
 	}
 
 	one := vec.BroadcastUint8x16(1)
-	flat := atEdge.Max(pixels.Differences(p2, p0)).Max(pixels.Differences(q2, q0)).Max(pixels.Differences(p3, p0)).Max(pixels.Differences(q3, q0))
-	isFlat := pixels.IsAtMost(flat, one).And(mask).And(perWidth(8))
+	flat := atEdge.Max(pixelvec.Differences(p2, p0)).Max(pixelvec.Differences(q2, q0)).Max(pixelvec.Differences(p3, p0)).Max(pixelvec.Differences(q3, q0))
+	isFlat := pixelvec.IsAtMost(flat, one).And(mask).And(perWidth(8))
 	changed = 2
-	if narrow := mask.AndNot(isFlat); !pixels.IsEmpty(narrow) {
-		filterDetails(v, narrow, pixels.IsAtMost(atEdge, high))
+	if narrow := mask.AndNot(isFlat); !pixelvec.IsEmpty(narrow) {
+		filterDetails(v, narrow, pixelvec.IsAtMost(atEdge, high))
 	}
-	if pixels.IsEmpty(isFlat) {
+	if pixelvec.IsEmpty(isFlat) {
 		return changed
 	}
 
 	var wide [16]vec.Uint8x16
 	isWide := isFlat.And(perWidth(16))
-	if !pixels.IsEmpty(isWide) {
+	if !pixelvec.IsEmpty(isWide) {
 		flat = vec.Uint8x16{}
 		for i := range 4 {
-			flat = flat.Max(pixels.Differences(v[i], p0)).Max(pixels.Differences(v[15-i], q0))
+			flat = flat.Max(pixelvec.Differences(v[i], p0)).Max(pixelvec.Differences(v[15-i], q0))
 		}
-		isWide = isWide.And(pixels.IsAtMost(flat, one))
+		isWide = isWide.And(pixelvec.IsAtMost(flat, one))
 	}
 	original := *v
 	original[6], original[7], original[8], original[9] = p1, p0, q0, q1
-	if !pixels.IsEmpty(isWide) {
+	if !pixelvec.IsEmpty(isWide) {
 		smoothLines(&original, 8, &wide)
 	}
-	if !pixels.IsEmpty(isFlat.AndNot(isWide)) {
+	if !pixelvec.IsEmpty(isFlat.AndNot(isWide)) {
 		var short [16]vec.Uint8x16
 		smoothLines(&original, 4, &short)
 		for i := 5; i < 11; i++ {
-			v[i] = pixels.Choose(isFlat, short[i], v[i])
+			v[i] = pixelvec.Choose(isFlat, short[i], v[i])
 		}
 		changed = 3
 	}
-	if !pixels.IsEmpty(isWide) {
+	if !pixelvec.IsEmpty(isWide) {
 		for i := 1; i < 15; i++ {
-			v[i] = pixels.Choose(isWide, wide[i], v[i])
+			v[i] = pixelvec.Choose(isWide, wide[i], v[i])
 		}
 		changed = 7
 	}
@@ -200,7 +200,7 @@ func smoothLines(v *[16]vec.Uint8x16, reach int, out *[16]vec.Uint8x16) {
 		} else {
 			sum = sum.ShiftAllRight(4)
 		}
-		out[i&15] = pixels.ToBytes(sum)
+		out[i&15] = pixelvec.ToBytes(sum)
 		total = total.Add(list[offset+i+reach]).Sub(list[offset+i-reach+1])
 	}
 	vec.ClearUpperHalves() // The caller clears and copies arrays, and Go uses SSE instructions for this.

@@ -23,8 +23,8 @@ import (
 	"encoding/binary"
 	"unsafe"
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() { findStrengths.Add(vec.NameAVX2, findStrengthsAVX2, vec.HasAVX2()) }
@@ -95,7 +95,7 @@ func strengthRow(b *blockData, i, j int, most vec.Uint16x8, hasLists bool) uint3
 //
 // Parameters: refer to findStrengthsPlain.
 func findStrengthsAVX2(b *blockData, most int, hasLists bool, to *strengthTable) {
-	pixels.PrepareSmallVectors()
+	pixelvec.PrepareSmallVectors()
 	limits := vec.BroadcastUint32x4(uint32(most-1)<<16 | 3).AsUint16x8()
 	var columns [4]uint32
 	for y := range columns {

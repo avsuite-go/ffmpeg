@@ -20,7 +20,7 @@
 
 package hevc
 
-import "github.com/avsuite-go/ffmpeg/avcodec/h26x"
+import "github.com/avsuite-go/kernels/ffmpeg/h26x"
 
 // partStride is the distance between two rows of a predicted block before the last calculation.
 const partStride = 64

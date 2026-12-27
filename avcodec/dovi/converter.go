@@ -20,7 +20,7 @@ package dovi
 import (
 	"math"
 
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // Row is a row of pixels. Each list has the values of one component.
