@@ -41,7 +41,7 @@ func open() (*Libraries, error) {
 	if err := c.check("cuInit", c.call("cuInit", 0)); err != nil {
 		return nil, fmt.Errorf("%w: %w", err, avutil.ErrUnsupported)
 	}
-	return &Libraries{CUDA: c, Video: &videoLibrary{library: video, cuda: c}}, nil
+	return &Libraries{CUDA: c, Video: &videoLibrary{library: video, cuda: c}, Encoding: loadEncoding}, nil
 }
 
 // library is an open library with the addresses of its functions.

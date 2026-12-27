@@ -115,14 +115,31 @@ func (d *Device) NewPool(p *avutil.SurfacePool) (avutil.PoolDriver, error) {
 	if isYUV420P {
 		s.linesize[1], s.linesize[2] = s.linesize[0]/2, s.linesize[0]/2
 	}
-	s.order = [4]int{0, 1, 2, 3}
-	if isYUV420P {
-		s.order = [4]int{0, 2, 1, 3} // The encoder needs the plane V before the plane U.
-	}
-	for i, size := range avutil.ImagePlaneSizes(p.Contents, p.Height, s.linesize) {
-		s.sizes[i] = size
-	}
+	s.offsets, s.size = PlacePlanes(p.Contents, p.Height, s.linesize)
 	return s, nil
+}
+
+// PlacePlanes finds the positions of the planes in one block of memory. The order of the planes is the one that the encoder
+// needs. The offset of a plane that the format does not have is -1.
+//
+// Parameters:
+//   - f: the format of the pixels.
+//   - height: the number of rows.
+//   - linesize: the number of bytes from one row of each plane to the next.
+func PlacePlanes(f avutil.PixelFormat, height int, linesize [4]int) (offsets [4]int, size int) {
+	order := [4]int{0, 1, 2, 3}
+	if f == avutil.PixelFormatYUV420P {
+		order = [4]int{0, 2, 1, 3} // The plane V is before the plane U.
+	}
+	sizes := avutil.ImagePlaneSizes(f, height, linesize)
+	for _, plane := range order {
+		offsets[plane] = -1
+		if sizes[plane] > 0 {
+			offsets[plane] = size
+			size += sizes[plane]
+		}
+	}
+	return offsets, size
 }
 
 // Close implements [avutil.DeviceDriver].
@@ -152,29 +169,23 @@ type pool struct {
 	device   *Device
 	contents avutil.PixelFormat
 	linesize [4]int
-	sizes    [4]int
-	order    [4]int // The planes in the order of their addresses.
+	offsets  [4]int
+	size     int // The number of bytes of one frame.
 }
 
 // NewSurface implements [avutil.PoolDriver].
 func (p *pool) NewSurface() (any, error) {
-	total := 0
-	for _, size := range p.sizes {
-		total += size
-	}
 	image := &Image{Linesize: p.linesize}
 	err := p.device.Do(func() (err error) {
-		image.memory, err = p.device.CUDA.Allocate(total)
+		image.memory, err = p.device.CUDA.Allocate(p.size)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	next := image.memory
-	for _, plane := range p.order {
-		if p.sizes[plane] > 0 {
-			image.Planes[plane] = next
-			next += driver.Pointer(p.sizes[plane])
+	for plane, offset := range p.offsets {
+		if offset >= 0 {
+			image.Planes[plane] = image.memory + driver.Pointer(offset)
 		}
 	}
 	return image, nil
