@@ -201,7 +201,7 @@ func (e *encoder) selectSurfaces() {
 //   - quantizer: the quantizer of the P-pictures.
 //   - factor, offset: the options of the user.
 func (l *limits) scale(quantizer int, factor, offset float64) int {
-	return min(max(int(float64(quantizer)*math.Abs(factor)+offset+0.5), 0), l.quantizer)
+	return min(max(int(float64(float64(quantizer)*math.Abs(factor))+offset+0.5), 0), l.quantizer)
 }
 
 // constantQuantizers returns the quantizers for the mode without rate control. The result is false if the user selected none.
