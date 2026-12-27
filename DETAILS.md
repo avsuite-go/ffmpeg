@@ -16,7 +16,7 @@ One repository contains several Go modules. The file `go.work` connects them.
 | `x264` | Go port of x264, which registers as `libx264`. Refer to [x264/DETAILS.md](x264/DETAILS.md) | GPL 2 or later |
 | `atmos` | The objects of Dolby Atmos. Refer to [atmos/DETAILS.md](atmos/DETAILS.md) | Apache 2.0 |
 | `wrappers/*` | Connections to external libraries. One module for each library | Depends on the library |
-| `gpu/*` | Hardware acceleration. One module for each GPU interface. Refer to [gpu/nvidia/DETAILS.md](gpu/nvidia/DETAILS.md) for NVIDIA graphics cards | LGPL 2.1 or later |
+| `gpu/*` | Hardware acceleration. One module for each GPU interface. Refer to [gpu/nvidia/DETAILS.md](gpu/nvidia/DETAILS.md) for NVIDIA graphics cards, and to [gpu/vulkan/DETAILS.md](gpu/vulkan/DETAILS.md) for Vulkan | LGPL 2.1 or later |
 | `tools` | Programs for development and CI | LGPL 2.1 or later |
 
 Obey these rules:
@@ -274,10 +274,11 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/components` | Imports all components, so that a command has them |
 | `internal/ffmpeg` | The code of the `ffmpeg` command. [The command](#the-command) describes its parts |
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands, with the core module only |
-| `gpl/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the modules `gpl`, `x264` and `gpu/nvidia` |
+| `gpl/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the modules `gpl`, `x264`, `gpu/nvidia` and `gpu/vulkan` |
 | `gpl3/cmd/ffmpeg` | The same command with the module `gpl3` |
 | `atmos/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `atmos` |
 | `gpu/nvidia/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `gpu/nvidia` |
+| `gpu/vulkan/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `gpu/vulkan` |
 | `internal/codectest` | Functions that encode and decode in the tests of the audio codecs, and comparisons with lists of results from FFmpeg |
 | `internal/picturetest` | Functions that compare the decoders of pictures with FFmpeg. The pictures are in a ZIP archive |
 | `internal/filtertest` | Functions that compare a filter graph with FFmpeg |
@@ -1960,7 +1961,7 @@ These parts give an error:
 
 - Options for components that are not in the port yet.
 - The conversion of images to text, which FFmpeg also does not have.
-- The types of devices, except `cuda` in the module `gpu/nvidia` and `webcodecs` in the module `gpu/browser`. The options and the filters for devices are ready. The type `webcodecs` is only in the port. Refer to [gpu/browser/DETAILS.md](gpu/browser/DETAILS.md).
+- The types of devices, except `cuda` in the module `gpu/nvidia`, `vulkan` in the module `gpu/vulkan`, and `webcodecs` in the module `gpu/browser`. The options and the filters for devices are ready. The type `webcodecs` is only in the port. Refer to [gpu/browser/DETAILS.md](gpu/browser/DETAILS.md).
 - The hash functions MurmurHash3 and RIPEMD in the checksum muxers.
 - The options `-stereo3d`, `-dump_attachment` and `-force_key_frames` of `ffmpeg`.
 - The conversion of channels that have a custom order. The formats can read and write these channel layouts.

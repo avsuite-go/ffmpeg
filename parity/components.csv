@@ -650,7 +650,7 @@ encoder,av1_mf,gpu,no,todo,,,mediafoundation
 encoder,av1_nvenc,gpu,no,done,gpu/nvidia/nvenc,libavcodec/nvenc_av1.c libavcodec/nvenc.c,nvenc NV_ENC_PIC_PARAMS_AV1 atsc_a53
 encoder,av1_qsv,gpu,no,todo,,libavcodec/qsvenc_av1.c,libvpl qsvenc
 encoder,av1_vaapi,gpu,no,todo,,libavcodec/vaapi_encode_av1.c libavcodec/av1_levels.c,VAEncPictureParameterBufferAV1 cbs_av1 vaapi_encode
-encoder,av1_vulkan,gpu,no,todo,,libavcodec/vulkan_encode.c libavcodec/vulkan_encode_av1.c libavcodec/hw_base_encode.c libavcodec/av1_levels.c,vulkan_1_4 cbs_av1 vulkan_encode
+encoder,av1_vulkan,gpu,no,in_progress,gpu/vulkan/vulkancodec,libavcodec/vulkan_encode.c libavcodec/vulkan_encode_av1.c libavcodec/hw_base_encode.c libavcodec/av1_levels.c,vulkan_1_4 cbs_av1 vulkan_encode
 encoder,avrp,core,yes,todo,,libavcodec/r210enc.c,
 encoder,avui,core,yes,todo,,libavcodec/avuienc.c,
 encoder,bitpacked,core,yes,todo,,libavcodec/bitpacked_enc.c,
@@ -695,7 +695,7 @@ encoder,h264_rkmpp,gpu,no,todo,,libavcodec/rkmppenc.c,rkmpp
 encoder,h264_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_enc.c,v4l2_m2m h264_v4l2_m2m
 encoder,h264_vaapi,gpu,no,todo,,libavcodec/vaapi_encode_h264.c libavcodec/h264_levels.c libavcodec/h2645data.c libavcodec/hw_base_encode_h264.c,atsc_a53 cbs_h264 vaapi_encode
 encoder,h264_videotoolbox,gpu,no,todo,,libavcodec/videotoolboxenc.c,pthreads atsc_a53 videotoolbox_encoder
-encoder,h264_vulkan,gpu,no,todo,,libavcodec/vulkan_encode.c libavcodec/vulkan_encode_h264.c libavcodec/hw_base_encode.c libavcodec/hw_base_encode_h264.c libavcodec/h264_levels.c libavcodec/h2645data.c,atsc_a53 cbs_h264 vulkan_encode
+encoder,h264_vulkan,gpu,no,in_progress,gpu/vulkan/vulkancodec,libavcodec/vulkan_encode.c libavcodec/vulkan_encode_h264.c libavcodec/hw_base_encode.c libavcodec/hw_base_encode_h264.c libavcodec/h264_levels.c libavcodec/h2645data.c,atsc_a53 cbs_h264 vulkan_encode
 encoder,hap,wrappers,no,todo,,libavcodec/hapenc.c libavcodec/hap.c,libsnappy texturedspenc
 encoder,hdr,core,yes,todo,,libavcodec/hdrenc.c,
 encoder,hevc_amf,gpu,no,todo,,libavcodec/amfenc_hevc.c,amf
@@ -709,7 +709,7 @@ encoder,hevc_rkmpp,gpu,no,todo,,libavcodec/rkmppenc.c,rkmpp
 encoder,hevc_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_enc.c,v4l2_m2m hevc_v4l2_m2m
 encoder,hevc_vaapi,gpu,no,todo,,libavcodec/vaapi_encode_h265.c libavcodec/h265_profile_level.c libavcodec/h2645data.c libavcodec/hw_base_encode_h265.c,VAEncPictureParameterBufferHEVC atsc_a53 cbs_h265 vaapi_encode
 encoder,hevc_videotoolbox,gpu,no,todo,,libavcodec/videotoolboxenc.c,pthreads atsc_a53 videotoolbox_encoder
-encoder,hevc_vulkan,gpu,no,todo,,libavcodec/vulkan_encode.c libavcodec/vulkan_encode_h265.c libavcodec/hw_base_encode.c libavcodec/hw_base_encode_h265.c libavcodec/h265_profile_level.c libavcodec/h2645data.c,atsc_a53 cbs_h265 vulkan_encode
+encoder,hevc_vulkan,gpu,no,in_progress,gpu/vulkan/vulkancodec,libavcodec/vulkan_encode.c libavcodec/vulkan_encode_h265.c libavcodec/hw_base_encode.c libavcodec/hw_base_encode_h265.c libavcodec/h265_profile_level.c libavcodec/h2645data.c,atsc_a53 cbs_h265 vulkan_encode
 encoder,huffyuv,core,yes,todo,,libavcodec/huffyuv.c libavcodec/huffyuvenc.c,bswapdsp huffman huffyuvencdsp llvidencdsp
 encoder,ilbc_at,gpu,no,todo,,libavcodec/audiotoolboxenc.c,audiotoolbox audio_frame_queue
 encoder,jpeg2000,core,yes,todo,,libavcodec/j2kenc.c libavcodec/mqcenc.c libavcodec/mqc.c libavcodec/jpeg2000.c libavcodec/jpeg2000dwt.c,
@@ -1674,7 +1674,7 @@ filter,atrim,core,yes,done,avfilter/flow,libavfilter/trim.c,
 filter,avectorscope,core,yes,done,avfilter/visual,libavfilter/avf_avectorscope.c,
 filter,avgblur,core,yes,done,avfilter/picture,libavfilter/vf_avgblur.c,
 filter,avgblur_opencl,gpu,no,todo,,libavfilter/vf_avgblur_opencl.c libavfilter/opencl.c libavfilter/boxblur.c,opencl
-filter,avgblur_vulkan,gpu,no,todo,,libavfilter/vf_avgblur_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
+filter,avgblur_vulkan,gpu,no,done,gpu/vulkan/vulkanfilter,libavfilter/vf_avgblur_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
 filter,avsynctest,core,yes,done,avfilter/source,libavfilter/src_avsynctest.c,
 filter,axcorrelate,core,yes,done,avfilter/sound,libavfilter/af_axcorrelate.c,
 filter,azmq,wrappers,no,todo,,libavfilter/f_zmq.c,libzmq
@@ -1708,7 +1708,7 @@ filter,cellauto,core,yes,done,avfilter/source,libavfilter/vsrc_cellauto.c,
 filter,channelmap,core,yes,done,avfilter/sound,libavfilter/af_channelmap.c,
 filter,channelsplit,core,yes,done,avfilter/sound,libavfilter/af_channelsplit.c,
 filter,chorus,core,yes,done,avfilter/sound,libavfilter/af_chorus.c libavfilter/generate_wave_table.c,
-filter,chromaber_vulkan,gpu,no,todo,,libavfilter/vf_chromaber_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
+filter,chromaber_vulkan,gpu,no,done,gpu/vulkan/vulkanfilter,libavfilter/vf_chromaber_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
 filter,chromahold,core,yes,done,avfilter/picture,libavfilter/vf_chromakey.c,
 filter,chromakey,core,yes,done,avfilter/picture,libavfilter/vf_chromakey.c,
 filter,chromakey_cuda,gpu,no,todo,,libavfilter/vf_chromakey_cuda.c libavfilter/cuda/load_helper.c,ffnvcodec cuda_nvcc cuda_llvm
@@ -1818,7 +1818,7 @@ filter,fillborders,core,yes,done,avfilter/picture,libavfilter/vf_fillborders.c,
 filter,find_rect,gpl,yes,done,gpl/picture,libavfilter/vf_find_rect.c libavfilter/lavfutils.c,avcodec avformat gpl
 filter,firequalizer,core,yes,done,avfilter/sound,libavfilter/af_firequalizer.c,
 filter,flanger,core,yes,done,avfilter/sound,libavfilter/af_flanger.c libavfilter/generate_wave_table.c,
-filter,flip_vulkan,gpu,no,todo,,,vulkan spirv_compiler
+filter,flip_vulkan,gpu,no,done,gpu/vulkan/vulkanfilter,,vulkan spirv_compiler
 filter,flite,wrappers,no,todo,,libavfilter/asrc_flite.c,libflite threads
 filter,floodfill,core,yes,done,avfilter/picture,libavfilter/vf_floodfill.c,
 filter,format,core,yes,done,avfilter/flow,libavfilter/vf_format.c,
@@ -1836,7 +1836,7 @@ filter,fspp,gpl,yes,done,gpl/picture,libavfilter/vf_fspp.c libavfilter/vf_fsppds
 filter,fsync,core,yes,done,avfilter/flow,libavfilter/vf_fsync.c,avformat
 filter,gainmap,core,yes,done,avfilter/picture,libavfilter/vf_gainmap.c libavfilter/colorspace.c libavfilter/framesync.c,
 filter,gblur,core,yes,done,avfilter/picture,libavfilter/vf_gblur.c,
-filter,gblur_vulkan,gpu,no,todo,,libavfilter/vf_gblur_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
+filter,gblur_vulkan,gpu,no,done,gpu/vulkan/vulkanfilter,libavfilter/vf_gblur_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
 filter,geq,core,yes,done,avfilter/picture,libavfilter/vf_geq.c,
 filter,gfxcapture,gpu,no,todo,,libavfilter/vsrc_gfxcapture.c libavfilter/vsrc_gfxcapture_winrt.cpp,cxx17 threads d3d11va IGraphicsCaptureItemInterop __x_ABI_CWindows_CGraphics_CCapture_CIGraphicsCaptureSession3 user32
 filter,gradfun,core,yes,done,avfilter/picture,libavfilter/vf_gradfun.c,
@@ -1851,7 +1851,7 @@ filter,haldclutsrc,core,yes,done,avfilter/source,libavfilter/vsrc_testsrc.c,
 filter,hdcd,core,yes,done,avfilter/sound,libavfilter/af_hdcd.c,
 filter,headphone,core,yes,done,avfilter/sound,libavfilter/af_headphone.c,
 filter,hflip,core,yes,done,avfilter/picture,libavfilter/vf_hflip.c,
-filter,hflip_vulkan,gpu,no,todo,,libavfilter/vf_flip_vulkan.c libavfilter/vulkan.c,vulkan spirv_compiler
+filter,hflip_vulkan,gpu,no,done,gpu/vulkan/vulkanfilter,libavfilter/vf_flip_vulkan.c libavfilter/vulkan.c,vulkan spirv_compiler
 filter,highpass,core,yes,done,avfilter/sound,libavfilter/af_biquads.c,
 filter,highshelf,core,yes,done,avfilter/sound,libavfilter/af_biquads.c,
 filter,hilbert,core,yes,done,avfilter/source,libavfilter/asrc_hilbert.c,
@@ -2012,7 +2012,7 @@ filter,scale_d3d12,gpu,no,todo,,libavfilter/vf_scale_d3d12.c libavfilter/scale_e
 filter,scale_qsv,gpu,no,todo,,libavfilter/vf_vpp_qsv.c,libmfx qsvvpp
 filter,scale_vaapi,gpu,no,todo,,libavfilter/vf_scale_vaapi.c libavfilter/scale_eval.c libavfilter/vaapi_vpp.c,vaapi
 filter,scale_vt,gpu,no,todo,,libavfilter/vf_scale_vt.c libavfilter/scale_eval.c,videotoolbox VTPixelTransferSessionCreate
-filter,scale_vulkan,gpu,no,todo,,libavfilter/vf_scale_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler swscale
+filter,scale_vulkan,gpu,no,done,gpu/vulkan/vulkanfilter,libavfilter/vf_scale_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler swscale
 filter,scdet,core,yes,done,avfilter/flow,libavfilter/vf_scdet.c,scene_sad
 filter,scdet_vulkan,gpu,no,todo,,libavfilter/vf_scdet_vulkan.c,vulkan spirv_compiler
 filter,scharr,core,yes,done,avfilter/picture,libavfilter/vf_convolution.c,
@@ -2105,7 +2105,7 @@ filter,transpose_cuda,gpu,no,todo,,libavfilter/vf_transpose_cuda.c libavfilter/c
 filter,transpose_opencl,gpu,no,todo,,libavfilter/vf_transpose_opencl.c libavfilter/opencl.c,opencl
 filter,transpose_vaapi,gpu,no,todo,,libavfilter/vf_transpose_vaapi.c libavfilter/vaapi_vpp.c,vaapi VAProcPipelineCaps_rotation_flags
 filter,transpose_vt,gpu,no,todo,,libavfilter/vf_transpose_vt.c,videotoolbox VTPixelRotationSessionCreate
-filter,transpose_vulkan,gpu,no,todo,,libavfilter/vf_transpose_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
+filter,transpose_vulkan,gpu,no,done,gpu/vulkan/vulkanfilter,libavfilter/vf_transpose_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
 filter,treble,core,yes,done,avfilter/sound,libavfilter/af_biquads.c,
 filter,tremolo,core,yes,done,avfilter/sound,libavfilter/af_tremolo.c,
 filter,trim,core,yes,done,avfilter/flow,libavfilter/trim.c,
@@ -2120,7 +2120,7 @@ filter,vaguedenoiser,gpl,yes,done,gpl/picture,libavfilter/vf_vaguedenoiser.c,gpl
 filter,varblur,core,yes,done,avfilter/picture,libavfilter/vf_varblur.c libavfilter/framesync.c,
 filter,vectorscope,core,yes,done,avfilter/picture,libavfilter/vf_vectorscope.c,
 filter,vflip,core,yes,done,avfilter/picture,libavfilter/vf_vflip.c,
-filter,vflip_vulkan,gpu,no,todo,,libavfilter/vf_flip_vulkan.c libavfilter/vulkan.c,vulkan spirv_compiler
+filter,vflip_vulkan,gpu,no,done,gpu/vulkan/vulkanfilter,libavfilter/vf_flip_vulkan.c libavfilter/vulkan.c,vulkan spirv_compiler
 filter,vfrdet,core,yes,done,avfilter/flow,libavfilter/vf_vfrdet.c,
 filter,vibrance,core,yes,done,avfilter/picture,libavfilter/vf_vibrance.c,
 filter,vibrato,core,yes,done,avfilter/sound,libavfilter/af_vibrato.c libavfilter/generate_wave_table.c,
@@ -2258,7 +2258,7 @@ hwaccel,av1_nvdec_cuarray,gpu,no,todo,,libavcodec/nvdec_av1.c,nvdec ffnvcodec_cu
 hwaccel,av1_vaapi,gpu,no,todo,,libavcodec/vaapi_av1.c,vaapi VADecPictureParameterBufferAV1_bit_depth_idx av1_decoder
 hwaccel,av1_vdpau,gpu,no,todo,,libavcodec/vdpau_av1.c,vdpau VdpPictureInfoAV1 av1_decoder
 hwaccel,av1_videotoolbox,gpu,no,todo,,libavcodec/videotoolbox_av1.c,videotoolbox av1_decoder
-hwaccel,av1_vulkan,gpu,no,todo,,libavcodec/vulkan_decode.c libavcodec/vulkan_av1.c,vulkan av1_decoder
+hwaccel,av1_vulkan,gpu,no,in_progress,gpu/vulkan/vulkancodec,libavcodec/vulkan_decode.c libavcodec/vulkan_av1.c,vulkan av1_decoder
 hwaccel,dpx_vulkan,gpu,no,todo,,libavcodec/vulkan_decode.c libavcodec/vulkan_dpx.c,vulkan spirv_compiler dpx_decoder
 hwaccel,ffv1_vulkan,gpu,no,todo,,libavcodec/vulkan_decode.c libavcodec/ffv1_vulkan.c libavcodec/vulkan_ffv1.c,vulkan spirv_compiler ffv1_decoder
 hwaccel,h263_vaapi,gpu,no,todo,,libavcodec/vaapi_mpeg4.c,vaapi h263_decoder
@@ -2272,7 +2272,7 @@ hwaccel,h264_nvdec_cuarray,gpu,no,todo,,libavcodec/nvdec_h264.c,nvdec ffnvcodec_
 hwaccel,h264_vaapi,gpu,no,todo,,libavcodec/vaapi_h264.c,vaapi h264_decoder
 hwaccel,h264_vdpau,gpu,no,todo,,libavcodec/vdpau_h264.c,vdpau h264_decoder
 hwaccel,h264_videotoolbox,gpu,no,todo,,libavcodec/videotoolbox.c,videotoolbox h264_decoder
-hwaccel,h264_vulkan,gpu,no,todo,,libavcodec/vulkan_decode.c libavcodec/vulkan_h264.c,vulkan h264_decoder
+hwaccel,h264_vulkan,gpu,no,in_progress,gpu/vulkan/vulkancodec,libavcodec/vulkan_decode.c libavcodec/vulkan_h264.c,vulkan h264_decoder
 hwaccel,hevc_d3d11va,gpu,no,todo,,libavcodec/dxva2_hevc.c,d3d11va DXVA_PicParams_HEVC hevc_decoder
 hwaccel,hevc_d3d11va2,gpu,no,todo,,,d3d11va DXVA_PicParams_HEVC hevc_decoder
 hwaccel,hevc_d3d12va,gpu,no,todo,,libavcodec/dxva2_hevc.c libavcodec/d3d12va_hevc.c,d3d12va DXVA_PicParams_HEVC hevc_decoder
@@ -2282,7 +2282,7 @@ hwaccel,hevc_nvdec_cuarray,gpu,no,todo,,libavcodec/nvdec_hevc.c,nvdec ffnvcodec_
 hwaccel,hevc_vaapi,gpu,no,todo,,libavcodec/vaapi_hevc.c libavcodec/h265_profile_level.c,vaapi VAPictureParameterBufferHEVC hevc_decoder
 hwaccel,hevc_vdpau,gpu,no,todo,,libavcodec/vdpau_hevc.c libavcodec/h265_profile_level.c,vdpau VdpPictureInfoHEVC hevc_decoder
 hwaccel,hevc_videotoolbox,gpu,no,todo,,,videotoolbox hevc_decoder
-hwaccel,hevc_vulkan,gpu,no,todo,,libavcodec/vulkan_decode.c libavcodec/vulkan_hevc.c,vulkan hevc_decoder
+hwaccel,hevc_vulkan,gpu,no,in_progress,gpu/vulkan/vulkancodec,libavcodec/vulkan_decode.c libavcodec/vulkan_hevc.c,vulkan hevc_decoder
 hwaccel,mjpeg_nvdec,gpu,no,in_progress,gpu/nvidia/cuvid,libavcodec/nvdec_mjpeg.c,nvdec mjpeg_decoder
 hwaccel,mjpeg_vaapi,gpu,no,todo,,libavcodec/vaapi_mjpeg.c,vaapi mjpeg_decoder
 hwaccel,mpeg1_nvdec,gpu,no,in_progress,gpu/nvidia/cuvid,libavcodec/nvdec_mpeg12.c,nvdec mpeg1video_decoder
@@ -2327,7 +2327,7 @@ hwaccel,vp9_nvdec_cuarray,gpu,no,todo,,libavcodec/nvdec_vp9.c,nvdec ffnvcodec_cu
 hwaccel,vp9_vaapi,gpu,no,todo,,libavcodec/vaapi_vp9.c,vaapi VADecPictureParameterBufferVP9_bit_depth vp9_decoder
 hwaccel,vp9_vdpau,gpu,no,todo,,libavcodec/vdpau_vp9.c,vdpau VdpPictureInfoVP9 vp9_decoder
 hwaccel,vp9_videotoolbox,gpu,no,todo,,libavcodec/videotoolbox_vp9.c,videotoolbox vp9_decoder
-hwaccel,vp9_vulkan,gpu,no,todo,,libavcodec/vulkan_decode.c libavcodec/vulkan_vp9.c,vulkan vulkan_1_4 vp9_decoder
+hwaccel,vp9_vulkan,gpu,no,in_progress,gpu/vulkan/vulkancodec,libavcodec/vulkan_decode.c libavcodec/vulkan_vp9.c,vulkan vulkan_1_4 vp9_decoder
 hwaccel,vvc_vaapi,gpu,no,todo,,libavcodec/vaapi_vvc.c,vaapi VAPictureParameterBufferVVC vvc_decoder
 hwaccel,wmv3_d3d11va,gpu,no,todo,,,vc1_d3d11va_hwaccel
 hwaccel,wmv3_d3d11va2,gpu,no,todo,,,vc1_d3d11va2_hwaccel

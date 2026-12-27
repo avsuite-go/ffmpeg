@@ -21,6 +21,7 @@ jobs:
       plugins: ${{ steps.affected.outputs.plugins }}
       reference: ${{ steps.affected.outputs.reference }}
       sox-reference: ${{ steps.affected.outputs.sox_reference }}
+      vulkan: ${{ steps.windows.outputs.vulkan }}
       x264-reference: ${{ steps.affected.outputs.x264_reference }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,8 +60,13 @@ jobs:
           echo "packages=$packages" | tee -a "$GITHUB_OUTPUT"
       # The tests operate on Linux, and the code for the driver is only for Windows.
       - name: Examine the graphics card code for Windows
-        if: contains(steps.affected.outputs.packages, 'gpu/nvidia')
-        run: GOOS=windows GOARCH=amd64 go vet ./gpu/nvidia/...
+        id: windows
+        env:
+          PACKAGES: ${{ steps.affected.outputs.packages }}
+        run: |
+          packages=$(tr ' ' '\n' <<< "$PACKAGES" | grep -E '/gpu/(nvidia|vulkan)' | xargs || true)
+          test -z "$packages" || GOOS=windows GOARCH=amd64 go vet $packages
+          echo "vulkan=$(tr ' ' '\n' <<< "$packages" | grep '/gpu/vulkan' | xargs || true)" | tee -a "$GITHUB_OUTPUT"
 
   test:
     name: Test (${{ matrix.runner }}, ${{ matrix.level }})
@@ -119,11 +125,25 @@ jobs:
         with:
           packages: ${{ needs.select.outputs.browser }}
 
+  vulkan:
+    name: Test with Vulkan
+    needs: select
+    if: needs.select.outputs.vulkan != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          level: default
+      - uses: ./.github/actions/vulkan
+        with:
+          packages: ${{ needs.select.outputs.vulkan }}
+
   # The branch rule for main requires this check. A skipped matrix job does not
   # report its expanded names, so this job reports one result for all jobs.
   passed:
     name: CI passed
-    needs: [select, test, plugins, browser]
+    needs: [select, test, plugins, browser, vulkan]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -136,10 +156,13 @@ jobs:
           PLUGIN_PACKAGES: ${{ needs.select.outputs.plugins }}
           BROWSER: ${{ needs.browser.result }}
           BROWSER_PACKAGES: ${{ needs.select.outputs.browser }}
+          VULKAN: ${{ needs.vulkan.result }}
+          VULKAN_PACKAGES: ${{ needs.select.outputs.vulkan }}
         run: |
-          echo "select: $SELECT, test: $TEST, plugins: $PLUGINS, browser: $BROWSER"
+          echo "select: $SELECT, test: $TEST, plugins: $PLUGINS, browser: $BROWSER, vulkan: $VULKAN"
           test "$SELECT" = success || exit 1
           # A test job can be skipped only when no package for it is affected.
           test "$TEST" = "$(test -z "$PACKAGES" && echo skipped || echo success)" || exit 1
           test "$PLUGINS" = "$(test -z "$PLUGIN_PACKAGES" && echo skipped || echo success)" || exit 1
-          test "$BROWSER" = "$(test -z "$BROWSER_PACKAGES" && echo skipped || echo success)"
+          test "$BROWSER" = "$(test -z "$BROWSER_PACKAGES" && echo skipped || echo success)" || exit 1
+          test "$VULKAN" = "$(test -z "$VULKAN_PACKAGES" && echo skipped || echo success)"
