@@ -39,7 +39,7 @@ replace() {
     sed --in-place "s/$2/$3/" "$1"
 }
 
-# FFmpeg gives different pictures on x86 and on ARM in two places. These changes make the result of ARM the same as that of x86.
+# FFmpeg gives different pictures on x86 and on ARM in three places. These changes make the result of ARM the same as that of x86.
 #
 # For a DC scale of 8, the C code of MS-MPEG-4 and WMV divides negative values with a different rounding from the x86 assembly
 # code. Only incorrect streams have negative values.
@@ -47,6 +47,11 @@ replace libavcodec/msmpeg4.c "if (scale == 8) {" "if (0) {"
 # In VC-1, the blocks of the two chroma planes use the same temporary rows, 16 bytes apart. ARM can have rows of 16 bytes for a
 # small picture. Then the second block replaces a part of the first one. Here, the second block has its own rows.
 replace libavcodec/vc1_mc.c "edge_emu_buffer + 16" "edge_emu_buffer + 19 * s->uvlinesize"
+# In Dirac, the blocks from the two references use the same temporary rows, 32 bytes apart. ARM can have rows of 48 bytes for a small
+# picture. Then the second block replaces a part of the first one. Here, the second block has its own rows.
+replace libavcodec/diracdec.c "av_malloc_array(stride, MAX_BLOCKSIZE)" "av_malloc_array(stride, 2 * MAX_BLOCKSIZE)"
+replace libavcodec/diracdec.c "mcscratch + 32" "mcscratch + MAX_BLOCKSIZE * p->stride"
+replace libavcodec/diracdec.c "mcscratch+32" "mcscratch + MAX_BLOCKSIZE * p->stride"
 
 # --disable-autodetect keeps the component list the same on each machine.
 # This list is the "builtin" column of the parity ledger.
