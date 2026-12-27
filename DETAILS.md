@@ -1414,6 +1414,21 @@ This table compares the vector code with the assembly code. It shows the CPU tim
 
 The assembly functions are up to 3 times faster than the vector functions. In the AV1 decoder and the HEVC decoder, the interpolation and the average of two predictions are up to 7 times faster.
 
+This table shows the same comparison on one Arm Neoverse N2 core, in milliseconds. The values are the shortest times of 7 runs. FFmpeg does not have ARM assembly code for all quarter-pel functions of the MPEG-4 encoder. The time of dav1d without assembly code is not known.
+
+| Command | C version, assembly code | C version, C code | Port, assembly | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Encode `mpeg2video`, 720p | 223 | 332 | 457 | 700 | 1091 |
+| Encode `mpeg4 -bf 2`, 720p | 344 | 653 | 765 | 1466 | 3094 |
+| Encode `mpeg4 -bf 2 -flags +qpel`, 720p | 4261 | 4302 | 2864 | 7189 | 16265 |
+| Decode MPEG-2, 1080p | 190 | 315 | 377 | 682 | 691 |
+| Decode H.264, 1080p | 439 | 823 | 888 | 1200 | 1502 |
+| Decode VP9, 1080p | 417 | 986 | 714 | 1728 | 3262 |
+| Decode HEVC, 1080p | 492 | 809 | 853 | 1154 | 2753 |
+| Decode HEVC, 720p, 10 bits | 200 | 224 | 284 | 408 | 912 |
+| Decode AV1, 1080p, compared with dav1d | 684 | - | 2069 | 2933 | 5895 |
+| Change the size of 50 frames, 1280x720 to 1920x1080 | 153 | 753 | 243 | 490 | 1113 |
+
 These measurements show why the port is slower than FFmpeg with its assembly code:
 
 - Checks of the bounds of slices do not have an effect that is possible to measure. A build without them (`-gcflags=-B`) was not more than 6% faster, which is less than the difference between runs. Thus more `unsafe` code does not help.
