@@ -566,7 +566,7 @@ decoder,vp9_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m vp9_v4l2_m2m
 decoder,vplayer,core,yes,done,avcodec/textsub,libavcodec/textdec.c libavcodec/ass.c,
 decoder,vqa,core,yes,done,avcodec/gamevideo,libavcodec/vqavideo.c,
 decoder,vqc,core,yes,todo,,libavcodec/vqcdec.c,
-decoder,vvc,core,yes,todo,,libavcodec/executor.c libavcodec/h2645data.c,bswapdsp cabac cbs_h266 golomb videodsp vvc_sei
+decoder,vvc,core,yes,done,avcodec/vvc,libavcodec/executor.c libavcodec/h2645data.c,bswapdsp cabac cbs_h266 golomb videodsp vvc_sei
 decoder,vvc_qsv,gpu,no,todo,,,vvc_mp4toannexb_bsf qsvdec
 decoder,wady_dpcm,core,yes,done,avcodec/dpcm,libavcodec/dpcm.c,
 decoder,wavarc,core,yes,done,avcodec/lossless,libavcodec/wavarc.c,

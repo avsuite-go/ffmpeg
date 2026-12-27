@@ -60,3 +60,25 @@ func CompareLists[F any, T Number](t *testing.T, name string, all iter.Seq2[stri
 		}
 	}
 }
+
+// Samples returns samples that are random, or that are mostly the smallest and the largest value, or that are similar.
+//
+// Parameters:
+//   - random: the source of the numbers.
+//   - size: the number of samples.
+//   - most: the largest value.
+func Samples[P ~uint8 | ~uint16](random *rand.Rand, size, most int) []P {
+	pix, kind := make([]P, size), random.IntN(4)
+	base := random.IntN(most - 15)
+	for i := range pix {
+		switch kind {
+		case 0:
+			pix[i] = P(random.IntN(most + 1))
+		case 1:
+			pix[i] = P(random.IntN(2) * most)
+		default:
+			pix[i] = P(base + random.IntN(2<<kind))
+		}
+	}
+	return pix
+}

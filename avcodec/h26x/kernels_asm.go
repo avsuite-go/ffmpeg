@@ -1,4 +1,4 @@
-// Assembly code for the HEVC decoder
+// Assembly code for the HEVC and VVC decoders
 // Copyright (C) 2012 - 2013 Guillaume Martres
 // Copyright (C) 2012 - 2013 Mickael Raulet
 // Copyright (C) 2012 - 2013 Gildas Cocherel
@@ -18,7 +18,7 @@
 
 //go:build !purego && (amd64 || arm64)
 
-package hevc
+package h26x
 
 import (
 	"unsafe"
@@ -31,41 +31,41 @@ import (
 func addAssembly() {
 	byteOthers, wordOthers = byteKernels.Best, wordKernels.Best
 	bytes, words := byteOthers, wordOthers
-	bytes.interpolate, words.interpolate = interpolateAsm[uint8], interpolateAsm[uint16]
-	bytes.round, words.round = roundAsm[uint8], roundAsm[uint16]
-	bytes.average, words.average = averageAsm[uint8], averageAsm[uint16]
+	bytes.Interpolate, words.Interpolate = interpolateAsm[uint8], interpolateAsm[uint16]
+	bytes.Round, words.Round = roundAsm[uint8], roundAsm[uint16]
+	bytes.Average, words.Average = averageAsm[uint8], averageAsm[uint16]
 	byteKernels.Add("asm", bytes, cpu.HasAssembly())
 	wordKernels.Add("asm", words, cpu.HasAssembly())
 }
 
 // The functions without assembly. The assembly code uses them for sizes that it does not support.
 var (
-	byteOthers kernels[uint8]
-	wordOthers kernels[uint16]
+	byteOthers Kernels[uint8]
+	wordOthers Kernels[uint16]
 )
 
 // othersOf returns the functions without assembly for a type of samples.
-func othersOf[P sample]() *kernels[P] {
-	if k, ok := any(&byteOthers).(*kernels[P]); ok {
+func othersOf[P Sample]() *Kernels[P] {
+	if k, ok := any(&byteOthers).(*Kernels[P]); ok {
 		return k
 	}
-	return any(&wordOthers).(*kernels[P])
+	return any(&wordOthers).(*Kernels[P])
 }
 
 // interpolateAsm is an [interpolateFunc] with assembly.
 //
 // Parameters: refer to interpolateFunc.
-func interpolateAsm[P sample](dst *predicted, src area[P], width, height int, filterX, filterY *[8]int8, depth uint, rows *filteredRows) {
+func interpolateAsm[P Sample](dst Block[int16], src Block[P], width, height int, filterX, filterY *[8]int8, depth uint, rows []int16) {
 	var isDone bool
 	if unsafe.Sizeof(P(0)) == 1 {
-		pix := unsafe.Slice((*uint8)(unsafe.Pointer(unsafe.SliceData(src.pix))), len(src.pix))
-		isDone = applyFilters(dst, pix, src.stride, width, height, filterX, filterY, depth, rows)
+		pix := unsafe.Slice((*uint8)(unsafe.Pointer(unsafe.SliceData(src.Pix))), len(src.Pix))
+		isDone = applyFilters(dst, pix, src.Stride, width, height, filterX, filterY, depth, rows)
 	} else {
-		pix := unsafe.Slice((*int16)(unsafe.Pointer(unsafe.SliceData(src.pix))), len(src.pix))
-		isDone = applyFilters(dst, pix, src.stride, width, height, filterX, filterY, depth, rows)
+		pix := unsafe.Slice((*int16)(unsafe.Pointer(unsafe.SliceData(src.Pix))), len(src.Pix))
+		isDone = applyFilters(dst, pix, src.Stride, width, height, filterX, filterY, depth, rows)
 	}
 	if !isDone {
-		othersOf[P]().interpolate(dst, src, width, height, filterX, filterY, depth, rows)
+		othersOf[P]().Interpolate(dst, src, width, height, filterX, filterY, depth, rows)
 	}
 }
 
@@ -74,54 +74,54 @@ func interpolateAsm[P sample](dst *predicted, src area[P], width, height int, fi
 // Parameters:
 //   - src, stride: the samples and the distance between two rows.
 //   - dst, width, height, filterX, filterY, depth, rows: refer to [interpolateFunc].
-func applyFilters[P uint8 | int16](dst *predicted, src []P, stride, width, height int, filterX, filterY *[8]int8, depth uint, rows *filteredRows) bool {
-	b := mocomp.Block[P]{Dst: dst[:], DstStride: partStride, SrcStride: stride, Step: 1, Width: width, Height: height}
+func applyFilters[P uint8 | int16](dst Block[int16], src []P, stride, width, height int, filterX, filterY *[8]int8, depth uint, rows []int16) bool {
+	b := mocomp.Block[P]{Dst: dst.Pix, DstStride: dst.Stride, SrcStride: stride, Step: 1, Width: width, Height: height}
 	switch {
 	case filterX == nil && filterY == nil:
 		return false
 	case filterY == nil:
-		b.Src = src[marginBefore*stride:]
+		b.Src = src[MarginBefore*stride:]
 		f := mocomp.NewFilter(filterX, 0, depth-8)
 		return mocomp.Apply(&b, &f)
 	case filterX == nil:
-		b.Src, b.Step = src[marginBefore:], stride
+		b.Src, b.Step = src[MarginBefore:], stride
 		f := mocomp.NewFilter(filterY, 0, depth-8)
 		return mocomp.Apply(&b, &f)
 	}
-	b.Dst, b.Src, b.Height = rows[:], src, height+marginBefore+marginAfter
+	b.Dst, b.Src, b.Height = rows, src, height+MarginBefore+MarginAfter
 	across, down := mocomp.NewFilter(filterX, 0, depth-8), mocomp.NewFilter(filterY, 0, 6)
 	return mocomp.Apply(&b, &across) && mocomp.Apply(&mocomp.Block[int16]{
-		Dst: dst[:], DstStride: partStride, Src: rows[:], SrcStride: partStride, Step: partStride, Width: width, Height: height,
+		Dst: dst.Pix, DstStride: dst.Stride, Src: rows, SrcStride: dst.Stride, Step: dst.Stride, Width: width, Height: height,
 	}, &down)
 }
 
 // noPrediction is a prediction without an effect on an average.
-var noPrediction predicted
+var noPrediction [144 * 130]int16
 
 // roundAsm is [roundBlock] with assembly.
 //
 // Parameters: refer to roundBlock.
-func roundAsm[P sample](dst area[P], src *predicted, width, height int, shift uint, most int32) {
-	if !addPredictions(dst, src, &noPrediction, width, height, shift, most) {
-		othersOf[P]().round(dst, src, width, height, shift, most)
+func roundAsm[P Sample](dst Block[P], src Block[int16], width, height int, shift uint, most int32) {
+	if !addPredictions(dst, src, Block[int16]{noPrediction[:], src.Stride}, width, height, shift, most) {
+		othersOf[P]().Round(dst, src, width, height, shift, most)
 	}
 }
 
 // averageAsm is [averageBlocks] with assembly.
 //
 // Parameters: refer to averageBlocks.
-func averageAsm[P sample](dst area[P], a, b *predicted, width, height int, shift uint, most int32) {
+func averageAsm[P Sample](dst Block[P], a, b Block[int16], width, height int, shift uint, most int32) {
 	if !addPredictions(dst, a, b, width, height, shift, most) {
-		othersOf[P]().average(dst, a, b, width, height, shift, most)
+		othersOf[P]().Average(dst, a, b, width, height, shift, most)
 	}
 }
 
 // addPredictions calculates the sum of two predictions and rounds it. It returns false if the assembly code does not support the size.
 //
 // Parameters: refer to [averageBlocks].
-func addPredictions[P sample](dst area[P], a, b *predicted, width, height int, shift uint, most int32) bool {
+func addPredictions[P Sample](dst Block[P], a, b Block[int16], width, height int, shift uint, most int32) bool {
 	return mocomp.Average(&mocomp.Pair[P]{
-		Dst: dst.pix, DstStride: dst.stride, First: a[:], Second: b[:], Stride: partStride, Width: width, Height: height,
+		Dst: dst.Pix, DstStride: dst.Stride, First: a.Pix, Second: b.Pix, Stride: a.Stride, Width: width, Height: height,
 		Round: 1 << shift >> 1, Shift: shift, Most: most,
 	})
 }

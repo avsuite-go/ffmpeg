@@ -26,7 +26,7 @@ You can use the project now, but it is not complete. More than two thirds of the
 
 - **Correct:** the tests compare the results with those of FFmpeg.
 - **Slower for video:** most video work takes approximately two to three times as long as with FFmpeg.
-- **Not ready:** some video formats, such as VVC, cannot be read yet. AV1, HEVC and VP9 video can be written only with a graphics card or a web browser.
+- **Not ready:** some rare video formats cannot be read yet. AV1, HEVC and VP9 video can be written only with a graphics card or a web browser.
 
 ## Try it
 

@@ -51,6 +51,8 @@ const (
 	unitSuffixAPS      = 18
 	unitPictureHeader  = 19
 	unitDelimiter      = 20
+	unitEndOfSequence  = 21
+	unitEndOfBitstream = 22
 	unitMessages       = 23
 	unitMessagesAfter  = 24
 	unitReserved       = 26

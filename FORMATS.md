@@ -9,7 +9,7 @@ These tables show the most important formats. The commands `ffmpeg -formats`, `f
 | Current | H.264 | Yes | With [x264](x264/README.md), [NVIDIA](gpu/nvidia/README.md) or a [browser](gpu/browser/README.md) |
 | | HEVC, AV1 | Yes | With NVIDIA or a browser |
 | | VP9 | Yes | With a browser |
-| | VVC | No | No |
+| | VVC | Yes | No |
 | Common | MPEG-1, MPEG-2, MPEG-4 (DivX and Xvid), H.263, H.261, Motion JPEG | Yes | Yes |
 | | WMV 7 and 8, Flash, RealVideo 1 and 2 | Yes | Yes |
 | | WMV 9 (VC-1), RealVideo 3, 4 and 6, VP8, VP6, VP3, Theora | Yes | No |

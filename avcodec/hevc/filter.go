@@ -20,7 +20,11 @@
 
 package hevc
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/avsuite-go/ffmpeg/avcodec/h26x"
+)
 
 // deblockLimits gives the largest change of a sample for a quantizer.
 var deblockLimits = [54]uint8{
@@ -595,11 +599,11 @@ func (p *samplePainter[P]) offsetBlocks(t *tree, plane, row, top, bottom int, sr
 			for i, v := range offset.values {
 				bands[(int(offset.class)+i)&31] = v
 			}
-			p.kernels.offsetBands(dst, area[P]{from.pix[from.stride+1:], from.stride}, w, h, &bands, uint(t.depth))
+			p.common.OffsetBands(dst.block(), h26x.Block[P]{Pix: from.pix[from.stride+1:], Stride: from.stride}, w, h, &bands, uint(t.depth))
 		} else {
 			direction := offsetDirections[offset.class&3]
 			values := [5]int16{offset.values[0], offset.values[1], 0, offset.values[2], offset.values[3]}
-			p.kernels.offsetEdges(dst, from, w, h, direction[1]*from.stride+direction[0], &values, most)
+			p.common.OffsetEdges(dst.block(), from.block(), w, h, direction[1]*from.stride+direction[0], &values, most)
 			sides := t.usableSides(position, plane, row, column)
 			if sides != allSides {
 				blockTop := row << t.blockBits >> t.shiftY[plane]
@@ -706,56 +710,6 @@ func (p *samplePainter[P]) restoreKept(t *tree, plane, left, top, width, height 
 			if t.keeps[row+(left+x)<<t.shiftX[plane]>>3] {
 				dst.pix[y*dst.stride+x] = src.pix[(y+1)*src.stride+x+1]
 			}
-		}
-	}
-}
-
-// offsetBands adds an offset that depends on the value of a sample.
-//
-// Parameters:
-//   - dst: the output.
-//   - src: the samples before the filter.
-//   - width, height: the size of the output.
-//   - bands: the offsets for the 32 parts of the range of a sample.
-//   - depth: the number of bits in a sample.
-func offsetBands[P sample](dst, src area[P], width, height int, bands *[32]int16, depth uint) {
-	most := int32(1)<<depth - 1
-	for y := range height {
-		out, in := dst.pix[y*dst.stride:][:width], src.pix[y*src.stride:][:width]
-		for x, v := range in {
-			out[x] = limit[P](int32(v)+int32(bands[v>>(depth-5)&31]), most)
-		}
-	}
-}
-
-// offsetEdges adds an offset that depends on two adjacent samples.
-//
-// Parameters:
-//   - dst: the output.
-//   - src: the samples before the filter, from the sample at the upper left of the first output sample.
-//   - width, height: the size of the output.
-//   - step: the distance from a sample to the first adjacent sample. The other adjacent sample is at the opposite side.
-//   - values: the offsets. The index is the number of adjacent samples that are smaller, less the number of those that are larger,
-//     plus 2.
-//   - most: the largest value of a sample.
-func offsetEdges[P sample](dst, src area[P], width, height, step int, values *[5]int16, most int32) {
-	for y := range height {
-		start := (y+1)*src.stride + 1
-		out, in := dst.pix[y*dst.stride:][:width], src.pix[start:][:width]
-		a, b := src.pix[start+step:][:width], src.pix[start-step:][:width]
-		for x, v := range in {
-			kind := 2
-			if v > a[x] {
-				kind++
-			} else if v < a[x] {
-				kind--
-			}
-			if v > b[x] {
-				kind++
-			} else if v < b[x] {
-				kind--
-			}
-			out[x] = limit[P](int32(v)+int32(values[kind]), most)
 		}
 	}
 }

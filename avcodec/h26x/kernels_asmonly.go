@@ -1,8 +1,4 @@
-// Functions of the HEVC decoder for programs without assembly code
-// Copyright (C) 2012 - 2013 Guillaume Martres
-// Copyright (C) 2012 - 2013 Mickael Raulet
-// Copyright (C) 2012 - 2013 Gildas Cocherel
-// Copyright (C) 2012 - 2013 Wassim Hamidouche
+// the assembly code without the vector code
 //
 // This file is part of ffmpeg-go.
 //
@@ -16,9 +12,9 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-//go:build goexperiment.simd && (wasm || (purego && (amd64 || arm64)))
+//go:build !purego && !goexperiment.simd && (amd64 || arm64)
 
-package hevc
+package h26x
 
-// addAssembly does nothing, because the program has no assembly code.
-func addAssembly() {}
+// Without GOEXPERIMENT=simd, the program has the assembly code but not the vector code.
+func init() { addAssembly() }

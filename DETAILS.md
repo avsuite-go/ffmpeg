@@ -85,6 +85,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/nal`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), and the configuration of AAC |
 | `avcodec/h264` | The decoder for H.264 also has the profiles with 10 bits, 4:2:2 and 4:4:4, and fields. [The H.264 decoder](#the-h264-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/hevc` | The decoder for HEVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The HEVC decoder](#the-hevc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
+| `avcodec/vvc` | The decoder for VVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The VVC decoder](#the-vvc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
+| `avcodec/h26x` | The interpolation, the weighted prediction and the sample adaptive offset, which the decoders for HEVC and VVC have in common |
 | `avcodec/cabac` | The arithmetic decoder of HEVC |
 | `avcodec/vp3` | The decoders for VP3, VP4 and Theora, and the parser for these codecs and VP6 |
 | `avcodec/vp6` | The decoders for VP5 and VP6, also with an alpha channel. The interface `version` contains the steps that are different for each format |
@@ -543,6 +545,22 @@ The type `decoder` divides a packet into units and controls the pictures. The ty
 
 The files `*_vector.go` have the vector code. The option `threads` sets the number of pictures that the decoder decodes at the same time. A picture waits for the necessary rows of its reference pictures. The number of threads does not change the output.
 
+### The VVC decoder
+
+The type `decoder` divides a packet into units and controls the pictures. The type `worker` decodes one picture, and the type `tree` decodes its coding tree blocks. These are the steps:
+
+| File | Function |
+| --- | --- |
+| `decoder.go`, `metadata.go` | Read the units, start the pictures, and put the frames in the order of the output |
+| `slice.go`, `references.go`, `layout.go`, `adaptation.go` | Prepare the parameters of a slice, its reference pictures, the positions of the blocks and tiles, and the parameters of the filters |
+| `worker.go` | Decodes the slices of a picture, and starts the filters when a row of blocks is complete |
+| `tree.go`, `units.go`, `modes.go`, `residual.go`, `palette.go` | Read the structure, the modes and the coefficients of the blocks |
+| `motion.go`, `merge.go`, `affine.go` | Find the vectors of a block |
+| `painter.go`, `intra.go`, `luma.go`, `inter.go`, `refine.go`, `transform.go` | Make the samples. The type `samplePainter` is generic, with one version for 8 bits and one for more bits |
+| `deblock.go`, `filter.go`, `adaptivefilter.go` | Filter the edges of the blocks, add the sample offsets, and apply the adaptive filters |
+
+`kernels.go` has the tables of the functions with vector code. The interpolation, the weighted prediction and the sample offsets are in `avcodec/h26x`. The option `threads` sets the number of pictures that the decoder decodes at the same time. A picture waits for the necessary rows of its reference pictures. The number of threads does not change the output.
+
 ### The VP9 decoder
 
 The type `decoder` divides a packet into frames, reads the headers and keeps the reference pictures. The type `work` has the data of the current frame, and the type `tile` decodes one column of tiles. These are the steps:
@@ -765,7 +783,7 @@ Write assembly only if a benchmark of the full command shows that the vector cod
 4. On amd64, end each function with `VZEROUPPER`. The Go code that calls it has SSE instructions.
 5. Put all macros before the first function. If you do not, `go vet` reports errors that are not correct. A `TEXT` line cannot be in a macro.
 6. If a function gets a pointer to a local variable, call the assembly directly and use `//go:noescape`. A call through a variable puts the local variable on the heap. This made the trial for H.264 slower. For the same reason, a function in a table must not have pointers to small local variables as parameters. Use values.
-7. Two packages cannot share the macros of an assembly file. If two packages need the same assembly, put it in one package and export a Go function. For example, `internal/mocomp` has the interpolation for the AV1 decoder and the HEVC decoder.
+7. Two packages cannot share the macros of an assembly file. If two packages need the same assembly, put it in one package and export a Go function. For example, `internal/mocomp` has the interpolation for the decoders for AV1, HEVC and VVC.
 8. The assembler of Go does not have all NEON instructions. For example, it does not have `UABD` and `SQRSHRUN`. Write a macro that makes the instruction with `WORD` from the numbers of the registers. `llvm-mc --triple=aarch64 --show-encoding` shows the correct number.
 9. To test the arm64 code on an amd64 computer, build the test with `GOARCH=arm64 go test -c`, and run it with `qemu-aarch64-static`. Do not use this to measure the speed.
 
@@ -1442,6 +1460,16 @@ This table shows the same times for HEVC. The videos are conformance streams, an
 | 30 frames of 832x480, 8 bits, 4:2:0 | 425 | 532 | 658 | 1260 |
 
 With four threads, the port decodes the first video in 1007 ms. The vector code calculates the samples between two samples 10 to 25 times faster than the plain code, and calculates the transforms 4 to 10 times faster.
+
+This table shows the same times for VVC. The videos are conformance streams with 10 bits, and the values are the median time of 3 runs.
+
+| Video | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: | ---: |
+| 100 frames of 1280x720, 4:4:4 | 3807 | 6511 | 5427 | 14010 |
+| 32 frames of 1920x1080, 4:2:0 | 935 | 1754 | 1536 | 3191 |
+| 17 frames of 1920x1080, 4:2:2 | 635 | 773 | 765 | 1152 |
+
+With four threads, the port decodes the first video in 3090 ms. The vector code of the interpolation, the adaptive filters and the transforms has the largest effect.
 
 This table shows the time to decode 150 frames of 1920x1080 MPEG-2 video with 20 Mbit/s, on a 2.1 GHz Intel Xeon. The values are the median time of 5 runs, in milliseconds.
 
@@ -2232,6 +2260,7 @@ These parts have a different behaviour:
 
 These parts of the containers have a different behaviour:
 
+- If a VVC picture has damaged data, FFmpeg does not do a part of the work that it already read. Thus the samples of this picture, and of the pictures that depend on it, can be different. The errors are the same.
 - If a VVC picture has several subpictures, FFmpeg writes an incorrect bit depth in the configuration record. The port writes the correct one.
 - If the HEVC parameter sets contain the timing of a decoder, FFmpeg can read the values after it from an incorrect position. The port reads them from the correct position.
 - For HEIF and AVIF files, the MP4 demuxer finds the pictures, the tiles, the gain maps and the EXIF metadata. The decoders for these pictures are not in the port yet.
