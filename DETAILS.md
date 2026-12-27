@@ -221,6 +221,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `gpl/picture` | The filters for pictures that need the GPL, such as `eq` |
 | `gpl/ahx` | The decoder, the parser and the bitstream filter `ahx_to_mp2` for CRI AHX, the sound of some games. It uses the decoder of `avcodec/mpegaudio` |
 | `gpl/lagarith` | The encoder for Lagarith, which the original project publishes with the GPL |
+| `gpl/sid` | The demuxer for Commodore 64 music (SID). [Commodore 64 music](#commodore-64-music) describes it |
+| `gpl/sid/c64` | The Commodore 64 for `gpl/sid`: the processor, the interface chips, the video chip and the memory |
+| `gpl/sid/residfp` | The sound chip SID, with the versions MOS6581 and CSG8580 |
 | `avutil/tx` | The transforms: FFT, MDCT, and the transforms for real numbers |
 | `avutil/hash` | The hash functions, by their FFmpeg names |
 | `avutil/eval` | The expressions in the options of the filters |
@@ -269,6 +272,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/mpegtest` | MPEG audio for tests |
 | `internal/soundfonttest` | SoundFont files and MIDI messages with random contents for tests |
 | `internal/hardwaretest` | A device in the memory of the program, for the tests of frames in a device |
+| `tools/cmd/browserexec` | Runs a WebAssembly program or test in a browser without a window |
 
 ### Add a component
 
@@ -642,6 +646,7 @@ To add a type of device, make a module in `gpu`:
 2. For a decoder, call `avcodec.RegisterAccelerator`. It replaces the Go decoder if the user asks for the device. It gets the device in `Parameters.Device`, and returns `avutil.ErrUnsupported` for a stream that the device cannot decode.
 3. For an encoder, set the field `Devices` of its descriptor. It gets the pool of the frames in `Parameters.Pool`.
 4. If a codec has a session in the device, give it the method `Close`.
+5. If a device must know when a frame has no more owners, its pool also implements `SurfaceRecycler`.
 
 A codec with the field `Devices` is not the default codec if there is one that needs no device. A user gives its name to select it.
 
@@ -1771,6 +1776,40 @@ The synthesizer has vector code for the function that adds a voice to the output
 | No effects | 3.77 | 3.21 |
 | Reverberation and chorus | 4.07 | 3.37 |
 
+### Commodore 64 music
+
+The demuxer `sid` plays files with the music of the Commodore 64 (`.sid`, `.psid`, `.rsid`), of the versions 1 to 5. Such a file contains a program for the processor of the computer. The demuxer thus has an emulation of the full computer, and its packets contain the samples of the sound chip. The stream has one channel, or two channels if the music uses more than one sound chip.
+
+The package `gpl/sid` is a port of parts of libsidplayfp 3.2.0 and libresidfp 1.1.0. This library is the successor of libsidplay2, which VLC uses. The code has the GPL, thus only the command `gpl/cmd/ffmpeg` has the demuxer. A program gets it when it imports `github.com/avsuite-go/ffmpeg/gpl/sid`. FFmpeg can read these files only with the separate library libgme. Put the options before the input:
+
+| Option | Function | Default |
+| --- | --- | --- |
+| `track_index` | The number of the song, from 1. The value 0 selects the usual song of the file | 0 |
+| `song_duration` | The duration. The value 0 plays without an end | The duration in the file, or 210 seconds |
+| `sample_rate` | The sample rate, from 8000 to 192000 | 48000 |
+| `video_standard` | The type of the computer: `auto`, `pal` or `ntsc` | `auto`, which uses the data in the file |
+| `sid_model` | The version of the sound chip: `auto`, `6581` or `8580` | `auto`, which uses the data in the file |
+| `kernal_rom`, `basic_rom`, `character_rom` | The names of files with the ROM contents of the computer | None |
+
+Only version 5 of the file has durations. Other files do not tell when the music stops.
+
+The ROM contents have a copyright, thus the port does not include them. Most music does not use them. Music in the language BASIC needs `kernal_rom` and `basic_rom`.
+
+The samples are equal to those of libsidplayfp in a test with approximately 400 random programs. For this test, the library used the noise of the port, because it adds different noise to its output each time. The port uses the same noise each time, thus the output is always the same. These are the other differences:
+
+- The port always starts a program at the same time after the start of the computer. The library selects this time at random.
+- The port has the interface chip MOS8521 and the video chips MOS6569 and MOS6567R8. It does not have the older versions of these chips.
+- The port does not read Compute! Sidplayer files (`.mus`) and does not have the FM sound chip YM3526.
+- If an instruction stops the processor, the stream ends with a warning.
+- A seek to an earlier time starts the music again and calculates all samples before the new time.
+
+The function that changes the sample rate has vector code, because it uses much of the time. This table shows the time in seconds for 30 seconds of music with one sound chip.
+
+| Sound chip | libsidplayfp | Port |
+| --- | ---: | ---: |
+| MOS6581 | 4.2 | 4.6 |
+| CSG8580 | 3.5 | 3.9 |
+
 ### The Lagarith encoder
 
 Lagarith is a lossless codec for AVI files on Windows. FFmpeg has only a decoder. The package `gpl/lagarith` has the code of the original encoder, version 1.3.27. The codec has the GPL, thus the command `ffmpeg` of this repository does not have the encoder. A program gets it when it imports `github.com/avsuite-go/ffmpeg/gpl/lagarith`.
@@ -1798,7 +1837,7 @@ These parts give an error:
 
 - Options for components that are not in the port yet.
 - The conversion of images to text, which FFmpeg also does not have.
-- The types of devices, except `cuda` in the module `gpu/nvidia`. The options and the filters for devices are ready.
+- The types of devices, except `cuda` in the module `gpu/nvidia` and `webcodecs` in the module `gpu/browser`. The options and the filters for devices are ready. The type `webcodecs` is only in the port. Refer to [gpu/browser/DETAILS.md](gpu/browser/DETAILS.md).
 - The hash functions MurmurHash3 and RIPEMD in the checksum muxers.
 - The options `-stereo3d`, `-dump_attachment` and `-force_key_frames` of `ffmpeg`.
 - The conversion of channels that have a custom order. The formats can read and write these channel layouts.

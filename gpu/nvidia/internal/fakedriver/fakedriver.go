@@ -30,12 +30,18 @@ import (
 // alignment is the alignment of the rows in the memory of the card.
 const alignment = 256
 
-// Card is a graphics card for tests. It implements [driver.CUDA] and [driver.Video].
+// Card is a graphics card for tests. It implements [driver.CUDA], [driver.Video] and [driver.Encoding].
 type Card struct {
 	// Unsupported makes the card refuse all streams.
 	Unsupported bool
 	// Decoded is the number of pictures that the decoder made.
 	Decoded int
+	// Features replaces the properties of the encoder.
+	Features map[driver.Feature]int
+	// Settings has the settings of the last encoder.
+	Settings *driver.EncodeSettings
+	// Pictures has all pictures that the encoders got.
+	Pictures []*Picture
 
 	lock     sync.Mutex
 	active   int // The number of calls of Do that did not return.
@@ -45,12 +51,17 @@ type Card struct {
 	parsers  map[driver.Parser]*parser
 	decoders map[driver.Decoder]*decoder
 	mapped   int
+	sessions int
+
+	encoderLeaks int // The number of resources of encoders that were open when the encoder closed.
 }
 
 // Install makes a card and replaces the driver with it.
 func Install() *Card {
 	c := &Card{next: 1 << 20, memory: map[driver.Pointer][]byte{}, parsers: map[driver.Parser]*parser{}, decoders: map[driver.Decoder]*decoder{}}
-	driver.Load = func() (*driver.Libraries, error) { return &driver.Libraries{CUDA: c, Video: c}, nil }
+	driver.Load = func() (*driver.Libraries, error) {
+		return &driver.Libraries{CUDA: c, Video: c, Encoding: func() (driver.Encoding, error) { return c, nil }}, nil
+	}
 	return c
 }
 
@@ -58,9 +69,10 @@ func Install() *Card {
 func (c *Card) Leaks() error {
 	c.lock.Lock()
 	defer c.lock.Unlock()
-	if c.contexts != 0 || len(c.memory) != 0 || len(c.parsers) != 0 || len(c.decoders) != 0 || c.mapped != 0 {
-		return fmt.Errorf("resources in use: %d contexts, %d blocks of memory, %d parsers, %d decoders, %d mapped pictures",
-			c.contexts, len(c.memory), len(c.parsers), len(c.decoders), c.mapped)
+	if c.contexts != 0 || len(c.memory) != 0 || len(c.parsers) != 0 || len(c.decoders) != 0 || c.mapped != 0 ||
+		c.sessions != 0 || c.encoderLeaks != 0 {
+		return fmt.Errorf("resources in use: %d contexts, %d blocks of memory, %d parsers, %d decoders, %d mapped pictures, %d encoders with %d resources",
+			c.contexts, len(c.memory), len(c.parsers), len(c.decoders), c.mapped, c.sessions, c.encoderLeaks)
 	}
 	return nil
 }

@@ -16,6 +16,7 @@ jobs:
     name: Select packages
     runs-on: ubuntu-24.04
     outputs:
+      browser: ${{ steps.browser.outputs.packages }}
       packages: ${{ steps.affected.outputs.packages }}
       plugins: ${{ steps.affected.outputs.plugins }}
       reference: ${{ steps.affected.outputs.reference }}
@@ -46,6 +47,15 @@ jobs:
           go run ./tools/cmd/affected "$BASE" > affected.txt
           cat affected.txt
           cat affected.txt >> "$GITHUB_OUTPUT"
+      - name: Find the affected packages for browsers
+        id: browser
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          go build -o "$RUNNER_TEMP/affected" ./tools/cmd/affected
+          GOOS=js GOARCH=wasm "$RUNNER_TEMP/affected" "$BASE" > browser.txt
+          packages=$(sed -n 's/^packages=//p' browser.txt | tr ' ' '\n' | grep '/gpu/browser' | tr '\n' ' ' || true)
+          echo "packages=$packages" | tee -a "$GITHUB_OUTPUT"
       # The tests operate on Linux, and the code for the driver is only for Windows.
       - name: Examine the graphics card code for Windows
         if: contains(steps.affected.outputs.packages, 'gpu/nvidia')
@@ -94,11 +104,25 @@ jobs:
           sox-reference: ${{ runner.os == 'Linux' }} # The script for the C version is only for Linux.
           x264-reference: "false"
 
+  browser:
+    name: Test in a browser
+    needs: select
+    if: needs.select.outputs.browser != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          level: simd
+      - uses: ./.github/actions/browser
+        with:
+          packages: ${{ needs.select.outputs.browser }}
+
   # The branch rule for main requires this check. A skipped matrix job does not
   # report its expanded names, so this job reports one result for all jobs.
   passed:
     name: CI passed
-    needs: [select, test, plugins]
+    needs: [select, test, plugins, browser]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -109,9 +133,12 @@ jobs:
           PACKAGES: ${{ needs.select.outputs.packages }}
           PLUGINS: ${{ needs.plugins.result }}
           PLUGIN_PACKAGES: ${{ needs.select.outputs.plugins }}
+          BROWSER: ${{ needs.browser.result }}
+          BROWSER_PACKAGES: ${{ needs.select.outputs.browser }}
         run: |
-          echo "select: $SELECT, test: $TEST, plugins: $PLUGINS"
+          echo "select: $SELECT, test: $TEST, plugins: $PLUGINS, browser: $BROWSER"
           test "$SELECT" = success || exit 1
           # A test job can be skipped only when no package for it is affected.
           test "$TEST" = "$(test -z "$PACKAGES" && echo skipped || echo success)" || exit 1
-          test "$PLUGINS" = "$(test -z "$PLUGIN_PACKAGES" && echo skipped || echo success)"
+          test "$PLUGINS" = "$(test -z "$PLUGIN_PACKAGES" && echo skipped || echo success)" || exit 1
+          test "$BROWSER" = "$(test -z "$BROWSER_PACKAGES" && echo skipped || echo success)"
