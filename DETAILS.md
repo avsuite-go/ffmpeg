@@ -2383,3 +2383,17 @@ To move to a new FFmpeg release, build that release and run `go run ./tools/cmd/
 - **Caches:** CI keeps the Go build output and the C versions of FFmpeg, SoX and x264. It builds a C version again only when its script `scripts/build-*reference.sh` changes.
 
 A change to `go.work` affects all packages, because it can change the Go version.
+
+### Nightly releases
+
+The workflow `nightly.yml` replaces the release `nightly` each night at 03:17 UTC. The tag `nightly` moves to the new commit. You can also start the workflow manually. These actions do the work, and PictureMagic uses the same actions:
+
+| Action | Function |
+| --- | --- |
+| `select` | Finds the newest commit of `main` that passed the workflow `Main`. If the release already has this commit, a scheduled run stops |
+| `package` | Builds the programs for all systems with vector code. Each archive also has the licence files of all code in the programs, and `BUILD.txt` with the commit and the versions of the modules |
+| `publish` | Uploads the files to a draft, and then replaces the release |
+
+Before the release, the workflow starts the programs on each system and converts a short video. A pull request that changes these files also does this, but does not publish.
+
+The release has the editions `cmd/ffmpeg` and `gpl/cmd/ffmpeg`. To add an edition, add a step with the action `package`, a line in the test and a row in the release notes. If you change an action, also change the commit in the workflow of PictureMagic.

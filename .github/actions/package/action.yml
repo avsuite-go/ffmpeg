@@ -1,0 +1,28 @@
+name: Package programs
+description: Build Go programs for Linux, Windows and macOS, and make one archive with the licence files for each system.
+inputs:
+  output:
+    description: The directory for the archives.
+    default: dist
+  name:
+    description: The start of the archive names.
+    required: true
+  packages:
+    description: The packages of the programs, with a space between them.
+    required: true
+  documents:
+    description: Files of the repository to add to each archive, with a space between them.
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        SCRIPT: ${{ github.action_path }}/package.sh
+        OUTPUT: ${{ inputs.output }}
+        NAME: ${{ inputs.name }}
+        PACKAGES: ${{ inputs.packages }}
+        DOCUMENTS: ${{ inputs.documents }}
+      run: |
+        read -ra packages <<< "$PACKAGES"
+        "$SCRIPT" "$OUTPUT" "$NAME" "${packages[@]}"
