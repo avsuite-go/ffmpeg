@@ -13,11 +13,11 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-//go:build ffasm && goexperiment.simd && (amd64 || arm64)
+//go:build !purego && (amd64 || arm64)
 
 package swscale
 
-import "github.com/avsuite-go/ffmpeg/internal/vec"
+import "github.com/avsuite-go/ffmpeg/internal/cpu"
 
 // The functions for the width have the same parameters:
 //   - dst, src: the rows.
@@ -47,14 +47,15 @@ func mixBytesAsm(dst *uint8, lines *[]int16, filter *int16, bias *[8]int32, size
 
 // addAssembly adds the assembly code to the tables of functions.
 func addAssembly() {
-	supported := vec.HasAVX2()
+	supported := cpu.HasAssembly()
+	scaleOthers := scaleBytes.Best
 	scaleBytes.Add("asm", func(dst []int16, src []uint8, bank *filterBank, shift int) {
 		scale, filters, size := scaleShortAsm, bank.short, shortSize
 		if len(filters) == 0 {
 			scale, filters, size = scaleEightAsm, bank.padded, vectorSize
 		}
 		if bank.same || bank.size > vectorSize {
-			scaleBytesAVX2(dst, src, bank, shift)
+			scaleOthers(dst, src, bank, shift)
 			return
 		}
 		groups := bank.groupsBefore(len(dst), len(src)-size) / 8

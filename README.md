@@ -37,7 +37,7 @@ GOEXPERIMENT=simd go install github.com/avsuite-go/ffmpeg/cmd/ffmpeg@latest
 GOEXPERIMENT=simd go install github.com/avsuite-go/ffmpeg/cmd/ffprobe@latest
 ```
 
-The setting `GOEXPERIMENT=simd` makes the program faster. In PowerShell, use `$env:GOEXPERIMENT = "simd"` before `go install`.
+The setting `GOEXPERIMENT=simd` makes the program faster, because it turns on all of the vector code. In PowerShell, use `$env:GOEXPERIMENT = "simd"` before `go install`.
 
 Convert a sound, make a video smaller, and show information about a file:
 

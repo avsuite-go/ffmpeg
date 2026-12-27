@@ -3,24 +3,41 @@
 // Copyright © 2018, Two Orioles, LLC
 // The file COPYING has the licence.
 
-//go:build ffasm && goexperiment.simd && (amd64 || arm64)
+//go:build !purego && (amd64 || arm64)
 
 package dav1d
 
 import (
 	"unsafe"
 
+	"github.com/avsuite-go/ffmpeg/internal/cpu"
 	"github.com/avsuite-go/ffmpeg/internal/mocomp"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
 )
 
 // addAssembly adds the assembly code to the tables of functions.
 func addAssembly() {
-	bytes, words := byteKernels.Best, wordKernels.Best
+	byteOthers, wordOthers = byteKernels.Best, wordKernels.Best
+	bytes, words := byteOthers, wordOthers
+	bytes.interpolate, words.interpolate = interpolateInSteps[uint8], interpolateInSteps[uint16]
+	bytes.prepare, words.prepare = prepareInSteps[uint8], prepareInSteps[uint16]
 	bytes.filterAlong, words.filterAlong = filterAlongBlock[uint8], filterAlongBlock[uint16]
 	bytes.average, words.average = averageBlock[uint8], averageBlock[uint16]
-	byteKernels.Add("asm", bytes, vec.HasAVX2())
-	wordKernels.Add("asm", words, vec.HasAVX2())
+	byteKernels.Add("asm", bytes, cpu.HasAssembly())
+	wordKernels.Add("asm", words, cpu.HasAssembly())
+}
+
+// The functions without assembly. The assembly code uses them for sizes that it does not support.
+var (
+	byteOthers kernels[uint8]
+	wordOthers kernels[uint16]
+)
+
+// othersOf returns the functions without assembly for a type of samples.
+func othersOf[P sample]() *kernels[P] {
+	if k, ok := any(&byteOthers).(*kernels[P]); ok {
+		return k
+	}
+	return any(&wordOthers).(*kernels[P])
 }
 
 // filterAlongAsm is [filterAlong] in assembly. All distances are in bytes.
@@ -44,7 +61,7 @@ func averageBlock[P sample](m *mixture[P], weight int32) {
 		Dst: m.dst, DstStride: m.stride, First: m.first, Second: m.second, Stride: m.width, Width: m.width, Height: m.height,
 		Round: int16(1<<extra + middleBias(m.most)*2), Shift: extra + 1, Most: m.most,
 	}) {
-		averageAVX2(m, weight)
+		othersOf[P]().average(m, weight)
 	}
 }
 
@@ -91,7 +108,7 @@ func filterAlongBlock[P sample](b *directionalBlock[P]) {
 	var list [12]alongTap
 	taps := b.alongTaps(&list)
 	if len(taps) == 0 {
-		filterAlongAVX2(b)
+		othersOf[P]().filterAlong(b)
 		return
 	}
 	size := int(unsafe.Sizeof(P(0)))

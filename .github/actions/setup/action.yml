@@ -2,7 +2,7 @@ name: Set up Go
 description: Install the pinned Go version and restore the build cache.
 inputs:
   level:
-    description: Use simd for the vector code, nosimd for the plain Go code, asm for the vector code and the assembly code, or plugins for the vector code and the parts that use cgo.
+    description: Use default for the vector code and the assembly code, purego for only the vector code, noexperiment for only the assembly code, or plugins for the default with the parts that use cgo.
     required: true
 runs:
   using: composite
@@ -27,9 +27,11 @@ runs:
       run: |
         experiment=simd cgo=0 flags=
         case "$LEVEL" in
-          asm) flags=-tags=ffasm ;;
+          default) ;;
+          purego) flags=-tags=purego ;;
+          noexperiment) experiment= ;;
           plugins) flags=-tags=ffplugins cgo=1 ;;
-          *) experiment=$LEVEL ;;
+          *) echo "The level $LEVEL does not exist." >&2; exit 1 ;;
         esac
         {
           echo "GOEXPERIMENT=$experiment"

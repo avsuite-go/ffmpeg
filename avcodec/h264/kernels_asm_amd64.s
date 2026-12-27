@@ -14,7 +14,7 @@
 
 // Ported from libavcodec/x86/h264_qpel.asm, h264_chromamc.asm, h264_idct.asm and h264_deblock.asm in FFmpeg 9.1.
 
-//go:build ffasm && goexperiment.simd
+//go:build !purego
 
 #include "textflag.h"
 

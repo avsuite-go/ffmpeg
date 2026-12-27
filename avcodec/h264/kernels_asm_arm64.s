@@ -14,7 +14,7 @@
 
 // The methods are from h264qpel_neon.S, h264cmc_neon.S, h264idct_neon.S and h264dsp_neon.S in libavcodec/aarch64 in FFmpeg 9.1.
 
-//go:build ffasm && goexperiment.simd
+//go:build !purego
 
 #include "textflag.h"
 

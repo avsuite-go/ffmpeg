@@ -14,7 +14,7 @@
 
 // The methods are from libavcodec/aarch64/simple_idct_neon.S and fdctdsp_neon.S in FFmpeg 9.1.
 
-//go:build ffasm && goexperiment.simd
+//go:build !purego
 
 #include "textflag.h"
 
