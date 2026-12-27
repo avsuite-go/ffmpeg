@@ -163,6 +163,36 @@ func (h *RawProfile) rateFactor(profile *profileLimits) int64 {
 	return 6
 }
 
+// Demand contains the properties of a stream that need a sufficient level.
+type Demand struct {
+	Width, Height         int // The size of a picture in luma samples.
+	TileRows, TileColumns int
+	BitRate               int64 // It is 0 if it is not known.
+	Pictures              int   // The number of pictures that the decoder keeps.
+}
+
+// GuessLevel returns the lowest level that is sufficient for a stream with this profile. The result is 0 if there is no such
+// level.
+//
+// Parameters:
+//   - d: the properties of the stream.
+func (h *RawProfile) GuessLevel(d Demand) int {
+	limits := h.limits()
+	size, longest := d.Width*d.Height, max(d.Width, d.Height)
+	for i := range levels {
+		l := &levels[i]
+		most := l.bitRate
+		if h.TierFlag {
+			most = l.bitRateHighTier
+		}
+		if most > 0 && size <= l.samples && longest*longest <= 8*l.samples && d.TileRows <= l.tileRows && d.TileColumns <= l.tileColumns &&
+			d.BitRate <= most*limits.bitRateFactor*h.rateFactor(limits) && d.Pictures <= l.pictures(size, limits.pictures) {
+			return l.level
+		}
+	}
+	return 0
+}
+
 // guessLevel returns the lowest level that is sufficient for the stream of a packet. The result is 0 if there is no such
 // level.
 //
@@ -171,49 +201,34 @@ func (h *RawProfile) rateFactor(profile *profileLimits) int64 {
 func guessLevel(units []cbs.Unit) int {
 	profile := new(RawProfile)
 	hrd := new(RawHRD)
-	width, height, rows, columns, buffered := 0, 0, 0, 0, 0
+	var d Demand
 	for _, u := range units {
 		switch h := u.Content.(type) {
 		case *RawVPS:
-			profile, buffered = &h.ProfileTierLevel.RawProfile, h.Ordering.SubLayers[0].MaxDecPicBufferingMinus1+1
+			profile, d.Pictures = &h.ProfileTierLevel.RawProfile, h.Ordering.SubLayers[0].MaxDecPicBufferingMinus1+1
 			if h.NumHRDParameters > 0 {
 				hrd = &h.HRDParameters[0].RawHRD
 			}
 		case *RawSPS:
-			profile, buffered = &h.ProfileTierLevel.RawProfile, h.Ordering.SubLayers[0].MaxDecPicBufferingMinus1+1
-			width, height = h.PicWidthInLumaSamples, h.PicHeightInLumaSamples
+			profile, d.Pictures = &h.ProfileTierLevel.RawProfile, h.Ordering.SubLayers[0].MaxDecPicBufferingMinus1+1
+			d.Width, d.Height = h.PicWidthInLumaSamples, h.PicHeightInLumaSamples
 			if h.VUI.HRDParametersPresentFlag {
 				hrd = &h.VUI.HRDParameters
 			}
 		case *RawPPS:
 			if h.TilesEnabledFlag {
-				columns, rows = h.Tiles.NumColumnsMinus1+1, h.Tiles.NumRowsMinus1+1
+				d.TileColumns, d.TileRows = h.Tiles.NumColumnsMinus1+1, h.Tiles.NumRowsMinus1+1
 			}
 		}
 	}
-	var bitRate int64
 	switch layer := &hrd.SubLayers[0]; {
 	case hrd.NALHRDParametersPresentFlag:
-		bitRate = int64(layer.NAL[0].BitRateValueMinus1+1) << uint(hrd.BitRateScale+6)
+		d.BitRate = int64(layer.NAL[0].BitRateValueMinus1+1) << uint(hrd.BitRateScale+6)
 	case hrd.VCLHRDParametersPresentFlag:
 		// The limits are for full units, but this rate is for the pictures only.
-		bitRate = int64(layer.VCL[0].BitRateValueMinus1+1) << uint(hrd.BitRateScale+6) * 11 / 10
+		d.BitRate = int64(layer.VCL[0].BitRateValueMinus1+1) << uint(hrd.BitRateScale+6) * 11 / 10
 	}
-
-	limits := profile.limits()
-	size, longest := width*height, max(width, height)
-	for i := range levels {
-		l := &levels[i]
-		most := l.bitRate
-		if profile.TierFlag {
-			most = l.bitRateHighTier
-		}
-		if most > 0 && size <= l.samples && longest*longest <= 8*l.samples && rows <= l.tileRows && columns <= l.tileColumns &&
-			bitRate <= most*limits.bitRateFactor*profile.rateFactor(limits) && buffered <= l.pictures(size, limits.pictures) {
-			return l.level
-		}
-	}
-	return 0
+	return profile.GuessLevel(d)
 }
 
 // pictures returns the number of pictures that a decoder keeps.

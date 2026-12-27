@@ -55,6 +55,7 @@ ffprobe -show_streams out.mp4
 | --- | --- |
 | [x264](x264/README.md) | Writes H.264 video, which almost all devices can play |
 | [NVIDIA](gpu/nvidia/README.md) | Reads, scales and writes video with an NVIDIA graphics card |
+| [Vulkan](gpu/vulkan/README.md) | Reads, changes and writes video with a graphics card of any maker |
 | [Browser](gpu/browser/README.md) | Reads, writes and resizes video in a web page, with the hardware of the computer |
 | [Dolby Atmos](atmos/README.md) | Reads the sound objects of Dolby Atmos, and plays them on your loudspeakers |
 | [SoX](sox/README.md) | Adds sound effects to Go programs |

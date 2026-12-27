@@ -135,35 +135,7 @@ func newScale(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 // Negotiate implements [avfilter.Negotiator]. The format in the memory of the card is not known at this time. Thus the two sides
 // can have different colors, and ConfigureOutput finds a change that is not possible.
 func (s *scale) Negotiate() error {
-	in, out := avfilter.AnyVideo(), avfilter.AnyVideo()
-	in.PixelFormats = avfilter.NewList(avutil.PixelFormatCUDA)
-	out.PixelFormats = in.PixelFormats
-	switch {
-	case s.format == avutil.PixelNone:
-		out.Locations = in.Locations
-	case isRGB(s.format.Descriptor()):
-		out.Spaces = avfilter.NewList(avutil.SpaceRGB)
-		out.Ranges = avfilter.NewList(avutil.RangeFull, avutil.RangeUnknown)
-		out.Locations = avfilter.NewList(avutil.ChromaUnspecified)
-	default:
-		spaces := []avutil.ColorSpace{avutil.SpaceSMPTE170M, avutil.SpaceUnspecified}
-		for _, space := range avutil.ColorSpaces() {
-			if space != avutil.SpaceSMPTE170M && space != avutil.SpaceUnspecified && space != avutil.SpaceRGB {
-				spaces = append(spaces, space)
-			}
-		}
-		out.Spaces = avfilter.NewList(spaces...)
-		out.Ranges = avfilter.NewList(avutil.RangeLimited, avutil.RangeFull)
-	}
-	if !isRGB(s.format.Descriptor()) {
-		if s.outputSpace != avutil.SpaceUnspecified {
-			out.Spaces = avfilter.NewList(s.outputSpace)
-		}
-		if s.outputRange != avutil.RangeUnknown {
-			out.Ranges = avfilter.NewList(s.outputRange)
-		}
-	}
-	s.context.Inputs[0].To, s.context.Outputs[0].From = in, out
+	scaling.NegotiateDevice(s.context, avutil.PixelFormatCUDA, s.format, s.outputSpace, s.outputRange)
 	return nil
 }
 

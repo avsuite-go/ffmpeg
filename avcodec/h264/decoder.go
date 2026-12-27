@@ -100,6 +100,9 @@ type decoder struct {
 	hasRecoveryPoint   bool
 	validRecoveryPoint bool
 	hasSamples         bool // The decoder has decoded a slice that does not use references.
+
+	engine *engineState  // It makes the pixels. It is nil if the decoder does this itself.
+	work   EnginePicture // The current picture for the engine.
 }
 
 // newDecoder makes a decoder.
@@ -183,6 +186,9 @@ func (d *decoder) decodePacket(packet *avcodec.Packet) error {
 
 	d.output, d.beforeKey = nil, nil
 	last, err := d.readUnits(packet)
+	if failed := d.engine.TakeError(); failed != nil {
+		return failed
+	}
 	if err != nil {
 		if d.job != nil {
 			d.job.cut = true
@@ -204,6 +210,9 @@ func (d *decoder) decodePacket(packet *avcodec.Packet) error {
 		d.job.repair = d.structure == fullFrame && d.settings.repair
 	}
 	d.finishField()
+	if err := d.engine.TakeError(); err != nil {
+		return err
+	}
 	if d.output != nil {
 		d.show(d.output, packet.DTS)
 	}
@@ -305,7 +314,7 @@ func (d *decoder) readUnits(packet *avcodec.Packet) (last byte, err error) {
 				partitions++
 			}
 			// The decoder ignores a damaged slice.
-			_ = d.decodeSlice(nal.Payload(unit, 1), list[i+1:partitions], packet)
+			_ = d.decodeSlice(unit, list[i+1:partitions], packet)
 		case unitMessages:
 			d.messages.add(nal.Payload(unit, 1)[1:], &d.sets)
 			d.hasRecoveryPoint = d.hasRecoveryPoint || d.messages.recovery >= 0
@@ -341,11 +350,11 @@ func newUnitReader(payload []byte) (*bitio.Reader, int) {
 // decodeSlice reads the header of a slice, and adds the slice to the current job.
 //
 // Parameters:
-//   - payload: the unit without the bytes that prevent an incorrect start code.
+//   - unit: the NAL unit.
 //   - others: the units with the coefficients, if the slice has partitions.
 //   - packet: the packet of the slice.
-func (d *decoder) decodeSlice(payload []byte, others [][]byte, packet *avcodec.Packet) error {
-	s := d.setup
+func (d *decoder) decodeSlice(unit []byte, others [][]byte, packet *avcodec.Packet) error {
+	s, payload := d.setup, nal.Payload(unit, 1)
 	kind, isReference := payload[0]&0x1F, payload[0]>>5&3 != 0
 	r, size := newUnitReader(payload)
 	if err := s.read(r, &d.sets, kind, isReference); err != nil {
@@ -401,6 +410,9 @@ func (d *decoder) decodeSlice(payload []byte, others [][]byte, packet *avcodec.P
 	}
 	if err := d.startSlice(); err != nil {
 		return err
+	}
+	if d.engine != nil {
+		return d.addEngineSlice(unit)
 	}
 	if d.settings.skipPixels {
 		return nil
@@ -523,7 +535,7 @@ func (d *decoder) useSets(pps *PPS) error {
 		format.pixels = d.format.pixels
 	}
 	if !changed && format == d.format && s.Display.Aspect == p.SampleAspect {
-		return nil
+		return d.configureEngine()
 	}
 	if !first {
 		d.startAgain()
@@ -540,7 +552,7 @@ func (d *decoder) useSets(pps *PPS) error {
 	d.firstField, d.wasInterlaced = false, true
 	d.layout = newLayout(format.width, format.height)
 	d.tables = nil
-	return nil
+	return d.configureEngine()
 }
 
 // visible returns the part of the pictures that the user sees.
@@ -616,8 +628,7 @@ func (d *decoder) newPicture(h *header, packet *avcodec.Packet) *picture {
 			p.referenceKeys[field][list] = p.referenceKeys[field][list][:0]
 		}
 	}
-	p.allocate(d.nextID)
-	d.nextID++
+	d.allocate(p)
 	if !d.droppable {
 		p.used = d.structure
 	}
@@ -791,6 +802,9 @@ func (d *decoder) fillGap(h *header, packet *avcodec.Packet) {
 
 // finishField completes the current picture or field.
 func (d *decoder) finishField() {
+	if d.engine != nil {
+		d.runEngine()
+	}
 	d.startJob()
 	o := &d.order
 	if !d.droppable {
@@ -957,6 +971,15 @@ func (d *decoder) show(p *picture, time int64) bool {
 	f.Color = color
 	if mode := d.messages.common.StereoMode(); mode != "" {
 		f.Metadata.Set("stereo_mode", mode)
+	}
+	if p.surface != nil {
+		shown := p.surface.Share()
+		shown.CopyProperties(&f)
+		if d.settings.crop {
+			shown.ApplyCrop(d.settings.unaligned)
+		}
+		d.outputs = append(d.outputs, output{frame: shown, packet: d.packets})
+		return true
 	}
 	f.Data = nil
 	sampleSize := 1

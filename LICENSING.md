@@ -12,7 +12,7 @@ ffmpeg-go is a direct port of FFmpeg, so it has the same licences. Some decoders
 | `x264` module | GPL 2 or later | [x264/LICENSE](x264/LICENSE) |
 | `atmos` module | Apache 2.0 | [atmos/LICENSE](atmos/LICENSE), [atmos/NOTICE](atmos/NOTICE) |
 
-Some files have a different, compatible licence, such as the zlib licence. The top of each such file gives its licence. The AV1 decoder is a port of dav1d and has the BSD 2-clause licence, [avcodec/dav1d/COPYING](avcodec/dav1d/COPYING). The programs for NVIDIA graphics cards in `gpu/nvidia/cudafilter/kernels` have the MIT licence.
+Some files have a different, compatible licence, such as the zlib licence. The top of each such file gives its licence. The AV1 decoder is a port of dav1d and has the BSD 2-clause licence, [avcodec/dav1d/COPYING](avcodec/dav1d/COPYING). The programs for NVIDIA graphics cards in `gpu/nvidia/cudafilter/kernels` have the MIT licence. The file `gpu/vulkan/internal/vk/api.go` comes from the registry of Vulkan, which has the Apache 2.0 licence or the MIT licence. This project uses the MIT licence for it.
 
 ## If you distribute a program
 

@@ -142,12 +142,12 @@ func (d *decoder) decode(p *avcodec.Packet) error {
 		p = &untimed
 	}
 	emit := func(frame *avutil.Frame) error {
-		if frame.Surface() == nil && d.stream.options.flag("apply_cropping", true) {
-			frame.ApplyCrop(true) // The filters do not need aligned rows.
-		}
 		frame, err := d.retrieve(frame.Take())
 		if err != nil {
 			return err
+		}
+		if frame.Surface() == nil && d.stream.options.flag("apply_cropping", true) {
+			frame.ApplyCrop(true) // The filters do not need aligned rows.
 		}
 		if err := d.emit(frame); err != nil {
 			return receiverError{err}

@@ -124,6 +124,7 @@ type SPS struct {
 
 // PPS is a picture parameter set.
 type PPS struct {
+	ID  uint32
 	SPS *SPS
 
 	Arithmetic         bool // The entropy coder is CABAC.
@@ -227,6 +228,20 @@ func readScalingList(r *bitio.Reader, factors, scan, standard, fallback []uint8)
 		factors[position] = last
 	}
 	return true
+}
+
+// Coded returns the lists in the order of the stream, with the factors in the order of the diagonal scan. The small lists have
+// the same order as in the structure.
+func (l *ScalingLists) Coded() (coded ScalingLists) {
+	for list := range l.Small {
+		for i, position := range smallScan {
+			coded.Small[list][i] = l.Small[list][position]
+		}
+		for i, position := range largeScan {
+			coded.Large[list][i] = l.Large[list/2+list%2*3][position]
+		}
+	}
+	return coded
 }
 
 // read reads all lists.
@@ -555,7 +570,7 @@ func (p *ParameterSets) AddPPS(payload []byte) error {
 	if s.BitDepth == 11 || s.BitDepth == 13 {
 		return fmt.Errorf("H.264 with %d bits: %w", s.BitDepth, avutil.ErrUnsupported)
 	}
-	pps := &PPS{SPS: s, Arithmetic: r.Flag(), HasOrderDelta: r.Flag(), Scaling: s.Scaling}
+	pps := &PPS{ID: id, SPS: s, Arithmetic: r.Flag(), HasOrderDelta: r.Flag(), Scaling: s.Scaling}
 	if r.UE() != 0 {
 		return fmt.Errorf("H.264 with groups of slices: %w", avutil.ErrUnsupported)
 	}

@@ -78,9 +78,10 @@ type picture struct {
 	samples
 	rows    progress.Rows // The complete rows of luma.
 	buffer  *avutil.Buffer
-	strides [3]int       // In samples.
-	frame   avutil.Frame // The properties for the user.
-	discard bool         // The user does not want the picture.
+	surface *avutil.Frame // The samples in a device. It is nil if the samples are in the buffer.
+	strides [3]int        // In samples.
+	frame   avutil.Frame  // The properties for the user.
+	discard bool          // The user does not want the picture.
 
 	order int32 // The position in the output sequence.
 	keep  uint8 // The reasons to keep the picture.
@@ -92,19 +93,29 @@ type picture struct {
 	owners []uint16         // The index in lists, for each coding tree block.
 }
 
+// prepare sets the properties of a new picture.
+//
+// Parameters:
+//   - l: the format.
+func (p *picture) prepare(l *layout) {
+	p.frame = avutil.Frame{PixelFormat: l.format, Width: l.width, Height: l.height}
+	p.lists = p.lists[:0]
+	p.rows.Reset()
+}
+
 // allocate gives the picture the memory for a format. The picture must not have a buffer.
 //
 // Parameters:
 //   - l: the format.
 func (p *picture) allocate(l *layout) {
 	const alignment = 64
+	p.prepare(l)
 	size := 1
 	if l.depth > 8 {
 		size = 2
 	}
 	var lengths [3]int
 	total := 0
-	p.frame = avutil.Frame{PixelFormat: l.format, Width: l.width, Height: l.height}
 	for plane := range l.planes {
 		width, height := l.planeSize(plane)
 		p.strides[plane] = (width + alignment - 1) &^ (alignment - 1)
@@ -128,8 +139,6 @@ func (p *picture) allocate(l *layout) {
 	}
 	p.motion = cleared(p.motion, l.unitColumns*l.unitRows)
 	p.owners = cleared(p.owners, l.columns*l.rows)
-	p.lists = p.lists[:0]
-	p.rows.Reset()
 }
 
 // release gives the memory of the samples back.
@@ -137,6 +146,10 @@ func (p *picture) release() {
 	if p.buffer != nil {
 		p.buffer.Release()
 		p.buffer = nil
+	}
+	if p.surface != nil {
+		p.surface.Release()
+		p.surface = nil
 	}
 }
 

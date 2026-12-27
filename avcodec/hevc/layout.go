@@ -76,6 +76,27 @@ func newScalingLists(raw *RawScalingList, chroma int) *scalingLists {
 	return s
 }
 
+// findScalingLists returns the factors for the pictures with some parameter sets. The result is nil if all factors are the same.
+//
+// Parameters:
+//   - sps, pps: the parameter sets.
+func findScalingLists(sps *RawSPS, pps *RawPPS) *scalingLists {
+	if !sps.ScalingListEnabledFlag {
+		return nil
+	}
+	var raw *RawScalingList
+	if pps.ScalingListDataPresentFlag {
+		raw = &pps.ScalingList
+	} else if sps.ScalingListDataPresentFlag {
+		raw = &sps.ScalingList
+	}
+	chroma := sps.ChromaFormatIDC
+	if !sps.hasChroma() {
+		chroma = 0
+	}
+	return newScalingLists(raw, chroma)
+}
+
 // read calculates one list from the differences in the stream.
 //
 // Parameters:
@@ -99,7 +120,7 @@ func (s *scalingLists) read(raw *RawScalingList, size, matrix, step int) {
 	if size == 0 {
 		side = 4
 	}
-	order := groupScans[scanDiagonal][bits.Len(uint(side))-1]
+	order := diagonalScan(side)
 	for i := range side * side {
 		next += uint8(raw.DeltaCoeff[size][matrix][i])
 		p := order.places[i]
@@ -138,6 +159,12 @@ type layout struct {
 	columnEnds []int32 // The first luma sample after the tile, for each column of coding tree blocks.
 }
 
+// diagonalScan returns the sequence of the factors in the stream.
+//
+// Parameters:
+//   - side: the width of the block: 4 or 8.
+func diagonalScan(side int) *scanOrder { return groupScans[scanDiagonal][bits.Len(uint(side))-1] }
+
 // newLayout calculates the tables.
 //
 // Parameters:
@@ -169,15 +196,7 @@ func newLayout(sps *RawSPS, pps *RawPPS, format avutil.PixelFormat) (*layout, er
 	l.quantizerMask = 1<<(l.blockBits-uint(pps.DiffCuQPDeltaDepth)) - 1
 	l.columns, l.rows = sps.blocks()
 	l.unitColumns, l.unitRows, l.squareColumns = l.width/4, l.height/4, l.width/8
-	if sps.ScalingListEnabledFlag {
-		var raw *RawScalingList
-		if pps.ScalingListDataPresentFlag {
-			raw = &pps.ScalingList
-		} else if sps.ScalingListDataPresentFlag {
-			raw = &sps.ScalingList
-		}
-		l.lists = newScalingLists(raw, l.chroma)
-	}
+	l.lists = findScalingLists(sps, pps)
 	l.keepsSamples = pps.TransquantBypassEnabledFlag || sps.PCMEnabledFlag && sps.PCMLoopFilterDisabledFlag
 	return l, l.setTiles()
 }

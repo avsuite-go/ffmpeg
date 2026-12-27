@@ -222,7 +222,9 @@ func (d *decoder) findReferences(h *RawSlice, l *layout, isRandomAccess bool) er
 		}
 		if p == nil {
 			p = d.newPicture(l)
-			p.fill(l.depth)
+			if d.engine == nil {
+				p.fill(l.depth)
+			}
 			p.order, p.keep = w.order, keepAbsent
 			p.rows.Report(progress.All)
 		}
