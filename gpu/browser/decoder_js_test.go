@@ -266,11 +266,11 @@ func TestReplace(t *testing.T) {
 				var got []image
 				emit := collect(t, &got)
 				for i, p := range append(packets, nil) {
-					if i == stop {
-						session := d.(*decoder).session
+					// The browser can also stop without this test.
+					if session := d.(*decoder).session; i == stop && session != nil {
 						// Some frames are complete at this time.
 						err := session.drain(func() bool { return len(got) > 0 || stop < 8 }, d.(*decoder).receiver(emit))
-						if _, ok := errors.AsType[codecError](err); err != nil && !ok { // The browser can also stop without this test.
+						if _, ok := errors.AsType[codecError](err); err != nil && !ok {
 							t.Fatal(err)
 						}
 						session.fail(errors.New("test"))
@@ -291,14 +291,16 @@ func TestReplace(t *testing.T) {
 
 // TestHidden hides the pixels of some frames, as browsers do for some video hardware. The program must get all frames one time.
 func TestHidden(t *testing.T) {
-	device := openDevice(t)
+	browser := openDevice(t)
+	// Real video hardware can hide the pixels of more frames than the test.
+	browser.Driver.(*device).acceleration = softwareAcceleration
 	packets := readPackets(t, avcodec.AV1, "dav1d/testdata/hdr.ivf")
 	stream := avcodec.Parameters{Type: avcodec.Video, ID: avcodec.AV1}
 	want, err := decode(t, open(t, stream), packets)
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream.Device = device
+	stream.Device = browser
 	object, prototype := js.Global().Get("Object"), js.Global().Get("VideoFrame").Get("prototype")
 	original := object.Call("getOwnPropertyDescriptor", prototype, "format")
 	defer object.Call("defineProperty", prototype, "format", original)
