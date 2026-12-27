@@ -647,7 +647,7 @@ encoder,av1_amf,gpu,no,todo,,libavcodec/amfenc_av1.c,amf
 encoder,av1_d3d12va,gpu,no,todo,,libavcodec/d3d12va_encode_av1.c libavcodec/av1_levels.c,d3d12va d3d12va_av1_headers cbs_av1 d3d12va_encode
 encoder,av1_mediacodec,gpu,no,todo,,libavcodec/mediacodecenc.c,mediacodec extract_extradata_bsf
 encoder,av1_mf,gpu,no,todo,,,mediafoundation
-encoder,av1_nvenc,gpu,no,todo,,libavcodec/nvenc_av1.c libavcodec/nvenc.c,nvenc NV_ENC_PIC_PARAMS_AV1 atsc_a53
+encoder,av1_nvenc,gpu,no,done,gpu/nvidia/nvenc,libavcodec/nvenc_av1.c libavcodec/nvenc.c,nvenc NV_ENC_PIC_PARAMS_AV1 atsc_a53
 encoder,av1_qsv,gpu,no,todo,,libavcodec/qsvenc_av1.c,libvpl qsvenc
 encoder,av1_vaapi,gpu,no,todo,,libavcodec/vaapi_encode_av1.c libavcodec/av1_levels.c,VAEncPictureParameterBufferAV1 cbs_av1 vaapi_encode
 encoder,av1_vulkan,gpu,no,todo,,libavcodec/vulkan_encode.c libavcodec/vulkan_encode_av1.c libavcodec/hw_base_encode.c libavcodec/av1_levels.c,vulkan_1_4 cbs_av1 vulkan_encode
@@ -688,7 +688,7 @@ encoder,h264_amf,gpu,no,todo,,libavcodec/amfenc_h264.c,amf
 encoder,h264_d3d12va,gpu,no,todo,,libavcodec/d3d12va_encode_h264.c libavcodec/h264_levels.c libavcodec/h2645data.c libavcodec/hw_base_encode_h264.c,cbs_h264 d3d12va_encode
 encoder,h264_mediacodec,gpu,no,todo,,libavcodec/mediacodecenc.c,mediacodec extract_extradata_bsf h264_metadata
 encoder,h264_mf,gpu,no,todo,,libavcodec/mfenc.c libavcodec/mf_utils.c,mediafoundation
-encoder,h264_nvenc,gpu,no,todo,,libavcodec/nvenc_h264.c libavcodec/nvenc.c,nvenc atsc_a53
+encoder,h264_nvenc,gpu,no,done,gpu/nvidia/nvenc,libavcodec/nvenc_h264.c libavcodec/nvenc.c,nvenc atsc_a53
 encoder,h264_oh,gpu,no,todo,,libavcodec/ohcodec.c libavcodec/ohenc.c,ohcodec
 encoder,h264_qsv,gpu,no,todo,,libavcodec/qsvenc_h264.c,atsc_a53 qsvenc
 encoder,h264_rkmpp,gpu,no,todo,,libavcodec/rkmppenc.c,rkmpp
@@ -702,7 +702,7 @@ encoder,hevc_amf,gpu,no,todo,,libavcodec/amfenc_hevc.c,amf
 encoder,hevc_d3d12va,gpu,no,todo,,libavcodec/d3d12va_encode_hevc.c libavcodec/h265_profile_level.c libavcodec/h2645data.c libavcodec/hw_base_encode_h265.c,cbs_h265 d3d12va_encode
 encoder,hevc_mediacodec,gpu,no,todo,,libavcodec/mediacodecenc.c,mediacodec extract_extradata_bsf hevc_metadata
 encoder,hevc_mf,gpu,no,todo,,libavcodec/mfenc.c libavcodec/mf_utils.c,mediafoundation
-encoder,hevc_nvenc,gpu,no,todo,,libavcodec/nvenc_hevc.c libavcodec/nvenc.c,nvenc atsc_a53
+encoder,hevc_nvenc,gpu,no,done,gpu/nvidia/nvenc,libavcodec/nvenc_hevc.c libavcodec/nvenc.c,nvenc atsc_a53
 encoder,hevc_oh,gpu,no,todo,,libavcodec/ohcodec.c libavcodec/ohenc.c,ohcodec
 encoder,hevc_qsv,gpu,no,todo,,libavcodec/qsvenc_hevc.c libavcodec/hevc/ps_enc.c,hevcparse qsvenc
 encoder,hevc_rkmpp,gpu,no,todo,,libavcodec/rkmppenc.c,rkmpp
