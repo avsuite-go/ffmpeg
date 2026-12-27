@@ -1,6 +1,6 @@
 # Parity with SoX
 
-The port follows sox_ng 14.9.0.1. It has 68 of 69 effects.
+The port follows sox_ng 14.9.0.1. It has 69 of 69 effects.
 
 An effect is `done` when its output agrees with the C version. A test compares this list with the effects in the module, so update the list when you add an effect. These effects are not a part of the [FFmpeg parity report](../parity/README.md).
 
@@ -36,7 +36,7 @@ An effect is `done` when its output agrees with the C version. A test compares t
 | `gain` | done | `effect/level` | `gain.c` |  |
 | `highpass` | done | `effect/filter` | `biquads.c` |  |
 | `hilbert` | done | `effect/filter` | `hilbert.c` |  |
-| `ladspa` | todo |  | `ladspa.c` | It loads plug-ins that are C libraries. |
+| `ladspa` | done | `effect/ladspa` | `ladspa.c` | It uses plugins that are C libraries, so it is only in the [optional build](DETAILS.md#plugins). |
 | `loudness` | done | `effect/filter` | `loudness.c` |  |
 | `lowpass` | done | `effect/filter` | `biquads.c` |  |
 | `mcompand` | done | `effect/level` | `mcompand.c` |  |

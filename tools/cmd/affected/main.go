@@ -19,6 +19,7 @@
 // BASE is the Git revision to compare with. The output has the format of a GitHub Actions output file:
 //
 //	packages=<import paths, with a space between them>
+//	plugins=<the import paths of these packages that use cgo with the build tag ffplugins>
 //	reference=<true if a test compares the port with the C version of FFmpeg>
 //	sox_reference=<true if a test compares the port with the C version of SoX>
 //	x264_reference=<true if a test compares the port with the C version of x264>
@@ -50,6 +51,7 @@ type goPackage struct {
 	Imports      []string
 	TestImports  []string
 	XTestImports []string
+	CgoFiles     []string
 	Module       struct{ Dir string }
 }
 
@@ -84,11 +86,14 @@ func run(args []string, w io.Writer) error {
 	}
 
 	tests := affected(packages, strings.TrimSpace(root), strings.Fields(diff))
-	var paths []string
+	var paths, plugins []string
 	for _, p := range tests {
 		paths = append(paths, p.ImportPath)
+		if len(p.CgoFiles) > 0 {
+			plugins = append(plugins, p.ImportPath)
+		}
 	}
-	if _, err := fmt.Fprintf(w, "packages=%s\n", strings.Join(paths, " ")); err != nil {
+	if _, err := fmt.Fprintf(w, "packages=%s\nplugins=%s\n", strings.Join(paths, " "), strings.Join(plugins, " ")); err != nil {
 		return err
 	}
 	for _, r := range references {
@@ -179,13 +184,16 @@ func owner(byDir map[string]goPackage, root, path string) (goPackage, bool) {
 	return goPackage{}, false
 }
 
-// listPackages returns all packages in all modules of the workspace.
+// listPackages returns all packages in all modules of the workspace. The lists of files and imports are for the build with
+// plugins, which has more of them than the usual build.
 func listPackages() ([]goPackage, error) {
 	dirs, err := output("go", "list", "-m", "-f", "{{.Dir}}/...")
 	if err != nil {
 		return nil, err
 	}
-	out, err := output("go", append([]string{"list", "-json=Dir,ImportPath,Imports,TestImports,XTestImports,Module"}, strings.Fields(dirs)...)...)
+	args := []string{"CGO_ENABLED=1", "go", "list", "-tags=ffplugins",
+		"-json=Dir,ImportPath,Imports,TestImports,XTestImports,CgoFiles,Module"}
+	out, err := output("env", append(args, strings.Fields(dirs)...)...)
 	if err != nil {
 		return nil, err
 	}

@@ -2,7 +2,7 @@ name: Set up Go
 description: Install the pinned Go version and restore the build cache.
 inputs:
   level:
-    description: Use simd for the vector code, nosimd for the plain Go code, or asm for the vector code and the assembly code.
+    description: Use simd for the vector code, nosimd for the plain Go code, asm for the vector code and the assembly code, or plugins for the vector code and the parts that use cgo.
     required: true
 runs:
   using: composite
@@ -25,10 +25,14 @@ runs:
       env:
         LEVEL: ${{ inputs.level }}
       run: |
-        if test "$LEVEL" = asm; then
-          echo "GOEXPERIMENT=simd" >> "$GITHUB_ENV"
-          echo "GOFLAGS=-tags=ffasm" >> "$GITHUB_ENV"
-        else
-          echo "GOEXPERIMENT=$LEVEL" >> "$GITHUB_ENV"
-        fi
-        echo "CGO_ENABLED=0" >> "$GITHUB_ENV"
+        experiment=simd cgo=0 flags=
+        case "$LEVEL" in
+          asm) flags=-tags=ffasm ;;
+          plugins) flags=-tags=ffplugins cgo=1 ;;
+          *) experiment=$LEVEL ;;
+        esac
+        {
+          echo "GOEXPERIMENT=$experiment"
+          echo "GOFLAGS=$flags"
+          echo "CGO_ENABLED=$cgo"
+        } >> "$GITHUB_ENV"
