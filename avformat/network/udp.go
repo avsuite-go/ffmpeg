@@ -237,7 +237,7 @@ func (d *datagrams) open(ctx context.Context, address avformat.Address, directio
 func (d *datagrams) bind(ctx context.Context, network string, own *net.UDPAddr, target netip.AddrPort, multicast bool) error {
 	control := func(_, _ string, c syscall.RawConn) error {
 		if d.reuse > 0 || d.reuse < 0 && multicast {
-			return setOption(c, syscall.SOL_SOCKET, syscall.SO_REUSEADDR, 1)
+			return shareAddress(c)
 		}
 		return nil
 	}

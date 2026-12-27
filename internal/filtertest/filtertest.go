@@ -289,7 +289,9 @@ func compareMessages(t *testing.T, text string, ignored *regexp.Regexp, toleranc
 	t.Run(text, func(t *testing.T) {
 		t.Parallel()
 		all := append([]string{"-loglevel", "info", "-nostats"}, args...)
-		command := reftest.Command(t, append(all, "-filter_complex_threads", "1", "-filter_complex", text+"[out]", "-map", "[out]", "-f", "null", "-")...)
+		// With the usual time base, two frames can get the same time. Then the thread of the muxer writes a warning, which can be
+		// inside a message of a filter.
+		command := reftest.Command(t, append(all, "-filter_complex_threads", "1", "-filter_complex", text+"[out]", "-map", "[out]", "-enc_time_base:v", "filter", "-f", "null", "-")...)
 		output, err := command.CombinedOutput()
 		if err != nil {
 			t.Fatalf("%v: %s", err, output)

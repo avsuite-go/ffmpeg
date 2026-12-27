@@ -34,3 +34,11 @@ func setOption(c syscall.RawConn, level, option, value int) (err error) {
 
 // setSegmentSize does nothing, because Windows does not have this option.
 func setSegmentSize(syscall.RawConn, int) error { return nil }
+
+// shareAddress lets other sockets use the same local address.
+//
+// Parameters:
+//   - c: the socket.
+func shareAddress(c syscall.RawConn) error {
+	return setOption(c, syscall.SOL_SOCKET, syscall.SO_REUSEADDR, 1)
+}
