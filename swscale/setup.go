@@ -455,6 +455,9 @@ func (b *builder) scale(j job, s *scalerSetup) error {
 	return nil
 }
 
+// These are the sums of the coefficients of a filter in each direction.
+const horizontalUnity, verticalUnity = 1 << 14, 1 << 12
+
 // makeFilters calculates the four filter banks.
 //
 // Parameters:
@@ -491,7 +494,6 @@ func (s *scalerSetup) makeFilters(j *job) error {
 		return err
 	}
 	srcRows, dstRows := ceilShift(s.srcHeight, s.srcShiftY), ceilShift(s.dstHeight, s.dstShiftY)
-	const horizontalUnity, verticalUnity = 1 << 14, 1 << 12
 	return errors.Join(
 		bank(&s.horizontal, false, s.srcWidth, s.dstWidth, horizontalUnity, center, center),
 		bank(&s.horizontal, true, s.chromaSrcWidth, s.chromaDstWidth, horizontalUnity,

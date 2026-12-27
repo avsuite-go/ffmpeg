@@ -207,30 +207,38 @@ func download(dst *avutil.Frame, frame js.Value) error {
 //   - f: the frame. It is not in a device.
 //   - timestamp: the time of the VideoFrame in microseconds.
 func newVideoFrame(f *avutil.Frame, timestamp int64) (frame js.Value, err error) {
-	name := ""
-	for _, candidate := range frameFormats {
-		if candidate.format == f.PixelFormat {
-			name = candidate.name
-			break
-		}
-	}
-	if name == "" {
-		return js.Undefined(), avutil.ErrUnsupported
+	properties, err := frameProperties(f, timestamp)
+	if err != nil {
+		return js.Undefined(), err
 	}
 	size, layout, offsets := planeLayout(f)
 	memory := js.Global().Get("Uint8Array").New(size)
 	for i, offset := range offsets {
 		js.CopyBytesToJS(memory.Call("subarray", offset), f.Data[i][:min(len(f.Data[i]), size-offset)])
 	}
-	properties := map[string]any{
-		"format": name, "codedWidth": f.Width, "codedHeight": f.Height, "timestamp": timestamp, "layout": layout,
-		"transfer": []any{memory.Get("buffer")}, // The browser can then use the memory without a copy.
-	}
-	if color := colorSpace(f.Color); len(color) > 0 {
-		properties["colorSpace"] = color
-	}
+	properties["layout"] = layout
+	properties["transfer"] = []any{memory.Get("buffer")} // The browser can then use the memory without a copy.
 	err = guard(func() { frame = js.Global().Get("VideoFrame").New(memory, properties) })
 	return frame, err
+}
+
+// frameProperties returns the description of a new VideoFrame, without the positions of its planes. The error is [avutil.ErrUnsupported] if
+// a VideoFrame cannot have the format.
+//
+// Parameters:
+//   - f: the frame with the format, the size and the colors.
+//   - timestamp: the time of the VideoFrame in microseconds.
+func frameProperties(f *avutil.Frame, timestamp int64) (map[string]any, error) {
+	for _, candidate := range frameFormats {
+		if candidate.format == f.PixelFormat {
+			properties := map[string]any{"format": candidate.name, "codedWidth": f.Width, "codedHeight": f.Height, "timestamp": timestamp}
+			if color := colorSpace(f.Color); len(color) > 0 {
+				properties["colorSpace"] = color
+			}
+			return properties, nil
+		}
+	}
+	return nil, avutil.ErrUnsupported
 }
 
 // These maps have the names in a browser for the properties of the colors.
