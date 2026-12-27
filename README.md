@@ -86,6 +86,13 @@ Change the music of a Commodore 64 game to a sound, with the same command:
 ./ffmpeg-gpl -song_duration 60 -i game.sid game.flac
 ```
 
+Change the Dolby AC-4 sound of a television recording to AAC. This needs the command that also has the decoder for this format:
+
+```
+GOEXPERIMENT=simd go build -o ffmpeg-gpl3 ./gpl3/cmd/ffmpeg
+./ffmpeg-gpl3 -i tv.mp4 -c:v copy -c:a aac out.mp4
+```
+
 Send a video over the network as it plays, and receive it on a different computer:
 
 ```
@@ -155,7 +162,7 @@ Show information about a file, as text or as JSON:
 - **Easy to install:** one program, with nothing else to set up.
 - **Easy to include:** Go programs can use only the parts that they need.
 - **Same results:** each part from FFmpeg is tested against the C version.
-- **More formats:** some captions and subtitles that FFmpeg cannot read, such as TTML and EBU STL, MIDI music and Commodore 64 music, with code from VLC and related projects.
+- **More formats:** some captions and subtitles that FFmpeg cannot read, such as TTML and EBU STL, MIDI music, Commodore 64 music and Dolby AC-4 sound, with code from VLC and related projects.
 
 ## Licence
 

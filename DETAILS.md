@@ -10,6 +10,7 @@ One repository contains several Go modules. The file `go.work` connects them.
 | --- | --- | --- |
 | `.` | Core: all LGPL components | LGPL 2.1 or later |
 | `gpl` | Components that need `--enable-gpl` in FFmpeg | GPL 2 or later |
+| `gpl3` | Components that need version 3 of the GPL: the decoder for Dolby AC-4 | GPL 3 or later |
 | `sox` | Go port of SoX. Refer to [sox/DETAILS.md](sox/DETAILS.md) | GPL 2 or later |
 | `sox/dolby` | The SoX effects for Dolby noise reduction | GPL 2 only |
 | `x264` | Go port of x264, which registers as `libx264`. Refer to [x264/DETAILS.md](x264/DETAILS.md) | GPL 2 or later |
@@ -233,6 +234,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `gpl/sid` | The demuxer for Commodore 64 music (SID). [Commodore 64 music](#commodore-64-music) describes it |
 | `gpl/sid/c64` | The Commodore 64 for `gpl/sid`: the processor, the interface chips, the video chip and the memory |
 | `gpl/sid/residfp` | The sound chip SID, with the versions MOS6581 and CSG8580 |
+| `gpl/all` | Imports all components of the command `gpl/cmd/ffmpeg` that are not in the core module |
+| `gpl3/ac4` | The decoder for Dolby AC-4. [Dolby AC-4](#dolby-ac-4) describes it |
 | `avutil/tx` | The transforms: FFT, MDCT, and the transforms for real numbers |
 | `avutil/hash` | The hash functions, by their FFmpeg names |
 | `avutil/eval` | The expressions in the options of the filters |
@@ -270,6 +273,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/ffmpeg` | The code of the `ffmpeg` command. [The command](#the-command) describes its parts |
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands, with the core module only |
 | `gpl/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the modules `gpl`, `x264` and `gpu/nvidia` |
+| `gpl3/cmd/ffmpeg` | The same command with the module `gpl3` |
 | `gpu/nvidia/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `gpu/nvidia` |
 | `internal/codectest` | Functions that encode and decode in the tests of the audio codecs, and comparisons with lists of results from FFmpeg |
 | `internal/picturetest` | Functions that compare the decoders of pictures with FFmpeg. The pictures are in a ZIP archive |
@@ -465,7 +469,7 @@ To add a transition to the filter `xfade`, write its name in `transitionNames`. 
 
 ### The command
 
-The code is in `internal/ffmpeg`. Two commands use it, and the only difference is the list of modules that they import. `cmd/ffmpeg` has the licence LGPL, and `gpl/cmd/ffmpeg` has the licence GPL. To make a command with other components, import their packages and call `ffmpeg.Main`.
+The code is in `internal/ffmpeg`. Three commands use it, and the only difference is the list of modules that they import. `cmd/ffmpeg` has the licence LGPL, `gpl/cmd/ffmpeg` has version 2 or later of the GPL, and `gpl3/cmd/ffmpeg` has version 3 or later. To make a command with other components, import their packages and call `ffmpeg.Main`.
 
 If a program has an encoder for H.264, the muxers for MP4, MOV, PSP and Matroska select H.264 as the usual codec. If not, they select MPEG-4. This is the same as in FFmpeg. Refer to `PreferredVideoCodec` in `avformat.MuxerDescriptor`.
 
@@ -1807,6 +1811,41 @@ The function that changes the sample rate has vector code, because it uses much 
 | --- | ---: | ---: |
 | MOS6581 | 4.2 | 4.6 |
 | CSG8580 | 3.5 | 3.9 |
+
+### Dolby AC-4
+
+AC-4 is a sound format of streaming services and of digital television (ATSC 3.0). FFmpeg reads and writes the files, but it cannot decode them. VLC decodes them only with a changed FFmpeg. The package `gpl3/ac4` started as a port of the decoder in librempeg, which has version 3 of the GPL. The port has new code for most tools, because the original decoder has only parts of them. This code agrees with the standard ETSI TS 103 190, parts 1 and 2.
+
+The code is in its own module, because the package `sox/dolby` permits only version 2 of the GPL. Do not put the two in one program. The command `gpl3/cmd/ffmpeg` has the decoder. A program gets it when it imports `github.com/avsuite-go/ffmpeg/gpl3/ac4`.
+
+| Part | Support |
+| --- | --- |
+| Channels | Mono, stereo, 3.0, 5.0, 5.1, 7.0, 7.1, 7.0.4, 7.1.4, 9.0.4, 9.1.4 and 22.2. The layout contains only the channels that have sound, thus a stream can also have 5.1.4 |
+| Frame rates | All rates, also streams with 2 or 4 codec frames in a frame, or with a codec frame in 2 or 4 frames |
+| Tools | Spectral lines, stereo and multichannel matrices, noise fill, companding (dynamic range), A-SPX (high frequencies), A-CPL and A-JCC (channel coupling), S-CPL (sums and differences) |
+| Presentations | The option `presentation` selects one, from 0. The decoder uses its first group of channels |
+
+The decoder gives an error for a stream with sound objects, and for a stream with the speech frontend (SSF). It ignores the metadata for loudness, dynamic range and clear dialogue, the extension for sample rates of 96000 and 192000 Hz, and all other groups of the presentation.
+
+The sample rate of the output is the rate of the codec, which is a function of the frame rate. For example, the rate is 51200 Hz for 25 frames in a second, and 46080 Hz for 24 or 30 frames in a second. Use `-ar 48000` to change it.
+
+The text of the standard has mistakes, or is not clear, in these places. The decoder does what gives correct levels with 8 test files from Dolby:
+
+| Place | Decoder |
+| --- | --- |
+| Preparation of the low frequencies for A-SPX (`aspx_preflat`) | It multiplies by the gain and does not divide. With a division, the spectrum has a larger slope, and three times as many gains are more than their limit |
+| Energy of the copied high frequencies | It is the mean for one slot of the filter bank, as for the noise and the tones, and not for one A-SPX time slot |
+| Pairs of the channels in A-SPX for modes with channels on top | The pairs are the two surround channels, and the two channels on top |
+
+The tests cannot contain the files from Dolby. They make streams with one spectral line and compare the level and the frequency with the formulas of the standard. The tests of the tools use noise. For the files from Dolby, the decoder reads the full data of each of the 6880 frames. Without companding, the usual sound of a channel is equal to that of the original decoder, with a signal-to-noise ratio of more than 60 dB.
+
+The filter bank uses most of the time, and its functions have vector code. This table shows the time in seconds for files of 32 seconds. The C program is a build without assembly. It does not have the channel coupling, thus it makes only a part of the sound of the second file.
+
+| File | librempeg | Port |
+| --- | ---: | ---: |
+| Stereo | 0.84 | 0.24 |
+| 5.1 | 2.82 | 0.45 |
+| 5.1.4 | - | 0.87 |
 
 ### The Lagarith encoder
 
