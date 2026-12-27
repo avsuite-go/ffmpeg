@@ -35,7 +35,7 @@ This page is a summary and not legal advice. The licence texts have priority.
 ## If you contribute
 
 - Keep the original copyright notice in each file that you port.
-- Add a line with the path of the original file and the version of FFmpeg, SoX, VLC, libbluray, FluidSynth, libsidplayfp, libresidfp, dav1d or truehdd.
+- Add a line with the path of the original file and the version of FFmpeg, SoX, VLC, libbluray, FluidSynth, libsidplayfp, libresidfp, dav1d, truehdd or OpenJOC.
 - Put a port of a GPL file only in a GPL module.
 - Put a port of an Apache 2.0 file only in the `atmos` module.
 

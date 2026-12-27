@@ -16,6 +16,6 @@
 
 // Package atmos is the root of the module for Dolby Atmos.
 //
-// Its licence is Apache 2.0, because it is a port of truehdd. The licence of the core module is the LGPL, version 2.1 or later. A
+// Its licence is Apache 2.0, because it is a port of truehdd and OpenJOC. The licence of the core module is the LGPL, version 2.1 or later. A
 // program with the two modules must thus follow version 3 of the LGPL.
 package atmos

@@ -33,7 +33,7 @@ The project also includes a port of [x264](https://www.videolan.org/developers/x
 
 The project can use an NVIDIA graphics card on Windows to read and write video. The [NVIDIA page](gpu/nvidia/README.md) tells you how.
 
-The project can also get the sound objects of Dolby Atmos from Dolby TrueHD, with a port of [truehdd](https://github.com/truehdd/truehdd). The [Dolby Atmos page](atmos/README.md) tells you how.
+The project can also get the sound objects of Dolby Atmos from Dolby TrueHD and Dolby Digital Plus, and play them on your set of loudspeakers. This uses ports of [truehdd](https://github.com/truehdd/truehdd) and [OpenJOC](https://github.com/chyinan/OpenJOC). The [Dolby Atmos page](atmos/README.md) tells you how.
 
 The project also includes a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool. All of its effects are ready for Go programs. The [SoX page](sox/README.md) tells you more.
 

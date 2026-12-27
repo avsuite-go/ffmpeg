@@ -258,20 +258,20 @@ func (d *decoder) keep() {
 // Parameters:
 //   - program: the meaning of the objects, or nil.
 //   - count: the number of objects without the channels for low frequencies.
-func channelsOf(program *oamd.Program, count int) (channels []avutil.Channel) {
+func channelsOf(program *oamd.Program, count int) []avutil.Channel {
 	if program == nil {
 		return nil
 	}
-	for _, s := range program.Speakers() {
-		channels = append(channels, s.Channel())
-		if !isLow(s.Channel()) {
+	channels := program.Channels()
+	for _, c := range channels {
+		if !isLow(c) {
 			count--
 		}
 	}
-	if others := program.Spatial + program.Dynamic; others != count {
+	if count != 0 {
 		return nil
 	}
-	return append(channels, slices.Repeat([]avutil.Channel{avutil.ChannelUnknown}, count)...)
+	return channels
 }
 
 // isLow tells if a channel is for low frequencies. The objects do not contain these channels.

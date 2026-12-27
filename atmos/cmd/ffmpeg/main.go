@@ -14,13 +14,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Command ffmpeg converts media files. It has the components of the core module and the decoder for Dolby Atmos. The licence of the
+// Command ffmpeg converts media files. It has the components of the core module and the decoders and the filter for Dolby Atmos. The licence of the
 // program is the LGPL, version 3 or later, because the licence of the decoder is Apache 2.0.
 package main
 
 import (
 	_ "github.com/avsuite-go/ffmpeg/atmos/damf"
 	_ "github.com/avsuite-go/ffmpeg/atmos/eac3"
+	_ "github.com/avsuite-go/ffmpeg/atmos/render"
 	_ "github.com/avsuite-go/ffmpeg/atmos/truehd"
 	"github.com/avsuite-go/ffmpeg/internal/ffmpeg"
 )

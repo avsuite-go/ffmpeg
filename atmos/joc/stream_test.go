@@ -20,6 +20,7 @@ import (
 	"encoding/binary"
 	"flag"
 	"hash/crc32"
+	"io"
 	"math"
 	"math/rand/v2"
 	"os"
@@ -30,8 +31,10 @@ import (
 	"github.com/avsuite-go/ffmpeg/atmos/emdf"
 	"github.com/avsuite-go/ffmpeg/atmos/joc"
 	"github.com/avsuite-go/ffmpeg/atmos/oamd"
+	_ "github.com/avsuite-go/ffmpeg/atmos/render"
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avcodec/ac3"
+	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/crc"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
@@ -216,21 +219,29 @@ func (s *stream) container(sequence int) []byte {
 	return append(binary.BigEndian.AppendUint16([]byte{0x58, 0x38}, uint16(len(body))), body...)
 }
 
-// positions makes the payload with the positions of the objects.
+// positions makes the payload with the positions and the other properties of the objects.
 func (s *stream) positions() []byte {
 	var body bitio.Writer
-	body.Bits(1+2+3, 0) // One update.
-	body.Bits(6, s.random.Uint32N(48))
-	body.Bits(2, 1) // It needs 512 samples.
+	updates := 1 + s.random.IntN(2)
+	body.Bits(1+2+3, uint32(updates-1))
+	for i := range updates {
+		body.Bits(6, uint32(24*i)+s.random.Uint32N(24))
+		body.Bits(2, s.random.Uint32N(3)) // It needs 0, 512 or 1536 samples.
+	}
 	body.Bits(1, 1)
-	body.Bits(1+2+1+1, 0b00010) // The channel for low frequencies: active, 0 decibels, and the largest priority.
+	for i := range updates { // The channel for low frequencies.
+		body.Bits(1, 0)
+		if i > 0 {
+			body.Bits(2, partSame)
+		} else {
+			body.Bits(2+1, 0b001) // 0 decibels, and the largest priority.
+		}
+		body.Bits(1, 0)
+	}
 	for range s.objects {
-		body.Bits(1+2+1, 0b0001)
-		body.Bits(6, s.random.Uint32N(63))
-		body.Bits(6, s.random.Uint32N(63))
-		body.Bits(1, 1)
-		body.Bits(4, s.random.Uint32N(16))
-		body.Bits(1+4+2+1+1+1, 0)
+		for i := range updates {
+			s.writeObject(&body, i > 0)
+		}
 	}
 	body.Align()
 	var w bitio.Writer
@@ -249,6 +260,78 @@ func (s *stream) positions() []byte {
 	w.Join(&body)
 	w.Align()
 	return w.Bytes()
+}
+
+// These are the codes that tell how an update changes a part of the properties of an object.
+const (
+	partFull = 1
+	partSame = 2
+)
+
+// writeObject writes random properties for one update of an object.
+//
+// Parameters:
+//   - w: the target.
+//   - hasStatus: this is not the first update of the payload.
+func (s *stream) writeObject(w *bitio.Writer, hasStatus bool) {
+	number := func(size int, limit uint32) { w.Bits(size, s.random.Uint32N(limit)) }
+	// status writes the code for a part. The result is true if the properties are necessary.
+	status := func() bool {
+		if !hasStatus {
+			return true
+		}
+		code := partFull + s.random.Uint32N(2)
+		w.Bits(2, code)
+		return code == partFull
+	}
+	if isSilent := s.random.IntN(10) == 0; isSilent {
+		w.Bits(1+1, 0b10)
+		return
+	}
+	w.Bits(1, 0)
+	if status() {
+		if s.random.IntN(2) == 0 {
+			w.Bits(2, 0) // The gain is 0 decibels.
+		} else {
+			w.Bits(2, 2)
+			number(6, 40)
+		}
+		w.Bits(1, 1) // The largest priority.
+	}
+	if status() {
+		if hasStatus {
+			w.Bits(1, 0) // The position does not depend on the last one.
+		}
+		number(6, 63)
+		number(6, 63)
+		w.Bits(1, 1)
+		number(4, 16)
+		if isFar := s.random.IntN(8) == 0; isFar {
+			w.Bits(1+1, 0b10)
+			number(4, 16)
+		} else {
+			w.Bits(1, 0)
+		}
+		if isLimited := s.random.IntN(3) == 0; isLimited {
+			number(3, 6)
+			number(1, 2)
+		} else {
+			w.Bits(3+1, 1)
+		}
+		switch size := s.random.Uint32N(3); size {
+		case 0:
+			w.Bits(2, 0)
+		case 1:
+			w.Bits(2, 1)
+			number(5, 32)
+		case 2:
+			w.Bits(2, 2)
+			number(15, 1<<15)
+		}
+		w.Bits(1, 0) // The position is not on a screen.
+		w.Flag(s.random.IntN(4) == 0)
+	}
+	w.Bits(1, 0) // There is no more data.
 }
 
 // addMetadata adds data to a frame of the encoder.
@@ -359,10 +442,22 @@ func TestStreamFile(t *testing.T) {
 
 // streamSums has the checksum of the decoded samples for each arrangement of the channels. The samples of these streams agree with
 // the output of OpenJOC. DETAILS.md tells how to compare them again.
-var streamSums = [5]uint32{0xE16B2865, 0x0AF67178, 0xC5ADD6D8, 0x1951DB91, 0xA0F7311C}
+var streamSums = [5]uint32{0x8FF67A37, 0x30080676, 0x3CC10A6B, 0xBC72B4A0, 0xC22EC2DD}
 
 // testCount is the number of packets in the streams of the tests. There is a different program in the second half.
 const testCount = 12
+
+// update adds samples to a checksum.
+//
+// Parameters:
+//   - sum: the checksum before the samples.
+//   - samples: the samples.
+func update(sum uint32, samples []float32) uint32 {
+	for _, v := range samples {
+		sum = crc32.Update(sum, crc32.IEEETable, binary.LittleEndian.AppendUint32(nil, math.Float32bits(v)))
+	}
+	return sum
+}
 
 // checksum decodes packets and the end of the stream. It also examines the frames.
 //
@@ -380,9 +475,7 @@ func checksum(t *testing.T, d avcodec.Decoder, packets [][]byte, objects int) (s
 			t.Fatalf("frame %d: %d samples in %v, time %d, metadata %v", count, f.Samples, f.Layout, f.PTS, list)
 		}
 		for i := range f.Layout.Channels {
-			for _, v := range avutil.View[float32](f.Data[i])[:f.Samples] {
-				sum = crc32.Update(sum, crc32.IEEETable, binary.LittleEndian.AppendUint32(nil, math.Float32bits(v)))
-			}
+			sum = update(sum, avutil.View[float32](f.Data[i])[:f.Samples])
 		}
 		count++
 	})
@@ -410,6 +503,116 @@ func TestStream(t *testing.T) {
 		d.(avcodec.Flusher).Flush()
 		if got := checksum(t, d, packets, s.objects); got != want {
 			t.Errorf("arrangement %d after a flush: got %#08x, want %#08x", downmix, got, want)
+		}
+	}
+}
+
+// render sends frames through the filter atmosrender. The result has the samples of each channel.
+//
+// Parameters:
+//   - t: the test.
+//   - layout: the option of the filter.
+//   - frames: the frames.
+//   - size: the largest number of samples in a frame. The function divides the frames.
+func render(t *testing.T, layout string, frames []*avutil.Frame, size int) [][]float32 {
+	t.Helper()
+	g := new(avfilter.Graph)
+	defer g.Close()
+	first := frames[0]
+	source, err := g.AddSource("in", avfilter.Properties{
+		Type: avutil.MediaAudio, TimeBase: avutil.Rational{Num: 1, Den: first.SampleRate}, SampleFormat: first.SampleFormat,
+		SampleRate: first.SampleRate, Layout: first.Layout,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs, outputs, err := g.Parse("atmosrender=" + layout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sink, err := g.AddSink("out", avutil.MediaAudio, avfilter.Formats{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, err := range []error{
+		avfilter.Connect(source.Context(), 0, inputs[0].Filter, inputs[0].Index),
+		avfilter.Connect(outputs[0].Filter, outputs[0].Index, sink.Context(), 0),
+		g.Configure(),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	total := 0
+	for _, f := range frames {
+		for start := 0; start < f.Samples; start += size {
+			part := *f
+			part.Samples, part.PTS, part.Data = min(size, f.Samples-start), int64(total), nil
+			for _, plane := range f.Data {
+				part.Data = append(part.Data, slices.Clone(plane[start*4:][:part.Samples*4]))
+			}
+			if start > 0 {
+				part.SideData = nil
+			}
+			total += part.Samples
+			if err := source.Write(&part); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	source.Finish(int64(total))
+
+	var result [][]float32
+	for {
+		f, err := sink.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result == nil {
+			result = make([][]float32, len(f.Data))
+		}
+		if f.PTS != int64(len(result[0])) {
+			t.Fatalf("the time is %d, want %d", f.PTS, len(result[0]))
+		}
+		for i := range result {
+			result[i] = append(result[i], avutil.View[float32](f.Data[i])[:f.Samples]...)
+		}
+	}
+	if len(result) == 0 || len(result[0]) != total {
+		t.Fatalf("the output does not have %d samples in each channel", total)
+	}
+	return result
+}
+
+// TestRender compares the sound for loudspeakers with checksums. The samples agree with the output of OpenJOC, as in [TestStream].
+func TestRender(t *testing.T) {
+	var frames []*avutil.Frame
+	packets := newStream(1).packets(t, testCount)
+	decode(t, open(t, "eac3_atmos"), packets, func(f *avutil.Frame) {
+		c := *f // The decoder uses the memory again.
+		c.Data = slices.Clone(f.Data)
+		for i := range c.Data {
+			c.Data[i] = slices.Clone(c.Data[i])
+		}
+		frames = append(frames, &c)
+	})
+	for _, test := range []struct {
+		layout string
+		want   uint32
+	}{{"2.0", 0xFF19F35F}, {"5.1(side)", 0x50FC8FCF}, {"7.1.4", 0x30B5B289}, {"9.1.6", 0x3A4090DE}} {
+		whole, parts := render(t, test.layout, frames, joc.FrameSize), render(t, test.layout, frames, 100)
+		sum := uint32(0)
+		for i := range whole {
+			sum = update(sum, whole[i])
+			if !slices.Equal(whole[i], parts[i]) {
+				t.Errorf("%s: channel %d is different with small frames", test.layout, i)
+			}
+		}
+		if sum != test.want {
+			t.Errorf("%s: got %#08x, want %#08x", test.layout, sum, test.want)
 		}
 	}
 }

@@ -99,7 +99,7 @@ func (f *Frame) Parse(data []byte) error {
 	if f.Objects > MaxObjects {
 		return errFrame
 	}
-	exponent, fraction := int(r.Bits(3))-4, float64(r.Bits(5))/32
+	exponent, fraction := int(r.Bits(3))-4, float64(float64(r.Bits(5))/32)
 	f.gain = float32(math.Ldexp(1+fraction, exponent))
 	f.Sequence = int(r.Bits(10))
 

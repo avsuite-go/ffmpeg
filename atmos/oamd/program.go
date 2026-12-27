@@ -85,6 +85,19 @@ func (s Speaker) Channel() avutil.Channel { return speakers[s].channel }
 // Position returns the position of the loudspeaker in the room. Refer to [Metadata.Positions] for the axes.
 func (s Speaker) Position() Position { return speakers[s].position }
 
+// SpeakerFor returns the loudspeaker for a channel. The second result is false if a bed cannot have the channel.
+//
+// Parameters:
+//   - c: the channel.
+func SpeakerFor(c avutil.Channel) (Speaker, bool) {
+	for s := range speakerCount {
+		if speakers[s].channel == c {
+			return s, true
+		}
+	}
+	return 0, false
+}
+
 // Bed is a set of loudspeakers. Bit n is for the [Speaker] n.
 type Bed uint32
 
@@ -151,6 +164,15 @@ func (p *Program) Speakers() (list []Speaker) {
 		list = slices.AppendSeq(list, bed.All())
 	}
 	return list
+}
+
+// Channels returns the channel of the core for each channel of the stream. The channels of the intermediate spatial format and the
+// objects are unknown channels.
+func (p *Program) Channels() (list []avutil.Channel) {
+	for _, s := range p.Speakers() {
+		list = append(list, s.Channel())
+	}
+	return append(list, slices.Repeat([]avutil.Channel{avutil.ChannelUnknown}, p.Spatial+p.Dynamic)...)
 }
 
 // Anchored returns the number of channels before the first dynamic object.
