@@ -124,6 +124,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/sipr"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/siren"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/smpte436"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/snow"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/speedhq"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/speex"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/still"

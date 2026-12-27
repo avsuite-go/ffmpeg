@@ -488,7 +488,7 @@ decoder,smackaud,core,yes,done,avcodec/simpleaudio,libavcodec/smacker.c,
 decoder,smacker,core,yes,done,avcodec/radvideo,libavcodec/smacker.c,
 decoder,smc,core,yes,done,avcodec/quicktime,libavcodec/smc.c,
 decoder,smvjpeg,core,yes,done,avcodec/mjpeg,,mjpeg_decoder
-decoder,snow,core,yes,todo,,libavcodec/snowdec.c libavcodec/snow.c libavcodec/snow_dwt.c,dwt h264qpel rangecoder videodsp
+decoder,snow,core,yes,done,avcodec/snow,libavcodec/snowdec.c libavcodec/snow.c libavcodec/snow_dwt.c,dwt h264qpel rangecoder videodsp
 decoder,sol_dpcm,core,yes,done,avcodec/dpcm,libavcodec/dpcm.c,
 decoder,sp5x,core,yes,done,avcodec/mjpeg,libavcodec/sp5xdec.c,mjpeg_decoder
 decoder,speedhq,core,yes,done,avcodec/speedhq,libavcodec/speedhqdec.c libavcodec/speedhq.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,blockdsp idctdsp
