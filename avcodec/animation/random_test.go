@@ -175,23 +175,29 @@ func makeFLIC(m *codectest.Maker) {
 				if m.IntN(6) == 0 {
 					m.Little(-m.IntN(2))
 				}
-				if pixel == 1 && m.IntN(6) == 0 {
+				// This command changes the last byte of a row in memory. The padding after a row is different for each processor.
+				if pixel == 1 && m.Width%16 != 0 && m.IntN(6) == 0 {
 					m.Little(0x8000 | m.IntN(256))
 				}
+				// The parts stay in the row, because the C version permits more pixels on some processors.
 				m.Little(2)
 				for range 2 {
-					m.Data = append(m.Data, byte(m.IntN(9)))
+					m.Data = append(m.Data, byte(m.IntN(min(m.Width/4, 8)+1)))
 					addRun(m, unit, m.Width*pixel/unit/4)
 				}
 			}
 		case 12:
+			columns := m.Width
+			if depth == 1 {
+				columns = (m.Width + 7) / 8
+			}
 			first := m.IntN(m.Height)
 			m.Little(first, m.Height-first)
 			for range m.Height - first {
 				m.Data = append(m.Data, 2)
 				for range 2 {
-					m.Data = append(m.Data, byte(m.IntN(9)))
-					addRun(m, 1, m.Width/8)
+					m.Data = append(m.Data, byte(m.IntN(min(columns/4, 8)+1)))
+					addRun(m, 1, columns/4)
 				}
 			}
 		case 15, 25:
