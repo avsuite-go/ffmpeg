@@ -20,11 +20,18 @@
 
 package hevc
 
+import "github.com/avsuite-go/ffmpeg/avcodec/h26x"
+
 // partStride is the distance between two rows of a predicted block before the last calculation.
 const partStride = 64
 
 // predicted is a block with more bits for each sample. The values have 14 bits.
 type predicted [partStride * 64]int16
+
+// block returns the values as a block for the package h26x.
+func (p *predicted) block() h26x.Block[int16] {
+	return h26x.Block[int16]{Pix: p[:], Stride: partStride}
+}
 
 // lumaFilters gives the factors for the positions between two samples of luma.
 var lumaFilters = [4][8]int8{
@@ -47,9 +54,7 @@ var chromaFilters = [8][8]int8{
 }
 
 const (
-	marginBefore = 3 // The number of samples that a filter uses in front of a block.
-	marginAfter  = 4 // The number of samples that a filter uses after a block.
-	mostSource   = 64 + marginBefore + marginAfter
+	mostSource = 64 + h26x.MarginBefore + h26x.MarginAfter
 )
 
 // weights are the parameters of a prediction that changes the brightness.
@@ -74,7 +79,7 @@ func (p *samplePainter[P]) paintInter(t *tree, b *predictionBlock, m *motion) {
 			return
 		}
 		// Blocks above the picture use its first row.
-		r.rows.Wait(min(max(b.y+b.height+int(m.vectors[list].y>>2)+marginAfter<<t.shiftY[1], 1), t.height))
+		r.rows.Wait(min(max(b.y+b.height+int(m.vectors[list].y>>2)+h26x.MarginAfter<<t.shiftY[1], 1), t.height))
 		references[list] = r
 	}
 	for plane := range t.planes {
@@ -99,16 +104,16 @@ func (p *samplePainter[P]) predictPlane(t *tree, plane int, b *predictionBlock, 
 	if references[0] != nil && references[1] != nil {
 		for list, r := range references {
 			src, filterX, filterY := p.locate(t, plane, b, m.vectors[list], r)
-			p.kernels.interpolate(&p.parts[list], src, width, height, filterX, filterY, uint(t.depth), &p.rows)
+			p.common.Interpolate(p.parts[list].block(), src.block(), width, height, filterX, filterY, uint(t.depth), p.rows[:])
 		}
 		if !s.isWeighted {
-			p.kernels.average(dst, &p.parts[0], &p.parts[1], width, height, shift+1, most)
+			p.common.Average(dst.block(), p.parts[0].block(), p.parts[1].block(), width, height, shift+1, most)
 			return
 		}
 		first, second := s.weight(0, m.references[0], plane), s.weight(1, m.references[1], plane)
-		both := pairWeights{first: first.factor, second: second.factor, shift: shift + s.weightShift(plane) + 1}
-		both.offset = (first.offset + second.offset + 1) << (both.shift - 1)
-		p.kernels.mixWeighted(dst, &p.parts[0], &p.parts[1], width, height, both, most)
+		both := h26x.Weights{First: first.factor, Second: second.factor, Shift: shift + s.weightShift(plane) + 1}
+		both.Offset = (first.offset + second.offset + 1) << (both.Shift - 1)
+		p.common.MixWeighted(dst.block(), p.parts[0].block(), p.parts[1].block(), width, height, both, most)
 		return
 	}
 	list := 0
@@ -117,21 +122,21 @@ func (p *samplePainter[P]) predictPlane(t *tree, plane int, b *predictionBlock, 
 	}
 	src, filterX, filterY := p.locate(t, plane, b, m.vectors[list], references[list])
 	if !s.isWeighted && filterX == nil && filterY == nil {
-		origin := marginBefore*src.stride + marginBefore
+		origin := h26x.MarginBefore*src.stride + h26x.MarginBefore
 		for y := range height {
 			copy(dst.pix[y*dst.stride:][:width], src.pix[origin+y*src.stride:])
 		}
 		return
 	}
-	p.kernels.interpolate(&p.parts[0], src, width, height, filterX, filterY, uint(t.depth), &p.rows)
+	p.common.Interpolate(p.parts[0].block(), src.block(), width, height, filterX, filterY, uint(t.depth), p.rows[:])
 	if !s.isWeighted {
-		p.kernels.round(dst, &p.parts[0], width, height, shift, most)
+		p.common.Round(dst.block(), p.parts[0].block(), width, height, shift, most)
 		return
 	}
 	w := s.weight(list, m.references[list], plane)
 	shift += s.weightShift(plane)
-	one := pairWeights{first: w.factor, offset: 1<<shift>>1 + w.offset<<shift, shift: shift}
-	p.kernels.mixWeighted(dst, &p.parts[0], &p.parts[0], width, height, one, most)
+	one := h26x.Weights{First: w.factor, Offset: 1<<shift>>1 + w.offset<<shift, Shift: shift}
+	p.common.MixWeighted(dst.block(), p.parts[0].block(), p.parts[0].block(), width, height, one, most)
 }
 
 // locate finds the samples for the prediction of a block. It copies them if some of them are not in the picture. The output starts
@@ -157,9 +162,9 @@ func (p *samplePainter[P]) locate(t *tree, plane int, b *predictionBlock, v vect
 	if partY != 0 {
 		filterY = &filters[partY]
 	}
-	x := b.x>>shiftX + int(v.x)>>(2+shiftX) - marginBefore
-	y := b.y>>shiftY + int(v.y)>>(2+shiftY) - marginBefore
-	columns, rows := b.width>>shiftX+marginBefore+marginAfter, b.height>>shiftY+marginBefore+marginAfter
+	x := b.x>>shiftX + int(v.x)>>(2+shiftX) - h26x.MarginBefore
+	y := b.y>>shiftY + int(v.y)>>(2+shiftY) - h26x.MarginBefore
+	columns, rows := b.width>>shiftX+h26x.MarginBefore+h26x.MarginAfter, b.height>>shiftY+h26x.MarginBefore+h26x.MarginAfter
 	width, height := t.planeSize(plane)
 	pix, stride := samplesOf[P](&r.samples)[plane], r.strides[plane]
 	if x >= 0 && y >= 0 && x+columns <= width && y+rows <= height {
@@ -205,126 +210,5 @@ func copyOutside[P sample](dst, src area[P], x, y, columns, rows, width, height 
 	}
 }
 
-// interpolateFunc calculates the samples of a block at a position between the samples of a picture.
-//
-// Parameters:
-//   - dst: the output.
-//   - src: the samples of the picture, from the first one that a filter can use.
-//   - width, height: the size of the block.
-//   - filterX, filterY: the factors of the filters. A filter is nil if it is not necessary.
-//   - depth: the number of bits in a sample.
-//   - rows: temporary memory.
-//
-// The function can also change the values to the right of the block in dst.
-type interpolateFunc[P sample] func(dst *predicted, src area[P], width, height int, filterX, filterY *[8]int8, depth uint, rows *filteredRows)
-
 // filteredRows has the rows of a block after the horizontal filter.
 type filteredRows [mostSource * partStride]int16
-
-// interpolate is an [interpolateFunc].
-//
-// Parameters:
-//   - dst, src, width, height, filterX, filterY, depth, rows: refer to [interpolateFunc].
-func interpolate[P sample](dst *predicted, src area[P], width, height int, filterX, filterY *[8]int8, depth uint, rows *filteredRows) {
-	shift := depth - 8
-	switch {
-	case filterX == nil && filterY == nil:
-		for y := range height {
-			in := src.pix[(y+marginBefore)*src.stride+marginBefore:][:width]
-			out := dst[y*partStride:][:width]
-			for x, v := range in {
-				out[x] = int16(v) << (14 - depth)
-			}
-		}
-	case filterY == nil:
-		for y := range height {
-			filterLine(dst[y*partStride:][:width], src.pix[(y+marginBefore)*src.stride:], 1, filterX, shift)
-		}
-	case filterX == nil:
-		for y := range height {
-			filterLine(dst[y*partStride:][:width], src.pix[y*src.stride+marginBefore:], src.stride, filterY, shift)
-		}
-	default:
-		for y := range height + marginBefore + marginAfter {
-			filterLine(rows[y*partStride:][:width], src.pix[y*src.stride:], 1, filterX, shift)
-		}
-		for y := range height {
-			filterLine(dst[y*partStride:][:width], rows[y*partStride:], partStride, filterY, 6)
-		}
-	}
-}
-
-// filterLine applies a filter to a row of samples.
-//
-// Parameters:
-//   - dst: the output.
-//   - src: the input, from the first element that the filter uses.
-//   - step: the distance between two elements for the filter.
-//   - factors: the filter.
-//   - shift: the number of low bits that are not necessary.
-func filterLine[T sample | int16](dst []int16, src []T, step int, factors *[8]int8, shift uint) {
-	for x := range dst {
-		sum := int32(0)
-		for i, f := range factors {
-			sum += int32(f) * int32(src[x+i*step])
-		}
-		dst[x] = int16(sum >> shift)
-	}
-}
-
-// roundBlock changes a predicted block to samples.
-//
-// Parameters:
-//   - dst: the output.
-//   - src: the predicted block.
-//   - width, height: the size of the block.
-//   - shift: the number of low bits that are not necessary.
-//   - most: the largest value of a sample.
-func roundBlock[P sample](dst area[P], src *predicted, width, height int, shift uint, most int32) {
-	half := int32(1) << shift >> 1
-	for y := range height {
-		out := dst.pix[y*dst.stride:][:width]
-		for x, v := range src[y*partStride:][:width] {
-			out[x] = limit[P]((int32(v)+half)>>shift, most)
-		}
-	}
-}
-
-// averageBlocks calculates the mean value of two predicted blocks.
-//
-// Parameters:
-//   - dst: the output.
-//   - a, b: the predicted blocks.
-//   - width, height: the size of the blocks.
-//   - shift: the number of low bits that are not necessary in the sum.
-//   - most: the largest value of a sample.
-func averageBlocks[P sample](dst area[P], a, b *predicted, width, height int, shift uint, most int32) {
-	half := int32(1) << (shift - 1)
-	for y := range height {
-		out, other := dst.pix[y*dst.stride:][:width], b[y*partStride:][:width]
-		for x, v := range a[y*partStride:][:width] {
-			out[x] = limit[P]((int32(v)+int32(other[x])+half)>>shift, most)
-		}
-	}
-}
-
-// pairWeights are the parameters for the sum of two predicted blocks.
-type pairWeights struct {
-	first, second int32 // The factors.
-	offset        int32 // The number that the function adds before it removes the low bits.
-	shift         uint  // The number of low bits that are not necessary.
-}
-
-// mixWeighted calculates the sum of two predicted blocks.
-//
-// Parameters:
-//   - dst, a, b, width, height, most: refer to [averageBlocks].
-//   - w: the parameters.
-func mixWeighted[P sample](dst area[P], a, b *predicted, width, height int, w pairWeights, most int32) {
-	for y := range height {
-		out, other := dst.pix[y*dst.stride:][:width], b[y*partStride:][:width]
-		for x, v := range a[y*partStride:][:width] {
-			out[x] = limit[P]((int32(v)*w.first+int32(other[x])*w.second+w.offset)>>w.shift, most)
-		}
-	}
-}

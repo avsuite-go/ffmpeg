@@ -17,7 +17,7 @@
 
 // Ported to Go from libavcodec/dirac.c in FFmpeg 9.1.
 
-// Package dirac reads the headers of Dirac and VC-2 streams.
+// Package dirac has the decoder and the parser for Dirac and VC-2 video.
 package dirac
 
 import (

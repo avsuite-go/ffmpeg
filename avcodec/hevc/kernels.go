@@ -21,6 +21,7 @@
 package hevc
 
 import (
+	"github.com/avsuite-go/ffmpeg/avcodec/h26x"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
@@ -49,7 +50,8 @@ const vectorPadding = 64
 // samplePainter is the [painter] for one type of samples.
 type samplePainter[P sample] struct {
 	kernels *kernels[P]
-	planes  *[3][]P // The samples of the current picture.
+	common  *h26x.Kernels[P] // The functions that the decoder for VVC also uses.
+	planes  *[3][]P          // The samples of the current picture.
 
 	// The other fields are temporary memory.
 	border, smoothed, line border[P]
@@ -67,9 +69,9 @@ type samplePainter[P sample] struct {
 //   - depth: the number of bits in a sample.
 func newPainter(depth int) painter {
 	if depth > 8 {
-		return &samplePainter[uint16]{kernels: &wordKernels.Best}
+		return &samplePainter[uint16]{kernels: &wordKernels.Best, common: h26x.Best[uint16]()}
 	}
-	return &samplePainter[uint8]{kernels: &byteKernels.Best}
+	return &samplePainter[uint8]{kernels: &byteKernels.Best, common: h26x.Best[uint8]()}
 }
 
 // start implements [painter].
@@ -121,26 +123,19 @@ func addResidual[P sample](dst area[P], residual *[32 * 32]int16, size int, most
 	}
 }
 
-// kernels are the functions that use the most time.
+// kernels are the functions of this package that use the most time.
 type kernels[P sample] struct {
 	addResidual   func(dst area[P], residual *[32 * 32]int16, size int, most int32)
 	mixLine       func(dst, src []P, part uint32)
-	interpolate   interpolateFunc[P]
-	round         func(dst area[P], src *predicted, width, height int, shift uint, most int32)
-	average       func(dst area[P], a, b *predicted, width, height int, shift uint, most int32)
-	mixWeighted   func(dst area[P], a, b *predicted, width, height int, w pairWeights, most int32)
 	fillPlane     func(dst area[P], b *border[P], bits uint)
 	deblockLuma   edgeFunc[P]
 	deblockChroma edgeFunc[P]
-	offsetBands   func(dst, src area[P], width, height int, bands *[32]int16, depth uint)
-	offsetEdges   func(dst, src area[P], width, height, step int, values *[5]int16, most int32)
 }
 
 // plainKernels returns the functions that operate on each CPU.
 func plainKernels[P sample]() kernels[P] {
 	return kernels[P]{
-		addResidual[P], mixLine[P], interpolate[P], roundBlock[P], averageBlocks[P], mixWeighted[P], fillPlane[P],
-		deblockLuma[P], deblockChroma[P], offsetBands[P], offsetEdges[P],
+		addResidual[P], mixLine[P], fillPlane[P], deblockLuma[P], deblockChroma[P],
 	}
 }
 

@@ -21,6 +21,7 @@
 package hevc
 
 import (
+	"github.com/avsuite-go/ffmpeg/avcodec/h26x"
 	"unsafe"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
@@ -35,6 +36,9 @@ type area[P sample] struct {
 	pix    []P // The samples, from the first one of the rectangle.
 	stride int // The distance between two rows.
 }
+
+// block returns the area as a block for the package h26x.
+func (a area[P]) block() h26x.Block[P] { return h26x.Block[P]{Pix: a.pix, Stride: a.stride} }
 
 // limit changes a number to the nearest value that is possible for a sample.
 //

@@ -106,6 +106,15 @@ func (b *Base) newSmallBlockFrame() (*avutil.Frame, error) {
 	return b.newFrame(width, height, 0, (height+BlockSize-1)/BlockSize*BlockSize+1)
 }
 
+// NewPaddedFrame is [Base.NewFrame] for a codec with larger blocks, if damaged pictures can show the size of the memory. The memory has
+// the same number of columns as in FFmpeg, and complete blocks of rows.
+//
+// Parameters:
+//   - rows: the number of rows in a block.
+func (b *Base) NewPaddedFrame(rows int) (*avutil.Frame, error) {
+	return b.newFrame(b.Stream.Width, b.Stream.Height, 0, (b.Stream.Height+rows-1)/rows*rows)
+}
+
 // alignment is the alignment of a row of a plane in bytes. FFmpeg examines the size of the picture after it adds the padding
 // of the rows.
 const alignment = 64
@@ -190,6 +199,8 @@ type Kept struct {
 	Base
 	// Blocks is true if the pictures must have space for blocks that are only partially visible.
 	Blocks bool
+	// Rows is the number of rows in a block if the pictures must have the memory of [Base.NewPaddedFrame], or 0.
+	Rows int
 
 	frame *avutil.Frame
 }
@@ -207,7 +218,9 @@ func (k *Kept) Previous() (*avutil.Frame, error) {
 	}
 	var f *avutil.Frame
 	var err error
-	if k.Blocks {
+	if k.Rows != 0 {
+		f, err = k.NewPaddedFrame(k.Rows)
+	} else if k.Blocks {
 		f, err = k.newSmallBlockFrame()
 	} else {
 		f, err = k.NewFrame()

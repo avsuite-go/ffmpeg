@@ -47,16 +47,6 @@ func init() {
 // speedHQSlices is the number of slices in a picture. Each slice has each fourth row of macroblocks.
 const speedHQSlices = 4
 
-// speedHQExtras has the coefficients that have a code in SpeedHQ, but not in the table of MPEG-2 for intra blocks. The other
-// codes are the same, but SpeedHQ writes the last bit first.
-var speedHQExtras = [10]struct {
-	run, level int
-	code       mpegtables.Code
-}{
-	{1, 19, mpegtables.Code{Bits: 0x0300, Length: 13}}, {1, 20, mpegtables.Code{Bits: 0x1D00, Length: 13}}, {2, 6, mpegtables.Code{Bits: 0x0180, Length: 12}}, {2, 7, mpegtables.Code{Bits: 0x0280, Length: 12}}, {2, 8, mpegtables.Code{Bits: 0x0C80, Length: 12}},
-	{2, 9, mpegtables.Code{Bits: 0x0080, Length: 12}}, {2, 10, mpegtables.Code{Bits: 0x0B00, Length: 13}}, {2, 11, mpegtables.Code{Bits: 0x1300, Length: 13}}, {3, 5, mpegtables.Code{Bits: 0x0D80, Length: 12}}, {4, 4, mpegtables.Code{Bits: 0x0B80, Length: 12}},
-}
-
 // These are the tables of SpeedHQ. The first bit in the bitstream is the lowest bit of a code.
 var (
 	speedHQCodes   [lengthCount]signedCode // The code of each coefficient. The length is zero if there is no code.
@@ -86,8 +76,8 @@ var makeSpeedHQTables = sync.OnceFunc(func() {
 	for i, c := range mpegtables.IntraCoefficientCodes[:mpegtables.CoefficientCount] {
 		add(int(mpegtables.CoefficientRuns[i]), int(mpegtables.CoefficientLevels[i]), reverse(c))
 	}
-	for _, extra := range speedHQExtras {
-		add(extra.run, extra.level, extra.code)
+	for _, extra := range mpegtables.SpeedHQExtras {
+		add(extra.Run, extra.Level, extra.Code)
 	}
 	// FFmpeg uses an estimate for the coefficients after the first 111 codes, and for the coefficients without a code.
 	const estimate, firstEstimated = 27, 22

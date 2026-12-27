@@ -40,7 +40,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `make bench` | Run the benchmarks |
 | `make parity` | Check the parity ledger and show the report |
 
-`make test-reference` builds the C version on the first run. This took 4 minutes on 4 processor cores. It needs a C compiler, `nasm`, and the zlib and bzip2 development files. The script makes two small corrections in the C source. They make the results on ARM the same as those on x86 for incorrect or very small video. The comments in `scripts/build-reference.sh` explain them.
+`make test-reference` builds the C version on the first run. This took 4 minutes on 4 processor cores. It needs a C compiler, `nasm`, and the zlib and bzip2 development files. The script makes three small corrections in the C source. They make the results on ARM the same as those on x86 for incorrect or very small video. The comments in `scripts/build-reference.sh` explain them.
 
 ## Packages
 
@@ -76,7 +76,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/midi` | The decoder `midi`, which plays MIDI messages with the sounds of a SoundFont file. [Music](#music) describes it |
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
 | `avcodec/opus` | The encoder, the decoder and the parser for Opus, and the filter that changes the gain. The encoder uses only CELT. The files with `silk` contain the method for voices, and the files with `celt` the method for music. The type `celtFrame` contains the parts of CELT that a decoder and an encoder have in common |
-| `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need. `avcodec/vpx` also has the arithmetic decoder of VP5 to VP9, the syntax of all headers for `avcodec/cbs`, and the bitstream filters for VP9 |
+| `avcodec/vpx` | The parsers and the headers of VP8 and VP9, which the containers need. It also has the arithmetic decoder of VP5 to VP9, the syntax of all headers for `avcodec/cbs`, and the bitstream filters for VP9 |
 | `avcodec/cbs` | The reader and the writer for coded headers, and the bitstream filters `trace_headers` and `filter_units`, which use them |
 | `avcodec/av1` | The syntax of all AV1 headers for `avcodec/cbs`, the parser, and the bitstream filters `av1_metadata`, `av1_frame_merge` and `av1_frame_split` |
 | `avcodec/reorder` | The bitstream filter `dts2pts`, which calculates the presentation times from the order of the pictures. `avcodec/h264` and `avcodec/hevc` find this order |
@@ -85,6 +85,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/nal`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), and the configuration of AAC |
 | `avcodec/h264` | The decoder for H.264 also has the profiles with 10 bits, 4:2:2 and 4:4:4, and fields. [The H.264 decoder](#the-h264-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/hevc` | The decoder for HEVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The HEVC decoder](#the-hevc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
+| `avcodec/vvc` | The decoder for VVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The VVC decoder](#the-vvc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
+| `avcodec/h26x` | The interpolation, the weighted prediction and the sample adaptive offset, which the decoders for HEVC and VVC have in common |
 | `avcodec/cabac` | The arithmetic decoder of HEVC |
 | `avcodec/vp3` | The decoders for VP3, VP4 and Theora, and the parser for these codecs and VP6 |
 | `avcodec/vp6` | The decoders for VP5 and VP6, also with an alpha channel. The interface `version` contains the steps that are different for each format |
@@ -96,6 +98,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/mpegenc` | The encoders for MPEG-1, MPEG-2 and MPEG-4 video, and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, WMV 1 and 2, motion JPEG, AMV and SpeedHQ. [The MPEG video encoders](#the-mpeg-video-encoders) describes their parts |
 | `avcodec/mpegdec` | The decoders for MPEG-4 part 2 and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, and WMV 7 and 8. The interface `format` has the steps that are different for each format |
 | `avcodec/rv34`, `avcodec/rv60` | The decoders for RealVideo 3 and 4, and for RealVideo 6. The package `avcodec/realvideo` has the codes that they have in common. The tests make random streams and compare them with FFmpeg |
+| `avcodec/cavs` | The decoder and the parser for Chinese AVS video (AVS1-P2, Jizhun profile). One filter with a vector version calculates the pixels between two rows and two columns. As in FFmpeg, there is no weighted prediction, and pictures with separate fields use the rules for frames. |
+| `avcodec/dirac` | The decoder and the parser for Dirac and VC-2 (SMPTE ST 2042). It reads the core syntax, the low-delay syntax and the high-quality syntax with 8, 10 or 12 bits. The planes are independent, and the decoder calculates them at the same time. The filters and the wavelet transforms have vector versions. As in FFmpeg, the weights of a reference apply two times to most columns of a block. Pictures with references must have 8 bits |
+| `avcodec/snow` | The decoder for Snow, the wavelet codec of FFmpeg. It reads all chroma formats, lossless pictures, and motion with up to 8 references. The decoder calculates the planes at the same time. The filters and the wavelet transforms have vector versions |
 | `avcodec/intrax8` | The decoder for the J-pictures of WMV 8 and 9. These are intra pictures with a prediction from the adjacent pixels |
 | `avcodec/vc1` | The decoders for VC-1 and WMV 9, and for the two versions of Windows Media Image, which move and mix pictures. It also has the parser for VC-1. The type `header` has the properties of a picture, and the type `decoder` embeds it. If a picture is damaged, `avcodec/conceal` makes the macroblocks that are absent |
 | `avcodec/mpegtables` | The tables that the encoders and the decoders of the MPEG video family have in common: the variable-length codes, the matrices and the orders of the coefficients |
@@ -107,6 +112,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
 | `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats and the decoder for DV and DVCPRO video, and the decoder and the parser for the sound. The package `avcodec/prores` also has the decoders for ProRes and ProRes RAW. The package `avcodec/hap` also has the decoder for Hap |
 | `avcodec/dnxhd` | The decoder for DNxHD and DNxHR |
+| `avcodec/cineform` | The decoder for GoPro CineForm HD, with groups of two pictures and pictures of camera sensors |
 | `avcodec/ffv1` | The decoder for FFV1. The slices of a frame decode at the same time |
 | `avcodec/huffyuv`, `avcodec/utvideo`, `avcodec/magicyuv` | The decoders for these lossless codecs. `avcodec/huffyuv` also has the FFmpeg variant and HuffYUV MT |
 | `avcodec/losslessvideo` | The parts that these three packages have in common: the predictions of a row, and tables that find some Huffman codes with one access to memory |
@@ -127,6 +133,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/texture` | The decompression of graphics card textures (DXT and RGTC). The decoders for DDS, TXD and VBN use it |
 | `avcodec/dxv` | The decoder for Resolume DXV, which has a second compression for textures: LZF, words with codes, or a finite state entropy decoder with commands for blocks |
 | `avcodec/iff` | The decoder for the IFF files of the Amiga: the pictures ACBM, DEEP, ILBM, PBM, RGB8 and RGBN, and the animations ANIM with the change types 3, 5, 7, 8, D, E, J and L |
+| `avcodec/gamevideo` | The decoders for the videos of old computer games: 4X Movie, Bethesda VID, BFI, Discworld II BMV, C93, Chronomaster DFA, Delphine CIN, DXA, Electronic Arts CMV and TGV, Gremlin GDV, HNM 4, Interplay MVE, Quake II CIN, id RoQ, JV, KMVC, American Laser Games MM, Motion Pixels, PAF, RL2, Tiertex SEQ, 8088flex TMV, IBM UltiMotion, Sierra VMD, Westwood VQA, Wing Commander III and IV, and Psygnosis YOP. Most decoders have one common screen with a palette |
+| `avcodec/gamempeg` | The decoders for the game videos that use a part of MPEG-1: Electronic Arts MAD (`eamad`), TGQ (`eatgq`) and TQI (`eatqi`), and Sony PlayStation MDEC (`mdec`) |
+| `avcodec/radvideo` | The video decoders of the RAD Game Tools formats Smacker (`smackvid`) and Bink (`binkvideo`, versions b, f, g, h, i and k) |
 | `avcodec/animation` | The decoders for old animation programs and special devices: Autodesk FLIC, Deluxe Paint Animation, Commodore CDXL, CD+G karaoke discs and the Playdate console |
 | `avcodec/cga` | The colors of the first graphics cards for personal computers |
 | `avcodec/pnm` | The decoders for PBM, PGM, PGMYUV, PPM, PAM, PFM and PHM pictures |
@@ -140,7 +149,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/msrle` | The decoders for Microsoft RLE and Autodesk RLE. BMP pictures also use it |
 | `avcodec/cinepak`, `avcodec/msvideo1` | The decoders for Cinepak and Microsoft Video 1 |
 | `avcodec/quicktime` | The decoders for the simple QuickTime codecs: Animation, Graphics, Video (RPZA) and Planar RGB (8BPS) |
-| `avcodec/screen` | The decoders for the simple codecs of programs that record a screen: DOSBox (ZMBV), Camtasia (TSCC), CamStudio, Flash Screen Video 1 and 2, Rsupport, Screenpresso, Mandsoft, Screen Recorder Gold and WinCAM |
+| `avcodec/screen` | The decoders for the simple codecs of programs that record a screen: DOSBox (ZMBV), Camtasia (TSCC), CamStudio, Flash Screen Video 1 and 2, Rsupport, Screenpresso, Mandsoft, Screen Recorder Gold, VMware and WinCAM |
+| `avcodec/speedhq` | The decoder for NewTek SpeedHQ, also with an alpha plane. It decodes the slices at the same time |
+| `avcodec/aic` | The decoder for the Apple Intermediate Codec |
 | `avcodec/capture` | The decoders for simple lossless codecs of programs that record games or edit video: Fraps, Dxtory, LCL (MSZH and ZLIB), ZeroCodec, VBLE, LOCO, YLC, MidiVid Archive and SheerVideo |
 | `avcodec/capturecard` | The decoders for the simple video codecs of old capture cards (Cirrus Logic AccuPak, Auravision, Creative YUV, Miro VideoXL and ATI VCR1) and of Silicon Graphics workstations (RLE and Motion Video Compressor 1 and 2) |
 | `avcodec/packed` | The decoders for raw video with an unusual order of the samples: v210, v210x, r210, r10k, avrp, y41p, yuv4, 012v, bitpacked, AVUI, AVRn, FRWU and Targa Y216. The v210 decoder uses more than one thread |
@@ -535,6 +546,22 @@ The type `decoder` divides a packet into units and controls the pictures. The ty
 
 The files `*_vector.go` have the vector code. The option `threads` sets the number of pictures that the decoder decodes at the same time. A picture waits for the necessary rows of its reference pictures. The number of threads does not change the output.
 
+### The VVC decoder
+
+The type `decoder` divides a packet into units and controls the pictures. The type `worker` decodes one picture, and the type `tree` decodes its coding tree blocks. These are the steps:
+
+| File | Function |
+| --- | --- |
+| `decoder.go`, `metadata.go` | Read the units, start the pictures, and put the frames in the order of the output |
+| `slice.go`, `references.go`, `layout.go`, `adaptation.go` | Prepare the parameters of a slice, its reference pictures, the positions of the blocks and tiles, and the parameters of the filters |
+| `worker.go` | Decodes the slices of a picture, and starts the filters when a row of blocks is complete |
+| `tree.go`, `units.go`, `modes.go`, `residual.go`, `palette.go` | Read the structure, the modes and the coefficients of the blocks |
+| `motion.go`, `merge.go`, `affine.go` | Find the vectors of a block |
+| `painter.go`, `intra.go`, `luma.go`, `inter.go`, `refine.go`, `transform.go` | Make the samples. The type `samplePainter` is generic, with one version for 8 bits and one for more bits |
+| `deblock.go`, `filter.go`, `adaptivefilter.go` | Filter the edges of the blocks, add the sample offsets, and apply the adaptive filters |
+
+`kernels.go` has the tables of the functions with vector code. The interpolation, the weighted prediction and the sample offsets are in `avcodec/h26x`. The option `threads` sets the number of pictures that the decoder decodes at the same time. A picture waits for the necessary rows of its reference pictures. The number of threads does not change the output.
+
 ### The VP9 decoder
 
 The type `decoder` divides a packet into frames, reads the headers and keeps the reference pictures. The type `work` has the data of the current frame, and the type `tile` decodes one column of tiles. These are the steps:
@@ -757,7 +784,7 @@ Write assembly only if a benchmark of the full command shows that the vector cod
 4. On amd64, end each function with `VZEROUPPER`. The Go code that calls it has SSE instructions.
 5. Put all macros before the first function. If you do not, `go vet` reports errors that are not correct. A `TEXT` line cannot be in a macro.
 6. If a function gets a pointer to a local variable, call the assembly directly and use `//go:noescape`. A call through a variable puts the local variable on the heap. This made the trial for H.264 slower. For the same reason, a function in a table must not have pointers to small local variables as parameters. Use values.
-7. Two packages cannot share the macros of an assembly file. If two packages need the same assembly, put it in one package and export a Go function. For example, `internal/mocomp` has the interpolation for the AV1 decoder and the HEVC decoder.
+7. Two packages cannot share the macros of an assembly file. If two packages need the same assembly, put it in one package and export a Go function. For example, `internal/mocomp` has the interpolation for the decoders for AV1, HEVC and VVC.
 8. The assembler of Go does not have all NEON instructions. For example, it does not have `UABD` and `SQRSHRUN`. Write a macro that makes the instruction with `WORD` from the numbers of the registers. `llvm-mc --triple=aarch64 --show-encoding` shows the correct number.
 9. To test the arm64 code on an amd64 computer, build the test with `GOARCH=arm64 go test -c`, and run it with `qemu-aarch64-static`. Do not use this to measure the speed.
 
@@ -1434,6 +1461,16 @@ This table shows the same times for HEVC. The videos are conformance streams, an
 | 30 frames of 832x480, 8 bits, 4:2:0 | 425 | 532 | 658 | 1260 |
 
 With four threads, the port decodes the first video in 1007 ms. The vector code calculates the samples between two samples 10 to 25 times faster than the plain code, and calculates the transforms 4 to 10 times faster.
+
+This table shows the same times for VVC. The videos are conformance streams with 10 bits, and the values are the median time of 3 runs.
+
+| Video | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: | ---: |
+| 100 frames of 1280x720, 4:4:4 | 3807 | 6511 | 5427 | 14010 |
+| 32 frames of 1920x1080, 4:2:0 | 935 | 1754 | 1536 | 3191 |
+| 17 frames of 1920x1080, 4:2:2 | 635 | 773 | 765 | 1152 |
+
+With four threads, the port decodes the first video in 3090 ms. The vector code of the interpolation, the adaptive filters and the transforms has the largest effect.
 
 This table shows the time to decode 150 frames of 1920x1080 MPEG-2 video with 20 Mbit/s, on a 2.1 GHz Intel Xeon. The values are the median time of 5 runs, in milliseconds.
 
@@ -2224,6 +2261,7 @@ These parts have a different behaviour:
 
 These parts of the containers have a different behaviour:
 
+- If a VVC picture has damaged data, FFmpeg does not do a part of the work that it already read. Thus the samples of this picture, and of the pictures that depend on it, can be different. The errors are the same.
 - If a VVC picture has several subpictures, FFmpeg writes an incorrect bit depth in the configuration record. The port writes the correct one.
 - If the HEVC parameter sets contain the timing of a decoder, FFmpeg can read the values after it from an incorrect position. The port reads them from the correct position.
 - For HEIF and AVIF files, the MP4 demuxer finds the pictures, the tiles, the gain maps and the EXIF metadata. The decoders for these pictures are not in the port yet.

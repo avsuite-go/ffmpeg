@@ -135,16 +135,22 @@ var interleavedSteps = func() (steps [256]interleavedStep) {
 
 // Interleaved reads an unsigned Exp-Golomb code in which the bits of the number alternate with the zeros of the length.
 func (r *Reader) Interleaved() uint32 {
-	const (
-		largest = 1 << 27 // A number of this size has no space for one more part.
-		extra   = 8       // The reader of FFmpeg stops this number of bits after the end of the data.
-	)
+	const extra = 8 // The reader of FFmpeg stops this number of bits after the end of the data.
+	return r.InterleavedUntil(len(r.data)*8 + extra)
+}
+
+// InterleavedUntil is [Reader.Interleaved] for a part of the data.
+//
+// Parameters:
+//   - limit: the largest position after the code. The reader stops there, even if the code is not complete.
+func (r *Reader) InterleavedUntil(limit int) uint32 {
+	const largest = 1 << 27 // A number of this size has no space for one more part.
 	v := uint32(1)
 	for {
 		s := &interleavedSteps[r.Peek(8)]
-		r.pos += int(s.length)
+		r.pos = min(r.pos+int(s.length), limit)
 		v = v<<s.count | uint32(s.value)
-		if s.length&1 != 0 || v >= largest || r.Left() <= -extra {
+		if s.length&1 != 0 || v >= largest || r.pos >= limit {
 			return v - 1
 		}
 	}

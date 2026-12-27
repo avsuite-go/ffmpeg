@@ -42,6 +42,7 @@ var samples = []struct{ file, demuxer, muxer string }{
 	{"timing.h264", "h264", "h264"},
 	{"timing.hevc", "hevc", "hevc"},
 	{"types.hevc", "hevc", "hevc"},
+	{"dirac.drc", "dirac", "dirac"},
 }
 
 // TestRead compares the packets and the properties with those of FFmpeg.
@@ -123,6 +124,9 @@ func TestSplit(t *testing.T) {
 			t.Errorf("%s: the frames do not contain the full stream", c.file)
 		}
 		for _, size := range []int{1, 2, 3, 5, 64, 1000} {
+			if c.demuxer == "dirac" && size < 9 {
+				continue // As in FFmpeg, the parser does not find a header that is in more than two parts.
+			}
 			got := split(in.Streams[0].ID, data, size)
 			if len(got) != len(want) || !bytes.Equal(bytes.Join(got, nil), data) {
 				t.Errorf("%s in parts of %d bytes: got %d frames, want %d", c.file, size, len(got), len(want))
