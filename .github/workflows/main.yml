@@ -72,6 +72,13 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           level: simd
+      - name: Build all packages, and list the packages to test
+        id: browser
+        run: |
+          modules=$(go list -m -f '{{.Dir}}/...')
+          GOOS=js GOARCH=wasm go build $modules
+          GOOS=wasip1 GOARCH=wasm go build $modules
+          echo "packages=$(scripts/browser-packages.sh $modules)" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/browser
         with:
-          packages: ./gpu/browser/...
+          packages: ${{ steps.browser.outputs.packages }}

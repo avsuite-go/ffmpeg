@@ -16,7 +16,7 @@
 
 // Ported to Go from libavcodec/me_cmp.c and libavcodec/mpegvideoencdsp.c in FFmpeg 9.1.
 
-//go:build goexperiment.simd && (amd64 || arm64)
+//go:build goexperiment.simd && (amd64 || arm64 || wasm)
 
 package mpegenc
 
