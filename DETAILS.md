@@ -13,6 +13,7 @@ One repository contains several Go modules. The file `go.work` connects them.
 | `sox` | Go port of SoX. Refer to [sox/DETAILS.md](sox/DETAILS.md) | GPL 2 or later |
 | `sox/dolby` | The SoX effects for Dolby noise reduction | GPL 2 only |
 | `x264` | Go port of x264, which registers as `libx264`. Refer to [x264/DETAILS.md](x264/DETAILS.md) | GPL 2 or later |
+| `atmos` | The objects of Dolby Atmos. Refer to [atmos/DETAILS.md](atmos/DETAILS.md) | Apache 2.0 |
 | `wrappers/*` | Connections to external libraries. One module for each library | Depends on the library |
 | `gpu/*` | Hardware acceleration. One module for each GPU interface. Refer to [gpu/nvidia/DETAILS.md](gpu/nvidia/DETAILS.md) for NVIDIA graphics cards | LGPL 2.1 or later |
 | `tools` | Programs for development and CI | LGPL 2.1 or later |
@@ -59,7 +60,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/speex`, `avcodec/sipr`, `avcodec/ra144`, `avcodec/truespeech`, `avcodec/wmavoice`, `avcodec/dss` | The decoders for more speech codecs: Speex, RealAudio SIPR and 14.4, TrueSpeech, Windows Media Voice and the Digital Speech Standard |
 | `avcodec/siren`, `avcodec/comfortnoise` | The decoders for Siren and MSN Siren, and for the noise in the pauses of a call (RFC 3389) |
 | `avcodec/alac`, `avcodec/tta`, `avcodec/ape`, `avcodec/wavpack` | The decoders for the lossless formats ALAC, True Audio, Monkey's Audio and WavPack. `ape` reads all versions of its format. `wavpack` also reads hybrid files, floating-point samples and DSD |
-| `avcodec/mlp` | The decoders for MLP and Dolby TrueHD, the parser, and the bitstream filter `truehd_core` |
+| `avcodec/mlp` | The decoders and the encoders for MLP and Dolby TrueHD, the parser, and the bitstream filter `truehd_core`. The files of the encoder have the steps in their names: the analysis of the samples (`encoderanalysis.go`), the selection of the codes (`encodercoding.go`) and the syntax (`encoderwriter.go`) |
 | `avcodec/tak`, `avcodec/als`, `avcodec/ralf` | The decoders for the lossless formats TAK, MPEG-4 ALS and RealAudio Lossless, and the parser for TAK. `tak.ParseInfo` reads the properties of a stream for a demuxer |
 | `avcodec/lossless` | The decoders for rare lossless formats: A-pac, Bonk, OSQ, RKA, Shorten and WavArc |
 | `avcodec/dsd` | The decoders for DSD, the format of the Super Audio CD, and for its lossless compression, DST |
@@ -78,7 +79,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/cbs` | The reader and the writer for coded headers, and the bitstream filters `trace_headers` and `filter_units`, which use them |
 | `avcodec/av1` | The syntax of all AV1 headers for `avcodec/cbs`, the parser, and the bitstream filters `av1_metadata`, `av1_frame_merge` and `av1_frame_split` |
 | `avcodec/reorder` | The bitstream filter `dts2pts`, which calculates the presentation times from the order of the pictures. `avcodec/h264` and `avcodec/hevc` find this order |
-| `avcodec/dovi` | The metadata of Dolby Vision: a reader and a writer for the RPUs, and the configuration of a stream. The bitstream filters `dovi_rpu` and `dovi_split` in `avcodec/bsf` use it |
+| `avcodec/dovi` | The metadata of Dolby Vision: a reader and a writer for the RPUs, the configuration of a stream, and the conversion of the pixels to HDR10 colors. The bitstream filters `dovi_rpu` and `dovi_split` in `avcodec/bsf`, the decoders for HEVC and AV1, and the filter `dolbyvision` use it |
 | `avcodec/h2645` | The parts of the syntax that H.264, HEVC and VVC have in common: the units of a packet, the messages, and the usability information |
 | `avcodec/nal`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), and the configuration of AAC |
 | `avcodec/h264` | The decoder for H.264 also has the profiles with 10 bits, 4:2:2 and 4:4:4, and fields. [The H.264 decoder](#the-h264-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
@@ -103,7 +104,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/mjpeg` | Also has the decoders for JPEG, JPEG-LS, Motion JPEG B, Media 100, AMV, SP5X, THP, SMV and MxPEG. They have one decoder in common, and each format only adds the parts that are different. The encoder for lossless JPEG, and the headers and the Huffman codes that all JPEG encoders use, are also here |
 | `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata`. `avcodec/lcevc` also has the merger that adds the LCEVC data to the packets of the base stream |
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
-| `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats and the decoder for DV and DVCPRO video, and the decoder and the parser for the sound. The package `avcodec/prores` also has the decoders for ProRes and ProRes RAW. The decoder for Hap is not in the port yet |
+| `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats and the decoder for DV and DVCPRO video, and the decoder and the parser for the sound. The package `avcodec/prores` also has the decoders for ProRes and ProRes RAW. The package `avcodec/hap` also has the decoder for Hap |
 | `avcodec/dnxhd` | The decoder for DNxHD and DNxHR |
 | `avcodec/ffv1` | The decoder for FFV1. The slices of a frame decode at the same time |
 | `avcodec/huffyuv`, `avcodec/utvideo`, `avcodec/magicyuv` | The decoders for these lossless codecs. `avcodec/huffyuv` also has the FFmpeg variant and HuffYUV MT |
@@ -120,10 +121,17 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/timedtext` | The decoders for text subtitles with a layout: EBU STL, Blu-ray text (HDMV TextST), Kate, TTML and USF |
 | `internal/ttml`, `internal/xmltree` | The times in a TTML document, and XML documents in memory |
 | `avcodec/picture` | The parts that decoders of pictures and of simple video codecs have in common. A decoder gives one function that reads a packet and returns a frame |
-| `avcodec/still` | The decoders for BMP, PCX, QOI, SGI, Sun Raster, Targa, WBMP, XBM and XWD pictures |
+| `avcodec/still` | The decoders for BMP, PCX, QOI, SGI, Sun Raster, Targa, WBMP, XBM and XWD pictures. It also has those for DDS, FITS, HDR, MSP, PGX, Photo CD, PIC, PICT, PIX, PSD, PTX, TXD, VBN and X-Face. The tests make random files and compare them with FFmpeg |
+| `avcodec/dpx` | The decoder for DPX pictures from film scanners, with all formats that FFmpeg supports |
+| `avcodec/texture` | The decompression of graphics card textures (DXT and RGTC). The decoders for DDS, TXD and VBN use it |
+| `avcodec/dxv` | The decoder for Resolume DXV, which has a second compression for textures: LZF, words with codes, or a finite state entropy decoder with commands for blocks |
+| `avcodec/iff` | The decoder for the IFF files of the Amiga: the pictures ACBM, DEEP, ILBM, PBM, RGB8 and RGBN, and the animations ANIM with the change types 3, 5, 7, 8, D, E, J and L |
+| `avcodec/animation` | The decoders for old animation programs and special devices: Autodesk FLIC, Deluxe Paint Animation, Commodore CDXL, CD+G karaoke discs and the Playdate console |
+| `avcodec/cga` | The colors of the first graphics cards for personal computers |
 | `avcodec/pnm` | The decoders for PBM, PGM, PGMYUV, PPM, PAM, PFM and PHM pictures |
 | `avcodec/png`, `avcodec/gif` | The decoders for PNG and APNG, and for GIF |
 | `avcodec/tiff` | TIFF pictures with all types of compression that FFmpeg supports without LZMA, and DNG pictures from camera sensors. As in FFmpeg, usual TIFF files with tiles or with JPEG data give an empty picture. Unlike FFmpeg, the decoder keeps no tags from the file before, and it decodes Deflate data with 12 bits. The tests make random files and compare them with FFmpeg. |
+| `avcodec/exr` | OpenEXR pictures with all types of compression, with tiles, layers and more than one part. A cosine transform (DWA) has the colors of FFmpeg on x86. Unlike FFmpeg, the decoder accepts PIZ blocks that need very large tables. The tests make random files and compare them with FFmpeg. |
 | `internal/fax` | Decompresses the formats of facsimile machines (ITU-T T.4 and T.6), which TIFF files contain |
 | `avcodec/webp` | The decoders for WebP pictures and animations. The pictures with loss are frames of VP8, which `avcodec/vp8` decodes. The tests make random pictures without loss and random animations, and compare them with FFmpeg |
 | `avcodec/jpeg2000` | JPEG 2000 pictures, also with the fast code blocks of part 15 of the standard (HTJ2K). All goroutines decode the code blocks of a picture at the same time. The tests make pictures with random data in the code blocks and compare them with FFmpeg |
@@ -133,6 +141,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/quicktime` | The decoders for the simple QuickTime codecs: Animation, Graphics, Video (RPZA) and Planar RGB (8BPS) |
 | `avcodec/screen` | The decoders for the simple codecs of programs that record a screen: DOSBox (ZMBV), Camtasia (TSCC), CamStudio, Flash Screen Video 1 and 2, Rsupport, Screenpresso, Mandsoft, Screen Recorder Gold and WinCAM |
 | `avcodec/capture` | The decoders for simple lossless codecs of programs that record games or edit video: Fraps, Dxtory, LCL (MSZH and ZLIB), ZeroCodec, VBLE, LOCO, YLC, MidiVid Archive and SheerVideo |
+| `avcodec/capturecard` | The decoders for the simple video codecs of old capture cards (Cirrus Logic AccuPak, Auravision, Creative YUV, Miro VideoXL and ATI VCR1) and of Silicon Graphics workstations (RLE and Motion Video Compressor 1 and 2) |
+| `avcodec/packed` | The decoders for raw video with an unusual order of the samples: v210, v210x, r210, r10k, avrp, y41p, yuv4, 012v, bitpacked, AVUI, AVRn, FRWU and Targa Y216. The v210 decoder uses more than one thread |
 | `avcodec/canopus` | The codecs of Canopus and Grass Valley: HQ and HQA (8 bits), HQX (12 bits, with parallel slices), and the lossless codec. The lists of codes are short texts, and the decoder calculates the quantizers. |
 | `avcodec/indeo` | The codecs of Intel: Indeo 2, 3, 4 and 5. Indeo 4 and 5 have the same structure, and thus one part decodes the bands, tiles and macroblocks of the two. Each codec adds its headers and the sequence of its buffers. |
 | `avcodec/svq1` | The decoder for Sorenson Video 1, the codec of early QuickTime films. It decodes vectors from the codebooks of the codec and adds them to the prediction |
@@ -231,7 +241,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/pixels` | The parts that picture filters have in common: rows, fields, tables of values, and lists of formats |
 | `internal/stillimage` | The first picture of a file, for filter options that name an image file |
 | `internal/bitio` | Readers and writers for single bits, tables for variable-length codes, and Golomb codes |
-| `internal/inflate`, `internal/lzw` | Decoders for data that is compressed with Deflate or LZW. They write directly to a picture, and they keep the correct part of damaged data as FFmpeg does |
+| `internal/inflate`, `internal/lzw`, `internal/snappy` | Decoders for data that is compressed with Deflate, LZW or Snappy. They write directly to a picture, and they keep the correct part of damaged data as FFmpeg does |
 | `internal/half` | Changes 16-bit floating-point numbers to 32-bit numbers |
 | `internal/adpcm` | The ADPCM decoder without the details of the formats, the steps of a sample, and the trellis search of the encoders |
 | `internal/celp` | The parts that the speech codecs have in common: filters, pulses, pitch and line spectral frequencies |
@@ -261,6 +271,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/ffmpeg` | The code of the `ffmpeg` command. [The command](#the-command) describes its parts |
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands, with the core module only |
 | `gpl/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the modules `gpl`, `x264` and `gpu/nvidia` |
+| `atmos/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `atmos` |
 | `gpu/nvidia/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `gpu/nvidia` |
 | `internal/codectest` | Functions that encode and decode in the tests of the audio codecs, and comparisons with lists of results from FFmpeg |
 | `internal/picturetest` | Functions that compare the decoders of pictures with FFmpeg. The pictures are in a ZIP archive |
@@ -283,6 +294,7 @@ A component registers itself in an `init` function. A program gets the component
 3. Import the package in `internal/components/components.go`.
 4. Add comparisons to `internal/ffmpeg/reference_test.go`, and a fuzz test for each demuxer and decoder.
 5. Change the row in the parity ledger.
+6. If users can read, write or stream a new format, change its row in `FORMATS.md`. Put new commands in `EXAMPLES.md`. Do not add formats to `README.md`, which stays short.
 
 ### Add a file format
 
@@ -456,7 +468,7 @@ To add a transition to the filter `xfade`, write its name in `transitionNames`. 
 
 ### The command
 
-The code is in `internal/ffmpeg`. Two commands use it, and the only difference is the list of modules that they import. `cmd/ffmpeg` has the licence LGPL, and `gpl/cmd/ffmpeg` has the licence GPL. To make a command with other components, import their packages and call `ffmpeg.Main`.
+The code is in `internal/ffmpeg`. Several commands use it, and the only difference is the list of modules that they import. `cmd/ffmpeg` has the licence LGPL, `gpl/cmd/ffmpeg` has the licence GPL, and `atmos/cmd/ffmpeg` has the licence LGPL 3. To make a command with other components, import their packages and call `ffmpeg.Main`.
 
 If a program has an encoder for H.264, the muxers for MP4, MOV, PSP and Matroska select H.264 as the usual codec. If not, they select MPEG-4. This is the same as in FFmpeg. Refer to `PreferredVideoCodec` in `avformat.MuxerDescriptor`.
 
@@ -870,6 +882,14 @@ This table compares the DTS encoder for 15 seconds of audio at 48 kHz, with 5.1 
 | --- | ---: | ---: | ---: |
 | None | 690 | 624 | 1032 |
 | `-dca_adpcm 1` | 5414 | 5145 | 15638 |
+
+This table compares the encoders for TrueHD and MLP for 16-bit sound at 48 kHz, without a container. The values are nanoseconds for each sample on one core. As in FFmpeg, these encoders are experimental. Thus they need the option `-strict experimental`.
+
+| Encoder | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| `truehd`, 2 channels | 43 | 35 | 38 |
+| `truehd`, 2 channels, `-lpc_type cholesky` | 61 | 82 | 92 |
+| `mlp`, 6 channels | 34 | 27 | 31 |
 
 This table compares the methods of the AAC encoder (`-aac_coder`) for 1 minute of audio at 48 kHz, with 2 channels. The usual method is `nmr`.
 
@@ -1740,6 +1760,44 @@ The decoders give the same subtitles as VLC, with these differences:
 
 The Ogg demuxer also reads OggSpots, which contains a picture for each part of an audio stream. VLC has a decoder for this format. The port gives the PNG or JPEG pictures as a usual video stream. It thus needs a decoder for these pictures only to change them, and not to copy them.
 
+### Dolby Vision colors
+
+FFmpeg needs the library libplacebo and a graphics card to show the correct colors of Dolby Vision. The filter `dolbyvision` is a port of this conversion, and it uses the processor. Its output is HDR10 video: the primaries of BT.2020, the PQ transfer function and the limited range. The profile 5 needs the filter, because its video has green and purple colors without it.
+
+```
+ffmpeg -i in.mp4 -vf dolbyvision,format=yuv420p10 out.yuv
+```
+
+To get SDR video, put `scale=out_transfer=bt709:out_primaries=bt709` after the filter.
+
+Discs of the profile 7 can have a second video with corrections (the enhancement layer). If its corrections are not zero, its name is FEL. The option `enhancement` adds an input for this video. It must have the size of the base video or the half of it. `dovi_split` gets it from the file:
+
+```
+ffmpeg -i in.mkv -c copy -bsf:v dovi_split=mode=el el.mkv
+ffmpeg -i in.mkv -i el.mkv -filter_complex "[0:v][1:v]dolbyvision=enhancement=1,format=yuv420p10" out.yuv
+```
+
+libplacebo also adds this layer (function `sh_dovi_compose_nlq`), but the filter `libplacebo` of FFmpeg 9.1 does not give the layer to it.
+
+These are the properties of the filter:
+
+- If a picture has no metadata, the filter uses the metadata of the picture before it. If the video has no metadata at all, the filter gives an error.
+- If a picture of the enhancement layer has a time that is different by more than 2 ms, the filter does not use it.
+- The filter does not use the data for displays with less brightness (the levels 1, 2 and 8), and it does not add noise to hide steps of the brightness (dithering).
+- FFmpeg gives a picture that has no description of its colors incorrect offsets, which are 4 times too large. The filter corrects them. libplacebo does not.
+
+The test compares the filter with libplacebo for 6 small pictures. The largest difference is 23 of 65535, which is less than half a step of 10-bit video. The software driver for the graphics card causes this difference: a calculation with 64-bit numbers agrees with the port. `avfilter/picture/testdata/dolbyvision.c` is the program that made the pictures with libplacebo. FFmpeg 9.1 cannot decode AV1 without other libraries, thus the test for AV1 compares the metadata only with the data that the test wrote.
+
+This table shows the time for one picture with 1920x1080 pixels, in milliseconds, on an Intel Xeon with AVX-512.
+
+| Metadata | 1 core | 4 cores |
+| --- | ---: | ---: |
+| Profile 5, with regressions for two components | 103 | 33 |
+| Profile 8, with polynomials | 95 | 26 |
+| Profile 7, with an enhancement layer of half the size | 221 | 58 |
+
+The vector version of the regression makes the profile 5 1.9 times faster on one core. Tables with linear interpolation replace the power functions of the PQ curve.
+
 ### Music
 
 The demuxers `midi` and `mus` and the decoder `midi` are ports of VLC. The synthesizer is a port of FluidSynth 2.6.4, which VLC uses. FFmpeg can also play some of these files, but only with separate libraries.
@@ -1924,7 +1982,7 @@ These parts have a different behaviour:
 - The VP9 decoder does not export the quantizers (`-export_side_data venc_params`).
 - The AV1 decoder agrees with dav1d 1.6.0. If a stream is damaged, the number of frames can be different, because dav1d removes different reference frames for different numbers of threads.
 - FFmpeg can also decode AV1 with `libaom` or with the graphics processor. The port has only the decoder `libdav1d`.
-- The HEVC decoder does not add film grain to the pictures, and does not export the messages for film grain, HDR10+, HDR Vivid and Dolby Vision.
+- The HEVC decoder does not add film grain to the pictures, and does not export the messages for film grain, HDR10+ and HDR Vivid.
 - The HEVC decoder ignores the layers above the base layer, such as a second view or an alpha layer. FFmpeg also decodes an alpha layer.
 - For HEVC with 12 bits and a quantizer of 50 or 51, FFmpeg loses coefficients, because two tables are too short. The port uses the correct values.
 - If an HEVC stream has blocks without a loss, the last filter of FFmpeg also changes some of their chroma samples in the formats 4:2:0 and 4:2:2. The port keeps the samples.
@@ -1957,6 +2015,10 @@ These parts have a different behaviour:
 - If a packet of A-pac has no full block, FFmpeg returns a frame without samples. The port returns no frame.
 - The decoder for On2 AVC does not calculate the wavelet transform of three window types. FFmpeg calculates it, but does not use the result.
 - The decoders for aptX give the sample format before the first frame. FFmpeg gives it with the first frame.
+- For some sound with 2 channels, the encoders for MLP and TrueHD of FFmpeg write streams that are not lossless. A decoder then removes low bits that are not zero. This occurs if the difference of the channels has more zero bits than the channels, for example with loud square waves. The port keeps these bits.
+- If the sound has fewer frames than the option `-max_interval` (16 frames, which is 13 ms at 48 kHz), the encoders for MLP and TrueHD of FFmpeg write a stream that no decoder can read. The port writes a correct stream.
+- If the last TrueHD frame is not full, FFmpeg writes the number of absent samples in the frame and also in the container, such as Matroska. A decoder can then remove correct samples from the end. The port writes the number only in the frame.
+- The encoders for MLP and TrueHD do not accept 0 for the option `-lpc_coeff_precision`. In FFmpeg, the result for this value is not defined.
 - The decoders for TTA, WavPack, Monkey's Audio, MLP and TrueHD do not compare the checksums of the samples. FFmpeg shows a message if such a checksum is not correct, but it does not change the samples.
 - If a WMA stream ends in the middle of a frame, FFmpeg reads some bits after the end. These bits come from an earlier frame. The decoder for WMA Lossless reads the same bits for the samples, but reads zeros for the headers. The other WMA decoders always read zeros.
 - The decoder for WMA Lossless does not have the filter with linear prediction. FFmpeg does not have it too. The samples of a stream with this filter are not correct.

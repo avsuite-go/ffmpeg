@@ -119,6 +119,11 @@ type (
 		Matrix [3][3]avutil.Rational
 		Gain   avutil.Rational
 	}
+	// FrameDolbyVisionRPU contains the metadata of Dolby Vision as it is in the stream. The package dovi reads it.
+	FrameDolbyVisionRPU struct {
+		colorProperty
+		Data string
+	}
 	// FrameEXIF contains the properties that a camera adds to a picture, with the header of a TIFF file.
 	FrameEXIF struct {
 		frameProperty
@@ -170,6 +175,9 @@ func (FrameICCProfile) FrameDataName() string { return "ICC profile" }
 
 // FrameDataName implements [avutil.FrameData].
 func (FrameGainMap) FrameDataName() string { return "Gain map parameters" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameDolbyVisionRPU) FrameDataName() string { return "Dolby Vision RPU Data" }
 
 // FrameDataName implements [avutil.FrameData].
 func (FrameEXIF) FrameDataName() string { return "EXIF metadata" }

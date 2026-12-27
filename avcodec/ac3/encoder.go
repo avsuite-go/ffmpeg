@@ -133,6 +133,10 @@ type encoder struct {
 	packets    int    // The number of complete packets.
 	memory     []byte // The memory of the packets.
 
+	channelMap uint16                 // The channels of a dependent frame of E-AC-3, or zero for an independent frame.
+	isExact    bool                   // Mantissas without bits are zero. In a usual stream, a decoder replaces them with noise.
+	skipField  func(block int) []byte // Refer to NewEncoderWithMetadata. It can be nil.
+
 	isEnhanced     bool
 	version        int // The identification of the bitstream.
 	rateCode       int // The code of the sample rate.

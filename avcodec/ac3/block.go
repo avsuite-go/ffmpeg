@@ -253,7 +253,7 @@ func (d *decoder[T, O]) decodeBlock(block, base int) error {
 		}
 	}
 	if d.hasSkip && r.Flag() {
-		r.Skip(8 * int(r.Bits(9)))
+		d.readSkipField(int(r.Bits(9)))
 	}
 	d.readCoefficients(block)
 	if h.Mode == ModeStereo {

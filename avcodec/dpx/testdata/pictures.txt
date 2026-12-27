@@ -1,0 +1,9 @@
+dpx/abgr.dpx abgr 60x46 1 b98cc76b 0
+dpx/gbrp10be.dpx gbrp10le 60x46 1 6d90d586 0
+dpx/gbrp12le.dpx gbrp12le 60x46 1 d473fb94 0
+dpx/gray.dpx gray 60x46 1 8c03384a 0
+dpx/gray16be.dpx gray16be 60x46 1 6e61a301 0
+dpx/rgb24.dpx rgb24 60x46 1 18de48d1 0
+dpx/rgb48le.dpx rgb48le 60x46 1 b0560456 0
+dpx/rgba.dpx rgba 60x46 1 cfd40fde 0
+dpx/rgba64be.dpx rgba64be 60x46 1 d0ff85df 0

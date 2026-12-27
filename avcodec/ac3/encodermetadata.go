@@ -287,9 +287,14 @@ func (m *metadata) write(w *bitio.Writer, version int) {
 // Parameters:
 //   - w: the writer.
 //   - f: the arrangement of the channels.
-func (m *metadata) writeEnhanced(w *bitio.Writer, f *channelFormat) {
+//   - channelMap: the channels of a dependent frame, or zero.
+func (m *metadata) writeEnhanced(w *bitio.Writer, f *channelFormat, channelMap uint16) {
 	w.Bits(5, uint32(-m.dialog))
 	w.Bits(1, 0) // There is no gain for a small dynamic range.
+	if channelMap != 0 {
+		w.Bits(1, 1)
+		w.Bits(16, uint32(channelMap))
+	}
 	w.Flag(m.hasMixing)
 	if m.hasMixing {
 		if f.mode > ModeStereo {

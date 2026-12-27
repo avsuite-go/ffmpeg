@@ -13,6 +13,7 @@
 package codectest
 
 import (
+	"cmp"
 	"encoding/binary"
 	"errors"
 	"os"
@@ -32,6 +33,9 @@ type Clip struct {
 	HasIndex bool
 	// Options are the options of the decoder.
 	Options map[string]string
+	// File is the stream in the container Format, if an AVI file does not have all the parameters.
+	File   []byte
+	Format string
 }
 
 // NewClip makes a stream without packets.
@@ -67,7 +71,8 @@ func (c *Clip) AVI() []byte {
 		}
 		return data
 	}
-	const rate, planesAndBits = 25, 1 | 24<<16
+	const rate = 25
+	planesAndBits := 1 | cmp.Or(c.BitsPerCodedSample, 24)<<16
 	tag, count, size := int(c.Tag), len(c.Packets), c.Width|c.Height<<16
 	header := chunk("avih", words(1e6/rate, 0, 0, 0, count, 0, 1, 0, c.Width, c.Height, 0, 0, 0, 0))
 	stream := chunk("strh", []byte("vids"), words(tag, 0, 0, 0, 1, rate, 0, count, 0, -1, 0, 0, size))
@@ -169,7 +174,11 @@ func (c *Clip) Summary(tb testing.TB) string {
 //   - arguments: more arguments for the C version.
 func (c *Clip) Compare(t *testing.T, arguments ...string) {
 	t.Helper()
-	compare(t, "avi", c.AVI(), arguments, func(emit func(*avutil.Frame) error) { c.Decode(t, emit) })
+	format, file := c.Format, c.File
+	if file == nil {
+		format, file = "avi", c.AVI()
+	}
+	compare(t, format, file, arguments, func(emit func(*avutil.Frame) error) { c.Decode(t, emit) })
 }
 
 // compare does the work of [Clip.Compare] and [CompareVideo].
