@@ -18,6 +18,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
@@ -91,5 +92,34 @@ func TestReset(t *testing.T) {
 	}
 	if got := m.Transfer(avutil.TransferBT709); got != 18 {
 		t.Errorf("got the function %v, want 18", got)
+	}
+}
+
+// TestWrite compares the messages for an encoder with the bytes of FFmpeg.
+func TestWrite(t *testing.T) {
+	rate := avutil.Rational{Num: 25, Den: 1}
+	codes := avcodec.FrameTimecodes{Count: 1}
+	codes.Codes[0] = avutil.NewBinaryTimecode(rate, false, 1, 2, 3, 4)
+	for _, test := range []struct {
+		name string
+		data []byte
+		want string
+	}{
+		{"captions", CaptionMessage("\xFC\x94\x20"), "\xB5\x00\x31GA94\x03\x41\x00\xFC\x94\x20\xFF"},
+		// 01 1 1 00000 1 0 0 000000100 000011 000010 00001 00000, and then zeros.
+		{"time code", TimeCodeMessage(codes, rate), "\x70\x40\x20\x61\x04" + strings.Repeat("\x00", 11)},
+		// 00000 1 0 0 000000100 000011 000010 00001 00001 0.
+		{"time code of AV1", TimeCodeMetadata(codes, rate), "\x04\x02\x06\x10\x42"},
+	} {
+		if string(test.data) != test.want {
+			t.Errorf("%s: %x instead of %x", test.name, test.data, test.want)
+		}
+	}
+	codes.Count = 3
+	if size := len(TimeCodeMessage(codes, rate)); size != 16 {
+		t.Errorf("a message with three times has %d bytes", size)
+	}
+	if data := TimeCodeMetadata(avcodec.FrameTimecodes{}, rate); data != nil {
+		t.Errorf("metadata without a time: %x", data)
 	}
 }

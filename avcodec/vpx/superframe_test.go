@@ -89,3 +89,27 @@ func TestIncorrectSuperframes(t *testing.T) {
 		}
 	}
 }
+
+// TestReadFrameHeader examines the first bytes of different types of frames.
+func TestReadFrameHeader(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		data []byte
+		want FrameHeader
+	}{
+		{"key frame", []byte{0x82, 0x49, 0x83, 0x42, 0, 0}, FrameHeader{Shown: true, Refresh: 0xFF}},
+		{"repeated frame", []byte{0x89}, FrameHeader{Shown: true, Repeats: true, Reference: 1}},
+		// 10 00 0 1 1 0, then two bits for the contexts and eight bits for the references.
+		{"usual frame", []byte{0x86, 0x00, 0x40, 0x92}, FrameHeader{Shown: true, Refresh: 1}},
+		// 10 00 0 1 0 0, then one bit for intra frames, two bits for the contexts and eight bits for the references.
+		{"hidden frame", []byte{0x84, 0x00, 0x40, 0x49}, FrameHeader{Refresh: 2}},
+	} {
+		got, err := ReadFrameHeader(test.data)
+		if err != nil || got != test.want {
+			t.Errorf("%s: %+v instead of %+v, error %v", test.name, got, test.want, err)
+		}
+	}
+	if _, err := ReadFrameHeader([]byte{0x02}); err == nil {
+		t.Error("no error for an incorrect marker")
+	}
+}

@@ -42,42 +42,58 @@ type waitingFrame struct {
 	needsOutput  bool
 	needsDisplay bool
 
-	profile uint32
-	refresh uint8 // The references that the frame replaces. Each bit is for one reference.
-	slots   uint8 // The references that contain the frame now.
+	header FrameHeader
+	slots  uint8 // The references that contain the frame now.
 }
 
-// readHeader reads the start of the uncompressed header. It finds the profile and the references that the frame replaces.
-func (f *waitingFrame) readHeader() error {
+// FrameHeader contains the first properties of a VP9 frame.
+type FrameHeader struct {
+	Profile uint32
+	Shown   bool  // The decoder shows the frame.
+	Refresh uint8 // The references that the frame replaces. Each bit is for one reference.
+
+	// Repeats tells that the packet has no picture. The decoder shows the reference with the number Reference again.
+	Repeats   bool
+	Reference int
+}
+
+// ReadFrameHeader reads the start of the uncompressed header.
+//
+// Parameters:
+//   - data: the frame. It must not be a superframe.
+func ReadFrameHeader(data []byte) (h FrameHeader, err error) {
 	const marker, syncCode, colorRGB = 2, 0x498342, 7
-	r := bitio.NewReader(f.packet.Data)
+	r := bitio.NewReader(data)
 	if r.Bits(2) != marker {
-		return fmt.Errorf("the marker of a VP9 frame is not correct: %w", avutil.ErrInvalidData)
+		return h, fmt.Errorf("the marker of a VP9 frame is not correct: %w", avutil.ErrInvalidData)
 	}
-	f.profile = r.Bits(1) | r.Bits(1)<<1
-	if f.profile == 3 && r.Flag() {
-		return fmt.Errorf("the profile of a VP9 frame is not supported: %w", avutil.ErrInvalidData)
+	h.Profile = r.Bits(1) | r.Bits(1)<<1
+	if h.Profile == 3 && r.Flag() {
+		return h, fmt.Errorf("the profile of a VP9 frame is not supported: %w", avutil.ErrInvalidData)
 	}
 	if r.Flag() {
-		return nil // The packet only shows a frame that the decoder already has.
+		h.Shown, h.Repeats, h.Reference = true, true, int(r.Bits(3))
+		return h, nil
 	}
-	isKey, isShown, isResilient := !r.Flag(), r.Flag(), r.Flag()
-	isIntra := isKey || !isShown && r.Flag()
+	isKey := !r.Flag()
+	h.Shown = r.Flag()
+	isResilient := r.Flag()
+	isIntra := isKey || !h.Shown && r.Flag()
 	if !isKey && !isResilient {
 		r.Skip(2) // The contexts that the decoder resets.
 	}
 	if isIntra && r.Bits(24) != syncCode {
-		return fmt.Errorf("the code for synchronization of a VP9 frame is not correct: %w", avutil.ErrInvalidData)
+		return h, fmt.Errorf("the code for synchronization of a VP9 frame is not correct: %w", avutil.ErrInvalidData)
 	}
 	if isKey {
-		f.refresh = 0xFF
-		return nil
+		h.Refresh = 0xFF
+		return h, nil
 	}
-	if isIntra && f.profile > 0 {
-		if f.profile >= 2 {
+	if isIntra && h.Profile > 0 {
+		if h.Profile >= 2 {
 			r.Skip(1) // The number of bits in each sample.
 		}
-		hasSubsampling := f.profile&1 != 0
+		hasSubsampling := h.Profile&1 != 0
 		if r.Bits(3) != colorRGB {
 			r.Skip(1)
 			if hasSubsampling {
@@ -87,8 +103,8 @@ func (f *waitingFrame) readHeader() error {
 			r.Skip(1)
 		}
 	}
-	f.refresh = uint8(r.Bits(8))
-	return nil
+	h.Refresh = uint8(r.Bits(8))
+	return h, nil
 }
 
 // reorderer changes a stream in which each packet has its presentation time, but not the packets that show a frame again. It
@@ -117,15 +133,16 @@ func (o *reorderer) Filter(p *avcodec.Packet, emit func(*avcodec.Packet) error) 
 	f := &waitingFrame{
 		packet: p.Share(), pts: p.PTS, sequence: o.sequence, needsOutput: true, needsDisplay: p.PTS != avutil.NoTimestamp,
 	}
-	if err := f.readHeader(); err != nil {
+	var err error
+	if f.header, err = ReadFrameHeader(p.Data); err != nil {
 		f.packet.Release()
 		return err
 	}
-	if f.refresh == 0 {
+	if f.header.Refresh == 0 {
 		return o.sendTransient(f, emit)
 	}
 	for i, old := range o.slots {
-		if f.refresh>>i&1 == 0 || old == nil {
+		if f.header.Refresh>>i&1 == 0 || old == nil {
 			continue
 		}
 		// This is the last reference that has the old frame. Thus the decoder must show the old frame first.
@@ -136,9 +153,9 @@ func (o *reorderer) Filter(p *avcodec.Packet, emit func(*avcodec.Packet) error) 
 		}
 		o.clear(i)
 	}
-	f.slots = f.refresh
+	f.slots = f.header.Refresh
 	for i := range o.slots {
-		if f.refresh>>i&1 != 0 {
+		if f.header.Refresh>>i&1 != 0 {
 			o.slots[i] = f
 		}
 	}
@@ -205,8 +222,8 @@ func (o *reorderer) send(last *waitingFrame, emit func(*avcodec.Packet) error) (
 // Parameters:
 //   - f: the frame in the reference.
 func showAgain(f *waitingFrame) []byte {
-	header, size := uint16(2<<2|f.profile&1<<1|f.profile>>1&1), 4
-	if f.profile == 3 {
+	header, size := uint16(2<<2|f.header.Profile&1<<1|f.header.Profile>>1&1), 4
+	if f.header.Profile == 3 {
 		header, size = header<<1, size+1
 	}
 	header = header<<1 | 1
