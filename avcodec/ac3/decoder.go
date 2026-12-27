@@ -63,7 +63,8 @@ const profileObjects = 30
 type decoder[T coefficient, O sample] struct {
 	parameters avcodec.Parameters
 	frame      avutil.Frame
-	swapped    []byte // The data of a packet whose bytes were in the opposite order.
+	swapped    []byte            // The data of a packet whose bytes were in the opposite order.
+	onMetadata func(data []byte) // Refer to NewWithMetadata. It can be nil.
 
 	// These fields contain the options.
 	repeatNoise bool
@@ -254,7 +255,9 @@ func (d *decoder[T, O]) decodeFrame(data []byte) (int, error) {
 		if formatErr := d.setOutputFormat(err == nil); formatErr != nil {
 			return 0, formatErr
 		}
-		err = d.decodeBlocks(err)
+		if err = d.decodeBlocks(err); err == nil {
+			d.readAuxiliary(data[:d.header.FrameSize])
+		}
 
 		rest := len(data) - d.header.FrameSize
 		if rest <= 0 {

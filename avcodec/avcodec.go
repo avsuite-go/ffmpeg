@@ -189,7 +189,8 @@ type Packet struct {
 
 	SideData SideDataList
 
-	// Frame is the contents of a packet of the codec [WrappedFrame], which has no data. It is nil for other codecs.
+	// Frame is the contents of a packet of the codec [WrappedFrame], which has no data. Other codecs that only the program
+	// uses can also have it. It is nil for the codecs of files.
 	Frame *avutil.Frame
 
 	// Opaque is a value for the program. Bitstream filters keep it.
