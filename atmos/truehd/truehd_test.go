@@ -163,7 +163,7 @@ func TestLayout(t *testing.T) {
 		{presentationEight, 8, []int{0, 1, 2, 3, 4, 5, 6, 7}},
 		{presentationObjects, 6, []int{0, 1, 4, 5, 2, 3}},
 	} {
-		_, order := arrange(h.channels(test.presentation, test.count))
+		_, order := oamd.Arrange(h.channels(test.presentation, test.count))
 		if !slices.Equal(order, test.order) {
 			t.Errorf("presentation %d has the order %v, want %v", test.presentation, order, test.order)
 		}

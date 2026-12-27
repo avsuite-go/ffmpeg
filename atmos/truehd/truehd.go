@@ -207,7 +207,7 @@ func (d *decoder) split(data []byte, position int) (parts [presentationCount]par
 func (d *decoder) write(s *substream, isKey bool, rest []byte) {
 	if s.outputs != d.outputs {
 		d.outputs = s.outputs
-		d.Stream.Layout, d.order = arrange(d.header.channels(d.presentation, s.outputs))
+		d.Stream.Layout, d.order = oamd.Arrange(d.header.channels(d.presentation, s.outputs))
 	}
 	count := s.position - s.removed
 	if count == 0 {

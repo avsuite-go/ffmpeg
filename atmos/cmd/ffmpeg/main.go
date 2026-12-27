@@ -20,6 +20,7 @@ package main
 
 import (
 	_ "github.com/avsuite-go/ffmpeg/atmos/damf"
+	_ "github.com/avsuite-go/ffmpeg/atmos/eac3"
 	_ "github.com/avsuite-go/ffmpeg/atmos/truehd"
 	"github.com/avsuite-go/ffmpeg/internal/ffmpeg"
 )

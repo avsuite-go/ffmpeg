@@ -52,7 +52,7 @@ func TestParse(t *testing.T) {
 			[2]uint32{3, 0}, [2]uint32{1, 1}, [2]uint32{8, 0}, [2]uint32{1, 0}, [2]uint32{7, 0}, [2]uint32{9, 2 << 1}, [2]uint32{16, 0x1234},
 			[2]uint32{5, JointCoding}, [2]uint32{4, 0}, [2]uint32{1, 1}, [2]uint32{9, 1 << 1}, [2]uint32{8, 0x56},
 			[2]uint32{5, 0},
-		), []Payload{{ObjectMetadata, 100, []byte{0x12, 0x34}}, {JointCoding, 0, []byte{0x56}}}},
+		), []Payload{{ObjectMetadata, 100, []byte{0x12, 0x34}, true}, {JointCoding, 0, []byte{0x56}, false}}},
 	} {
 		got, err := Parse(test.data)
 		if err != nil || !reflect.DeepEqual(got, test.want) {

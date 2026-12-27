@@ -39,6 +39,9 @@ type Payload struct {
 	ID     int
 	Offset int // The number of samples from the start of the frame. It is zero if the frame does not tell it.
 	Data   []byte
+	// HasCodecData is a flag that the ETSI standard makes necessary for the payloads of Dolby Atmos in E-AC-3. The usual encoders
+	// do not set it.
+	HasCodecData bool
 }
 
 // errFrame is the error for an incorrect frame.
@@ -61,7 +64,8 @@ func Parse(data []byte) (payloads []Payload, err error) {
 		if id == 0 {
 			return payloads, nil // The protection follows.
 		}
-		p := Payload{ID: int(id), Offset: readOffset(&r)}
+		p := Payload{ID: int(id)}
+		p.readConfiguration(&r)
 		size := int(variable(&r, 8))
 		if size*8 > r.Left() {
 			return nil, errFrame
@@ -74,14 +78,14 @@ func Parse(data []byte) (payloads []Payload, err error) {
 	}
 }
 
-// readOffset reads the configuration of a payload and returns the time of the payload.
+// readConfiguration reads the time of a payload and the rules for other programs.
 //
 // Parameters:
 //   - r: the frame.
-func readOffset(r *bitio.Reader) (offset int) {
+func (p *Payload) readConfiguration(r *bitio.Reader) {
 	hasOffset := r.Flag()
 	if hasOffset {
-		offset = int(variable(r, 11))
+		p.Offset = int(variable(r, 11))
 	}
 	if r.Flag() {
 		variable(r, 11) // The duration.
@@ -89,11 +93,11 @@ func readOffset(r *bitio.Reader) (offset int) {
 	if r.Flag() {
 		variable(r, 2) // The number of the group.
 	}
-	if r.Flag() {
-		r.Skip(8) // Data for the codec.
+	if p.HasCodecData = r.Flag(); p.HasCodecData {
+		r.Skip(8)
 	}
 	if r.Flag() { // Programs that do not know the payload must remove it.
-		return offset
+		return
 	}
 	isAligned := !hasOffset && r.Flag()
 	if isAligned {
@@ -102,7 +106,6 @@ func readOffset(r *bitio.Reader) (offset int) {
 	if hasOffset || isAligned {
 		r.Skip(5 + 2) // The priority, and the permission to process the audio.
 	}
-	return offset
 }
 
 // extended reads a number that continues if it has the largest value.

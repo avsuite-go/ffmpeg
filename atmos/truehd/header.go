@@ -22,7 +22,6 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math/bits"
-	"slices"
 
 	"github.com/avsuite-go/ffmpeg/atmos/oamd"
 	"github.com/avsuite-go/ffmpeg/avutil"
@@ -203,27 +202,6 @@ func (h *header) channels(presentation, count int) (list []avutil.Channel) {
 		list = append(list, avutil.ChannelUnknown)
 	}
 	return list[:count]
-}
-
-// arrange returns the layout of the output and the channel of the stream for each channel of the output. If all channels are for
-// loudspeakers, the output has the usual order. If not, the order does not change.
-//
-// Parameters:
-//   - channels: the meaning of the channels in the order of the stream.
-func arrange(channels []avutil.Channel) (layout avutil.ChannelLayout, order []int) {
-	order = make([]int, len(channels))
-	for i := range order {
-		order[i] = i
-	}
-	if slices.Contains(channels, avutil.ChannelUnknown) {
-		return avutil.OrderedLayout(channels), order
-	}
-	slices.SortStableFunc(order, func(a, b int) int { return int(channels[a] - channels[b]) })
-	sorted := make([]avutil.Channel, len(channels))
-	for i, source := range order {
-		sorted[i] = channels[source]
-	}
-	return avutil.OrderedLayout(sorted), order
 }
 
 // top returns the last substream of a presentation.

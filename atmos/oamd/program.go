@@ -156,6 +156,27 @@ func (p *Program) Speakers() (list []Speaker) {
 // Anchored returns the number of channels before the first dynamic object.
 func (p *Program) Anchored() int { return p.BedChannels() + p.Spatial }
 
+// Arrange returns the layout of the output and the channel of the stream for each channel of the output. If all channels are for
+// loudspeakers, the output has the usual order. If not, the order does not change.
+//
+// Parameters:
+//   - channels: the meaning of the channels in the order of the stream.
+func Arrange(channels []avutil.Channel) (layout avutil.ChannelLayout, order []int) {
+	order = make([]int, len(channels))
+	for i := range order {
+		order[i] = i
+	}
+	if slices.Contains(channels, avutil.ChannelUnknown) {
+		return avutil.OrderedLayout(channels), order
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return int(channels[a] - channels[b]) })
+	sorted := make([]avutil.Channel, len(channels))
+	for i, source := range order {
+		sorted[i] = channels[source]
+	}
+	return avutil.OrderedLayout(sorted), order
+}
+
 // readProgram reads the meaning of the channels.
 //
 // Parameters:
