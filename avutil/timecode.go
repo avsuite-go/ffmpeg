@@ -218,11 +218,11 @@ func (t BinaryTimecode) Digits(drops bool) BinaryTimecode {
 	return t
 }
 
-// Text returns the timecode with hours, minutes, seconds and frames.
+// Time returns the parts of the timecode. A part with an incorrect digit is zero.
 //
 // Parameters:
 //   - rate: the number of frames in one second.
-func (t BinaryTimecode) Text(rate Rational) string {
+func (t BinaryTimecode) Time(rate Rational) (drop bool, hours, minutes, seconds, frame int) {
 	// number reads two digits.
 	number := func(shift int, mask BinaryTimecode) int {
 		digits := t >> shift & mask
@@ -231,16 +231,25 @@ func (t BinaryTimecode) Text(rate Rational) string {
 		}
 		return int(digits>>4*10 + digits&0xF)
 	}
-	frame := number(24, 0x3F)
+	frame = number(24, 0x3F)
 	if pair := secondFrame(rate); pair != 0 {
 		frame *= 2
 		if t&pair != 0 {
 			frame++
 		}
 	}
+	return t&timecodeDrops != 0, number(0, 0x3F), number(8, 0x7F), number(16, 0x7F), frame
+}
+
+// Text returns the timecode with hours, minutes, seconds and frames.
+//
+// Parameters:
+//   - rate: the number of frames in one second.
+func (t BinaryTimecode) Text(rate Rational) string {
+	drop, hours, minutes, seconds, frame := t.Time(rate)
 	separator := ':'
-	if t&timecodeDrops != 0 {
+	if drop {
 		separator = ';'
 	}
-	return fmt.Sprintf("%02d:%02d:%02d%c%02d", number(0, 0x3F), number(8, 0x7F), number(16, 0x7F), separator, frame)
+	return fmt.Sprintf("%02d:%02d:%02d%c%02d", hours, minutes, seconds, separator, frame)
 }
