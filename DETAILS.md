@@ -71,6 +71,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/binkaudio`, `avcodec/hca`, `avcodec/dpcm`, `avcodec/simpleaudio` | The decoders for the sound of games and of old computers. `dpcm` has the codecs that keep the difference between two samples. `simpleaudio` has the codecs without parts in common, such as Interplay ACM, MACE, QOA and DFPWM |
 | `avcodec/ftr` | The decoder and the parser for FTR Voice. Each channel is an AAC stream |
 | `avcodec/wavesynth` | The decoder `ffwavesynth`, which makes sounds from a description. FFmpeg uses it for its tests |
+| `avcodec/midi` | The decoder `midi`, which plays MIDI messages with the sounds of a SoundFont file. [Music](#music) describes it |
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
 | `avcodec/opus` | The encoder, the decoder and the parser for Opus, and the filter that changes the gain. The encoder uses only CELT. The files with `silk` contain the method for voices, and the files with `celt` the method for music. The type `celtFrame` contains the parts of CELT that a decoder and an encoder have in common |
 | `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need. `avcodec/vpx` also has the arithmetic decoder of VP5 to VP9, the syntax of all headers for `avcodec/cbs`, and the bitstream filters for VP9 |
@@ -163,6 +164,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg`, `.ipu`, `.obu`, `.evc` and `.apv`, and files with DVB subtitles or teletext. The demuxer and the muxer for the subtitles of Blu-ray discs (SUP) are also here. It also reads VC-1, Dirac, DNxHD, AVS and JPEG 2000 video, but a packet is a complete picture only if the parser of the codec is in the port. The files `headers.go` and `tests.go` have the formats with a header, such as VC-1 test files |
 | `avformat/textscreen` | The demuxers for the text screens of old computers: ANSI art (TTY), Artworx (ADF), BIN, iCEDraw (IDF) and XBIN, with their fonts, palettes and SAUCE data. The muxer `iterm2` shows pictures in a terminal |
 | `avformat/sbg` | The demuxer for the scripts of SBaGen, a program that makes binaural beats. The demuxer changes a script into a list of sine waves and noise for the decoder `wavesynth` |
+| `avformat/midi` | The demuxers for MIDI files and for the music of Doom (MUS). Each packet contains one MIDI message |
 | `avformat/fits`, `avcodec/fits` | The demuxer and the muxer for FITS files, the pictures of telescopes, and the reader for the header of a picture |
 | `avformat/astc` | The demuxers and the muxers for pictures with ASTC compression: ASTC files and KTX files |
 | `avformat/mpf` | The demuxer and the muxer for JPEG files with several pictures (MPF), such as MPO files with a view for each eye, and pictures with a gain map (Ultra HDR) |
@@ -234,6 +236,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/audiodec` | The base of the audio decoders: it makes the frames, divides the packets and registers the codecs |
 | `internal/dsd` | Conversion of DSD to PCM |
 | `internal/audiodsp` | The windows and the functions for groups of samples that several audio codecs use |
+| `internal/midisynth` | A synthesizer that has the sound of FluidSynth: voices, envelopes, filters, reverberation and chorus |
+| `internal/soundfont` | The reader of SoundFont files of the versions 2 and 3 |
 | `internal/audiofile` | The base of the demuxers and the muxers for audio files with one stream. A demuxer gives a function that reads the header, and the base makes the stream, the packets and the times. A muxer gives functions that write the header and the end |
 | `internal/lfg` | The random numbers of FFmpeg, which the decoders use as noise |
 | `internal/elbg` | The search for the best small set of vectors, for a list of colors or for the codebook of an encoder |
@@ -262,6 +266,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/subtest` | Small subtitle files for tests |
 | `internal/fate` | The programs that FFmpeg's test suite runs in addition to the commands |
 | `internal/mpegtest` | MPEG audio for tests |
+| `internal/soundfonttest` | SoundFont files and MIDI messages with random contents for tests |
 | `internal/hardwaretest` | A device in the memory of the program, for the tests of frames in a device |
 
 ### Add a component
@@ -1688,6 +1693,42 @@ The decoders give the same subtitles as VLC, with these differences:
 - The TextST decoder also reads the styles of the disc. It uses the transparency of the colors as libbluray does, which is the opposite of VLC.
 
 The Ogg demuxer also reads OggSpots, which contains a picture for each part of an audio stream. VLC has a decoder for this format. The port gives the PNG or JPEG pictures as a usual video stream. It thus needs a decoder for these pictures only to change them, and not to copy them.
+
+### Music
+
+The demuxers `midi` and `mus` and the decoder `midi` are ports of VLC. The synthesizer is a port of FluidSynth 2.6.4, which VLC uses. FFmpeg can also play some of these files, but only with separate libraries.
+
+| Demuxer | Files |
+| --- | --- |
+| `midi` | Standard MIDI files of the types 0 and 1 (`.mid`, `.midi`, `.kar`), also in a RIFF file (`.rmi`) |
+| `mus` | The music of Doom and of other games with the DMX sound library (`.mus`) |
+
+A MIDI file has no sounds, only notes. The sounds come from a SoundFont file of version 2 (`.sf2`) or of version 3 with Vorbis compression (`.sf3`). Without the option `soundfont`, the decoder searches the directories `sounds` and `soundfonts` in `$XDG_DATA_HOME` (or `~/.local/share`), `/usr/local/share` and `/usr/share`, and their subdirectories `sf2` and `sf3`. It uses the first correct file. Put the options before the input:
+
+| Option | Function | Default |
+| --- | --- | --- |
+| `soundfont` | The name of the SoundFont file | The first file in the usual directories |
+| `synth_gain` | The volume, from 0 to 10 | 0.5 |
+| `synth_polyphony` | The maximum number of voices, from 1 to 65535 | 256 |
+| `synth_sample_rate` | The sample rate, from 22050 to 96000 | 44100 |
+| `synth_chorus` | Chorus, 0 or 1 | 1 |
+| `synth_reverb` | Reverberation, 0 or 1 | 1 |
+
+VLC has the same options with hyphens, such as `synth-gain`. The music stops at the time of the last message, as in VLC.
+
+The samples are equal to those of FluidSynth if the C compiler does not change the sequence of the calculations (the option `-ffast-math` does this). A test with 875 random groups of messages, with 475 random SoundFont files and one real file, found no difference. These are the other differences:
+
+- If all voices play and a new note stops one of them, FluidSynth can lose voices for the remaining time. The port uses them again. Thus the sound can be different after there were more voices than `synth_polyphony` permits.
+- The samples of a SoundFont file of version 3 can have a difference of the last bit, because the Vorbis decoder rounds as FFmpeg does.
+- After a seek, the demuxers send the messages again that select the instruments and the controllers. VLC does not do this, and it cannot seek in a MUS file.
+- The metadata has the title and the copyright of a MIDI file.
+
+The synthesizer has vector code for the function that adds a voice to the outputs. This table shows the time in seconds for 34 seconds of music with up to 256 voices.
+
+| Work | FluidSynth | Port |
+| --- | ---: | ---: |
+| No effects | 3.77 | 3.21 |
+| Reverberation and chorus | 4.07 | 3.37 |
 
 ### The Lagarith encoder
 
