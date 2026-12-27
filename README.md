@@ -78,6 +78,12 @@ GOEXPERIMENT=simd go build -o ffmpeg-gpl ./gpl/cmd/ffmpeg
 ./ffmpeg-gpl -i in.mov -crf 20 out.mp4
 ```
 
+Convert a Dolby Vision video to a video that shows the correct colors on usual screens, with the same command:
+
+```
+./ffmpeg-gpl -i in.mp4 -vf dolbyvision,scale=out_primaries=bt709:out_transfer=bt709:out_color_matrix=bt709,format=yuv420p out.mp4
+```
+
 Change the music of a Commodore 64 game to a sound, with the same command:
 
 ```

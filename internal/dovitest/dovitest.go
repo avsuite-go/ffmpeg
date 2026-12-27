@@ -345,20 +345,47 @@ func File(tb testing.TB, seed uint64, config avcodec.DolbyVision, count int) []b
 				return metadataOBU(list[i]), IsKey(i)
 			}
 			var data []byte
-			add := func(kind byte, payload []byte) {
-				unit := nal.AppendPayload([]byte{kind << 1, 1}, payload)
+			addUnit := func(unit []byte) {
 				data = append(binary.BigEndian.AppendUint32(data, uint32(len(unit))), unit...)
 			}
-			const delimiter, metadata, enhancement = 35, 62, 63
+			add := func(kind byte, payload []byte) { addUnit(nal.AppendPayload([]byte{kind << 1, 1}, payload)) }
+			const delimiter, enhancement = 35, 63
 			add(delimiter, []byte{0x50})
 			if config.HasEnhancement != 0 {
 				add(enhancement, []byte{delimiter << 1, 1, 0x50})
 				add(enhancement, []byte{0x02, 1, byte(i), 0, 0, 1, 0x80})
 			}
-			add(metadata, list[i])
+			addUnit(rpuUnit(list[i]))
 			return data, IsKey(i)
 		}),
 	})
+}
+
+// AddTo puts one RPU in each packet of a video stream.
+//
+// Parameters:
+//   - id: the codec, which is HEVC or AV1. An HEVC stream must have start codes. A packet of AV1 must start with a temporal delimiter.
+//   - packets: the packets. The function does not change them.
+//   - rpus: the RPUs from [Stream].
+func AddTo(id avcodec.ID, packets, rpus [][]byte) (list [][]byte) {
+	const delimiterSize = 2
+	for i, p := range packets {
+		if id == avcodec.AV1 {
+			list = append(list, slices.Concat(p[:delimiterSize], metadataOBU(rpus[i]), p[delimiterSize:]))
+			continue
+		}
+		list = append(list, append(append(slices.Clone(p), 0, 0, 0, 1), rpuUnit(rpus[i])...))
+	}
+	return list
+}
+
+// rpuUnit makes a NAL unit of HEVC that contains an RPU.
+//
+// Parameters:
+//   - rpu: the RPU.
+func rpuUnit(rpu []byte) []byte {
+	const kind = 62
+	return nal.AppendPayload([]byte{kind << 1, 1}, rpu)
 }
 
 // metadataOBU makes a unit of AV1 that contains an RPU.

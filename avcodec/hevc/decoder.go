@@ -27,6 +27,7 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/dovi"
 	"github.com/avsuite-go/ffmpeg/avcodec/nal"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/progress"
@@ -60,6 +61,8 @@ type decoder struct {
 	messages   messages
 	forAll     avutil.FrameDataList // The information in the extradata, which is valid for all frames.
 	times      avcodec.TimeGuesser
+	vision     *dovi.Tracker // The metadata of Dolby Vision.
+	rpu        string        // The same metadata as it is in the stream, for the next picture. It is empty if there is none.
 
 	buffer      buffer
 	sps         *RawSPS // The parameter set of the pictures in the buffer, or nil.
@@ -94,6 +97,7 @@ func newDecoder(stream *avcodec.Parameters, options *avutil.Options) (avcodec.De
 	d := &decoder{
 		parameters: *stream, settings: readSettings(options), syntax: newSyntax(), setBytes: map[[2]int][]byte{},
 		layouts: map[*RawPPS]*layout{}, recovery: recoveryUnknown, afterEnd: true,
+		vision: dovi.NewTracker(stream.SideData, 0),
 	}
 	d.syntax.sets.forDecoder = true
 	d.addExtradata(stream.Extradata)
@@ -214,6 +218,7 @@ func (d *decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error)
 	if data := packet.SideData.Get(avcodec.SideNewExtradata); len(data) > 0 {
 		d.addExtradata(data)
 	}
+	d.vision.Configure(packet.SideData)
 	d.packets++
 	d.time = packet.DTS
 	d.current, d.independent, d.slices, d.isSkipped = nil, nil, nil, false
@@ -251,6 +256,7 @@ func (d *decoder) readUnits(packet *avcodec.Packet) error {
 	if d.startsAgain {
 		d.recovery, d.messages.hasRecovery = recoveryUnknown, false
 	}
+	d.readDolbyVision(units)
 	for _, unit := range units {
 		if len(unit) <= headerSize {
 			continue
@@ -261,6 +267,24 @@ func (d *decoder) readUnits(packet *avcodec.Packet) error {
 		// The decoder ignores the damaged units.
 	}
 	return nil
+}
+
+// readDolbyVision reads the last RPU of a packet. An encoder writes it after the picture, but it belongs to this picture.
+//
+// Parameters:
+//   - units: the units of the packet.
+func (d *decoder) readDolbyVision(units [][]byte) {
+	for _, unit := range slices.Backward(units[min(1, len(units)):]) {
+		// The unit must be in the base layer and in the lowest temporal layer.
+		if len(unit) <= headerSize || unitType(unit) != unitRPU || unitLayer(unit) != 0 || unit[1]&7 != 1 {
+			continue
+		}
+		d.rpu = ""
+		if d.vision.Read(nal.Payload(unit, headerSize)[headerSize:]) {
+			d.rpu = string(unit[headerSize:])
+		}
+		return
+	}
 }
 
 // readUnit reads one NAL unit.
@@ -479,6 +503,13 @@ func (d *decoder) setProperties(p *picture, s *SPS, kind avutil.PictureType, pac
 	f.Interlaced = f.TopFieldFirst || d.headers.structure == int(avcodec.StructureBottomField)
 	f.SideData = d.forAll
 	d.messages.attach(f, d.parameters.FrameRate)
+	if d.rpu != "" {
+		f.SideData = append(f.SideData, avcodec.FrameDolbyVisionRPU{Data: d.rpu})
+		d.rpu = ""
+	}
+	if vision := d.vision.Last(); vision != nil {
+		f.SideData = append(f.SideData, vision)
+	}
 	p.discard = packet.Discard
 }
 
