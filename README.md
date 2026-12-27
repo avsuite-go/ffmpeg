@@ -30,7 +30,9 @@ You can use the project now, but it is not complete. More than two thirds of the
 
 ## Try it
 
-Install [Go](https://go.dev/dl) 1.27 or later, and then install the commands:
+Download the [nightly release](https://github.com/avsuite-go/ffmpeg/releases/tag/nightly) for Linux, Windows or macOS, and unpack it. It has the newest version that passed all tests. The files with `gpl` in their names can also write H.264 video.
+
+Or install [Go](https://go.dev/dl) 1.27 or later, and then install the commands:
 
 ```
 GOEXPERIMENT=simd go install github.com/avsuite-go/ffmpeg/cmd/ffmpeg@latest
