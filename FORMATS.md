@@ -26,6 +26,7 @@ These tables show the most important formats. The commands `ffmpeg -formats`, `f
 | Lossless | FLAC, Dolby TrueHD, MLP | Yes | Yes |
 | | ALAC, Monkey's Audio, WavPack, TTA, TAK, DSD | Yes | No |
 | Film and television | AC-3, E-AC-3 (Dolby Digital), DTS | Yes | Yes |
+| | Dolby AC-4 | [With a separate command](EXAMPLES.md#read-dolby-ac-4-sound) | No |
 | | Dolby Atmos objects in Dolby TrueHD and E-AC-3 | With [Dolby Atmos](atmos/README.md) | No |
 | | Dolby Atmos master files | No | With Dolby Atmos |
 | Speech and devices | AMR, Speex, G.723.1, G.729, GSM, ATRAC, aptX, SBC, RealAudio, Musepack | Yes | No |

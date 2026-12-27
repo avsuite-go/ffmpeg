@@ -10,6 +10,7 @@ One repository contains several Go modules. The file `go.work` connects them.
 | --- | --- | --- |
 | `.` | Core: all LGPL components | LGPL 2.1 or later |
 | `gpl` | Components that need `--enable-gpl` in FFmpeg | GPL 2 or later |
+| `gpl3` | Components that need version 3 of the GPL: the decoder for Dolby AC-4 | GPL 3 or later |
 | `sox` | Go port of SoX. Refer to [sox/DETAILS.md](sox/DETAILS.md) | GPL 2 or later |
 | `sox/dolby` | The SoX effects for Dolby noise reduction | GPL 2 only |
 | `x264` | Go port of x264, which registers as `libx264`. Refer to [x264/DETAILS.md](x264/DETAILS.md) | GPL 2 or later |
@@ -234,6 +235,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `gpl/sid` | The demuxer for Commodore 64 music (SID). [Commodore 64 music](#commodore-64-music) describes it |
 | `gpl/sid/c64` | The Commodore 64 for `gpl/sid`: the processor, the interface chips, the video chip and the memory |
 | `gpl/sid/residfp` | The sound chip SID, with the versions MOS6581 and CSG8580 |
+| `gpl/all` | Imports all components of the command `gpl/cmd/ffmpeg` that are not in the core module |
+| `gpl3/ac4` | The decoder for Dolby AC-4. [Dolby AC-4](#dolby-ac-4) describes it |
 | `avutil/tx` | The transforms: FFT, MDCT, and the transforms for real numbers |
 | `avutil/hash` | The hash functions, by their FFmpeg names |
 | `avutil/eval` | The expressions in the options of the filters |
@@ -272,6 +275,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/ffmpeg` | The code of the `ffmpeg` command. [The command](#the-command) describes its parts |
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands, with the core module only |
 | `gpl/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the modules `gpl`, `x264` and `gpu/nvidia` |
+| `gpl3/cmd/ffmpeg` | The same command with the module `gpl3` |
 | `atmos/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `atmos` |
 | `gpu/nvidia/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `gpu/nvidia` |
 | `internal/codectest` | Functions that encode and decode in the tests of the audio codecs, and comparisons with lists of results from FFmpeg |
@@ -469,7 +473,7 @@ To add a transition to the filter `xfade`, write its name in `transitionNames`. 
 
 ### The command
 
-The code is in `internal/ffmpeg`. Several commands use it, and the only difference is the list of modules that they import. `cmd/ffmpeg` has the licence LGPL, `gpl/cmd/ffmpeg` has the licence GPL, and `atmos/cmd/ffmpeg` has the licence LGPL 3. To make a command with other components, import their packages and call `ffmpeg.Main`.
+The code is in `internal/ffmpeg`. Several commands use it, and the only difference is the list of modules that they import. `cmd/ffmpeg` has the licence LGPL, `gpl/cmd/ffmpeg` has the licence GPL, version 2 or later, `gpl3/cmd/ffmpeg` has the licence GPL, version 3 or later, and `atmos/cmd/ffmpeg` has the licence LGPL 3. To make a command with other components, import their packages and call `ffmpeg.Main`.
 
 If a program has an encoder for H.264, the muxers for MP4, MOV, PSP and Matroska select H.264 as the usual codec. If not, they select MPEG-4. This is the same as in FFmpeg. Refer to `PreferredVideoCodec` in `avformat.MuxerDescriptor`.
 
@@ -671,15 +675,28 @@ The module `gpu/nvidia` is the example for a graphics card.
 
 ## Acceleration levels
 
-| Level | How to select it |
+| Level | When the program has it |
 | --- | --- |
-| Assembly | The build tag `ffasm`, together with `GOEXPERIMENT=simd`. Only for amd64 processors with AVX2 and for arm64 processors |
-| Go vector package | `GOEXPERIMENT=simd`. The Makefile and CI set this variable |
-| Plain Go | Automatic, if the build or the processor does not support the vector code |
+| Assembly | Always, on amd64 and arm64. The build tag `purego` removes it |
+| Go vector package | If the build uses `GOEXPERIMENT=simd`, on amd64, arm64 and WebAssembly. The Makefile and CI set this variable |
+| Plain Go | Always |
 
-Go 1.27 enables its vector package only when `GOEXPERIMENT=simd` is set. If your program imports this library, set the variable in your own build. Without it, the library still operates, but it uses the slower plain Go code.
+The program selects the fastest level for each function when it starts. On amd64, the first two levels need a processor with AVX2. Thus a program operates on all processors, and you do not have to select a level.
 
-With `make ASM=1` or `go build -tags ffasm`, a program also contains assembly code. The MPEG video encoders, the VP9 decoder, the H.264 decoder, the HEVC decoder, the AV1 decoder and the picture scaler use it for some functions. CI tests this level on amd64 and on arm64.
+Go 1.27 enables its vector package only when `GOEXPERIMENT=simd` is set. A module cannot set this variable, thus a usual `go build` or `go install` makes a program without the vector code. If your program imports this library, set the variable in your own build. To set it for all your Go programs, use `go env -w GOEXPERIMENT=simd`.
+
+The MPEG video encoders, the VP9 decoder, the H.264 decoder, the HEVC decoder, the AV1 decoder and the picture scaler have assembly for some functions. The other parts, such as the filters and the sound codecs, have only vector code.
+
+This table shows the processor time to decode a video, in seconds, on a 2.1 GHz Intel Xeon with one thread.
+
+| Build | H.264, 720p, 100 frames | VP9, 1080p, 50 frames |
+| --- | ---: | ---: |
+| `GOEXPERIMENT=simd go build`, or `make` | 4.9 | 0.8 |
+| `GOEXPERIMENT=simd go build -tags purego`, or `make ASM=0` | 6.8 | 1.0 |
+| `go build` | 7.0 | 1.0 |
+| `go build -tags purego` | 12.2 | 4.5 |
+
+CI tests the first three builds on amd64 and on arm64.
 
 No package of this project uses cgo in the usual build, and CI checks this. The build tag `ffplugins`, together with `CGO_ENABLED=1`, adds the parts that load C libraries of other projects. `make PLUGINS=1` sets both. Only the effect `ladspa` of the [SoX port](sox/DETAILS.md#plugins) uses this tag. It is not an acceleration level, and you can use it with each level.
 
@@ -730,15 +747,15 @@ These properties of WebAssembly change the methods in `vec_wasm.go`:
 
 Write assembly only if a benchmark of the full command shows that the vector code is too slow.
 
-1. Put the assembly in `*_asm_amd64.s` and `*_asm_arm64.s`, with the build constraint `ffasm && goexperiment.simd`. Write the name of the FFmpeg file at its start. Make sure that the license of this file is the LGPL. Some files are only for the GPL.
-2. Declare the functions in `*_asm.go`, which the two types of processors share, and write a Go function that examines the sizes. The assembly does not examine them. If a function is only for one type of processor, use `*_asm_amd64.go`.
-3. Add the functions to the tables in a function such as `addAssembly`. The `init` function of the vector code calls it last, thus the assembly becomes the best version. A second file with an empty `addAssembly` is for programs without assembly.
+1. Put the assembly in `*_asm_amd64.s` and `*_asm_arm64.s`, with the build constraint `!purego`. Write the name of the FFmpeg file at its start. Make sure that the license of this file is the LGPL. Some files are only for the GPL.
+2. Declare the functions in `*_asm.go` with the constraint `!purego && (amd64 || arm64)`, which the two types of processors share, and write a Go function that examines the sizes. The assembly does not examine them. If a function is only for one type of processor, use `*_asm_amd64.go`.
+3. Add the functions to the tables in a function such as `addAssembly`. The `init` function of the vector code calls it last, thus the assembly becomes the best version. The file `*_noasm.go` has an empty `addAssembly` for programs without assembly. The file `*_asmonly.go` has the `init` function for programs without vector code. Thus the assembly functions must not use `internal/vec`. Get the support of the processor from `internal/cpu`.
 4. On amd64, end each function with `VZEROUPPER`. The Go code that calls it has SSE instructions.
 5. Put all macros before the first function. If you do not, `go vet` reports errors that are not correct. A `TEXT` line cannot be in a macro.
 6. If a function gets a pointer to a local variable, call the assembly directly and use `//go:noescape`. A call through a variable puts the local variable on the heap. This made the trial for H.264 slower. For the same reason, a function in a table must not have pointers to small local variables as parameters. Use values.
 7. Two packages cannot share the macros of an assembly file. If two packages need the same assembly, put it in one package and export a Go function. For example, `internal/mocomp` has the interpolation for the AV1 decoder and the HEVC decoder.
 8. The assembler of Go does not have all NEON instructions. For example, it does not have `UABD` and `SQRSHRUN`. Write a macro that makes the instruction with `WORD` from the numbers of the registers. `llvm-mc --triple=aarch64 --show-encoding` shows the correct number.
-9. To test the arm64 code on an amd64 computer, build the test with `GOARCH=arm64 go test -tags ffasm -c`, and run it with `qemu-aarch64-static`. Do not use this to measure the speed.
+9. To test the arm64 code on an amd64 computer, build the test with `GOARCH=arm64 go test -c`, and run it with `qemu-aarch64-static`. Do not use this to measure the speed.
 
 `avutil/adler32` is a complete example of vector code. These are the median speeds of three methods for one CIF video frame of 152,064 bytes. The test used Go 1.27.5 on one core of a 2.1 GHz Intel Xeon with AVX-512.
 
@@ -1870,6 +1887,41 @@ The function that changes the sample rate has vector code, because it uses much 
 | --- | ---: | ---: |
 | MOS6581 | 4.2 | 4.6 |
 | CSG8580 | 3.5 | 3.9 |
+
+### Dolby AC-4
+
+AC-4 is a sound format of streaming services and of digital television (ATSC 3.0). FFmpeg reads and writes the files, but it cannot decode them. The package `gpl3/ac4` started as a port of the decoder in librempeg, which has version 3 of the GPL. The port has new code for most tools, because the original decoder has only parts of them. This code agrees with the standard ETSI TS 103 190, parts 1 and 2.
+
+The code is in its own module, because the package `sox/dolby` permits only version 2 of the GPL. Do not put the two in one program. The command `gpl3/cmd/ffmpeg` has the decoder. A program gets it when it imports `github.com/avsuite-go/ffmpeg/gpl3/ac4`.
+
+| Part | Support |
+| --- | --- |
+| Channels | Mono, stereo, 3.0, 5.0, 5.1, 7.0, 7.1, 7.0.4, 7.1.4, 9.0.4, 9.1.4 and 22.2. The layout contains only the channels that have sound, thus a stream can also have 5.1.4 |
+| Frame rates | All rates, also streams with 2 or 4 codec frames in a frame, or with a codec frame in 2 or 4 frames |
+| Tools | Spectral lines, stereo and multichannel matrices, noise fill, companding (dynamic range), A-SPX (high frequencies), A-CPL and A-JCC (channel coupling), S-CPL (sums and differences) |
+| Presentations | The option `presentation` selects one, from 0. The decoder uses its first group of channels |
+
+The decoder gives an error for a stream with sound objects, and for a stream with the speech frontend (SSF). It ignores the metadata for loudness, dynamic range and clear dialogue, the extension for sample rates of 96000 and 192000 Hz, and all other groups of the presentation.
+
+The sample rate of the output is the rate of the codec, which is a function of the frame rate. For example, the rate is 51200 Hz for 25 frames in a second, and 46080 Hz for 24 or 30 frames in a second. Use `-ar 48000` to change it.
+
+The text of the standard has mistakes, or is not clear, in these places. The decoder does what gives correct levels with 8 test files from Dolby:
+
+| Place | Decoder |
+| --- | --- |
+| Preparation of the low frequencies for A-SPX (`aspx_preflat`) | It multiplies by the gain and does not divide. With a division, the spectrum has a larger slope, and three times as many gains are more than their limit |
+| Energy of the copied high frequencies | It is the mean for one slot of the filter bank, as for the noise and the tones, and not for one A-SPX time slot |
+| Pairs of the channels in A-SPX for modes with channels on top | The pairs are the two surround channels, and the two channels on top |
+
+The tests cannot contain the files from Dolby. They make streams with one spectral line and compare the level and the frequency with the formulas of the standard. The tests of the tools use noise. For the files from Dolby, the decoder reads the full data of each of the 6880 frames. Without companding, the usual sound of a channel is equal to that of the original decoder, with a signal-to-noise ratio of more than 60 dB.
+
+The filter bank uses most of the time, and its functions have vector code. This table shows the time in seconds for files of 32 seconds. The C program is a build without assembly. It does not have the channel coupling, thus it makes only a part of the sound of the second file.
+
+| File | librempeg | Port |
+| --- | ---: | ---: |
+| Stereo | 0.84 | 0.24 |
+| 5.1 | 2.82 | 0.45 |
+| 5.1.4 | - | 0.87 |
 
 ### The Lagarith encoder
 

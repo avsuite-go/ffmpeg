@@ -15,7 +15,7 @@
 
 // The methods are from libswscale/aarch64/hscale.S and output.S in FFmpeg 9.1.
 
-//go:build ffasm && goexperiment.simd
+//go:build !purego
 
 #include "textflag.h"
 

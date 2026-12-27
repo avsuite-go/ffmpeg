@@ -14,7 +14,7 @@
 
 // Based on libavcodec/x86/h264_cabac.c in FFmpeg 9.1.
 
-//go:build ffasm && goexperiment.simd
+//go:build !purego
 
 #include "textflag.h"
 

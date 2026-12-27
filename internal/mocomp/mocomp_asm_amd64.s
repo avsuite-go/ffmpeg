@@ -5,7 +5,7 @@
 
 // The methods are from src/x86/mc_avx2.asm in dav1d 1.x.
 
-//go:build ffasm && goexperiment.simd
+//go:build !purego
 
 #include "textflag.h"
 

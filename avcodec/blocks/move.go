@@ -339,3 +339,38 @@ func Draft4(a, b, c, d int32) (w, x, y, z int32) {
 	low, high := 7*b-17*d, 17*b+7*d
 	return even + high, odd + low, odd - low, even - high
 }
+
+// rowOrder has the positions of the pixels for one pair of factors in [lowpassRowsAVX2]. Each half of a vector makes eight
+// results. The first half contains the pixels from the start of the row, and the second half those from orderShift.
+type rowOrder [4][32]int8
+
+// orderShift is the distance between the pixels in the two halves of a vector.
+const orderShift = 1
+
+// newRowOrder calculates the positions. The filter uses a mirror of the row for the pixels that are not in it.
+//
+// Parameters:
+//   - width: the number of columns, 16 or 8.
+func newRowOrder(width int) (order rowOrder) {
+	mirror := func(x int) int8 {
+		if x < 0 {
+			x = -1 - x
+		} else if x > width {
+			x = 2*width + 1 - x
+		}
+		return int8(x)
+	}
+	for i := range width {
+		shift := int8(0)
+		if i >= 8 {
+			shift = orderShift
+		}
+		for pair := range order {
+			order[pair][2*i], order[pair][2*i+1] = mirror(i-3+2*pair)-shift, mirror(i-2+2*pair)-shift
+		}
+	}
+	return order
+}
+
+// rowOrders has the positions for blocks with 16 and 8 columns.
+var rowOrders = [Sizes]rowOrder{newRowOrder(16), newRowOrder(8)}
