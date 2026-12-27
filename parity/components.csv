@@ -759,7 +759,7 @@ encoder,magicyuv,core,yes,todo,,libavcodec/magicyuvenc.c,llvidencdsp
 encoder,mjpeg,core,yes,done,avcodec/mpegenc,libavcodec/mjpegenc.c libavcodec/mjpegenc_common.c libavcodec/mjpegenc_huffman.c libavcodec/gain_map.c,jpegtables mpegvideoenc
 encoder,mjpeg_qsv,gpu,no,todo,,libavcodec/qsvenc_jpeg.c,libmfx qsvenc
 encoder,mjpeg_vaapi,gpu,no,todo,,libavcodec/vaapi_encode_mjpeg.c,VAEncPictureParameterBufferJPEG cbs_jpeg jpegtables vaapi_encode
-encoder,mlp,core,yes,todo,,libavcodec/mlpenc.c libavcodec/mlp.c,lpc audio_frame_queue
+encoder,mlp,core,yes,done,avcodec/mlp,libavcodec/mlpenc.c libavcodec/mlp.c,lpc audio_frame_queue
 encoder,movtext,core,yes,done,avcodec/textsub,libavcodec/movtextenc.c libavcodec/ass_split.c,
 encoder,mp2,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudioenc.c libavcodec/mpegaudio.c libavcodec/mpegaudiodata.c libavcodec/mpegaudiodsp_data.c libavcodec/mpegaudiotabs.c,
 encoder,mp2fixed,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudioenc.c libavcodec/mpegaudio.c libavcodec/mpegaudiodata.c libavcodec/mpegaudiodsp_data.c libavcodec/mpegaudiotabs.c,
@@ -850,7 +850,7 @@ encoder,svq1,core,yes,todo,,libavcodec/svq1enc.c libavcodec/svq1.c libavcodec/h2
 encoder,targa,core,yes,todo,,libavcodec/targaenc.c libavcodec/rle.c,
 encoder,text,core,yes,done,avcodec/textsub,libavcodec/srtenc.c libavcodec/ass_split.c,
 encoder,tiff,core,yes,todo,,libavcodec/tiffenc.c libavcodec/rle.c libavcodec/lzwenc.c,
-encoder,truehd,core,yes,todo,,libavcodec/mlpenc.c libavcodec/mlp.c,lpc audio_frame_queue
+encoder,truehd,core,yes,done,avcodec/mlp,libavcodec/mlpenc.c libavcodec/mlp.c,lpc audio_frame_queue
 encoder,tta,core,yes,todo,,libavcodec/ttaenc.c libavcodec/ttaencdsp.c libavcodec/ttadata.c,
 encoder,ttml,core,yes,done,avcodec/textsub,libavcodec/ttmlenc.c libavcodec/ass_split.c,
 encoder,utvideo,core,yes,todo,,libavcodec/utvideoenc.c,bswapdsp huffman llvidencdsp

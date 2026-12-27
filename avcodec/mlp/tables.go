@@ -17,10 +17,14 @@
 
 package mlp
 
-import "github.com/avsuite-go/ffmpeg/internal/bitio"
+import (
+	"slices"
 
-// residualCodes has the variable-length codes for the high bits of the residual.
-var residualCodes = func() (tables [3]*bitio.VLC) {
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+)
+
+// residualCodeLists has the variable-length codes for the high bits of the residual. The index in a list is the symbol.
+var residualCodeLists = func() (lists [3][]bitio.Code) {
 	// The tables have the same codes for small and large values. Only the codes in the center are different.
 	centers := [3][]bitio.Code{
 		{{Bits: 4, Length: 3}, {Bits: 5, Length: 3}, {Bits: 6, Length: 3}, {Bits: 7, Length: 3}},
@@ -39,7 +43,15 @@ var residualCodes = func() (tables [3]*bitio.VLC) {
 		for symbol := range codes {
 			codes[symbol].Symbol = int32(symbol)
 		}
-		tables[i] = bitio.MustVLC(9, codes)
+		lists[i] = codes
+	}
+	return lists
+}()
+
+// residualCodes has the tables to read the codes of residualCodeLists.
+var residualCodes = func() (tables [3]*bitio.VLC) {
+	for i, codes := range residualCodeLists {
+		tables[i] = bitio.MustVLC(9, slices.Clone(codes)) // The function changes its codes.
 	}
 	return tables
 }()
