@@ -54,7 +54,8 @@ jobs:
         run: |
           go build -o "$RUNNER_TEMP/affected" ./tools/cmd/affected
           GOOS=js GOARCH=wasm "$RUNNER_TEMP/affected" "$BASE" > browser.txt
-          packages=$(sed -n 's/^packages=//p' browser.txt | tr ' ' '\n' | grep '/gpu/browser' | tr '\n' ' ' || true)
+          read -ra all <<< "$(sed -n 's/^packages=//p' browser.txt)"
+          packages=$(scripts/browser-packages.sh "${all[@]}")
           echo "packages=$packages" | tee -a "$GITHUB_OUTPUT"
       # The tests operate on Linux, and the code for the driver is only for Windows.
       - name: Examine the graphics card code for Windows
