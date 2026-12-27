@@ -10,14 +10,15 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 
-// Command ffmpeg converts media files. It has the components of the core module, and the components with the licence GPL. Thus
-// the licence of the program is the GPL, version 2 or later.
+// Command ffmpeg converts media files. It has the components of the core module, the components for graphics cards, and the
+// components with the licence GPL. Thus the licence of the program is the GPL, version 2 or later.
 package main
 
 import (
 	_ "github.com/avsuite-go/ffmpeg/gpl/adpcm"
 	_ "github.com/avsuite-go/ffmpeg/gpl/ahx"
 	_ "github.com/avsuite-go/ffmpeg/gpl/picture"
+	_ "github.com/avsuite-go/ffmpeg/gpu/nvidia/cuvid"
 	"github.com/avsuite-go/ffmpeg/internal/ffmpeg"
 	_ "github.com/avsuite-go/ffmpeg/x264/libx264"
 )

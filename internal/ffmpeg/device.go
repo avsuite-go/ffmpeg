@@ -389,13 +389,21 @@ func (a *acceleration) choose(choices []*avcodec.DecoderDescriptor, deviceType s
 	return nil
 }
 
-// retrieve copies a frame from the device, if the user did not ask for frames in the device.
+// retrieve copies a frame from the device, if the user did not ask for frames in the device. Without the option -hwaccel, this
+// also applies to a decoder that always uses a device.
 //
 // Parameters:
 //   - frame: the frame. It belongs to the function.
 func (d *decoder) retrieve(frame *avutil.Frame) (*avutil.Frame, error) {
 	a := &d.acceleration
-	if frame.Surface() == nil || a.method == noAcceleration || a.method == "" || frame.PixelFormat == a.output {
+	if frame.Surface() == nil {
+		return frame, nil
+	}
+	if a.method == noAcceleration || a.method == "" {
+		defer frame.Release()
+		return frame.Download(avutil.PixelNone)
+	}
+	if frame.PixelFormat == a.output {
 		return frame, nil
 	}
 	if a.output.Descriptor().Flags&avutil.PixelHardware != 0 {

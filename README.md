@@ -31,6 +31,8 @@ The program also sends and receives live streams:
 
 The project also includes a port of [x264](https://www.videolan.org/developers/x264.html), the H.264 encoder. The [x264 page](x264/README.md) tells you how to write H.264 video.
 
+The project can use an NVIDIA graphics card on Windows to read video. The [NVIDIA page](gpu/nvidia/README.md) tells you how.
+
 The project also includes a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool. All of its effects are ready for Go programs. The [SoX page](sox/README.md) tells you more.
 
 ## Try it
