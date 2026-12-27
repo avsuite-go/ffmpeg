@@ -215,12 +215,12 @@ func (e *encoder) searchFixed(c *channel) bool {
 //   - check: true if the residual can be too large.
 func (e *encoder) differentiate(c *channel, order int, check bool) bool {
 	if c.size == 33 {
-		return subtractChecked(c.residual, e.side, fixedFilters[order], 0)
+		return lpc.SubtractChecked(c.residual, e.side, fixedFilters[order], 0)
 	}
 	if check {
-		return subtractChecked(c.residual, c.samples, fixedFilters[order], 0)
+		return lpc.SubtractChecked(c.residual, c.samples, fixedFilters[order], 0)
 	}
-	subtract16.Best(c.residual, c.samples, fixedFilters[order], 0)
+	lpc.Subtract16.Best(c.residual, c.samples, fixedFilters[order], 0)
 	return true
 }
 
@@ -367,7 +367,7 @@ func (e *encoder) refineFilter(c *channel, filter []int32, shift int) {
 //   - shift: the number of bits to remove from the sums.
 func (e *encoder) predict(c *channel, filter []int32, shift int) bool {
 	if c.size > 32 {
-		return subtractChecked(c.residual, e.side, filter, shift)
+		return lpc.SubtractChecked(c.residual, e.side, filter, shift)
 	}
 	largest, sample := uint64(0), int64(1)<<(c.size-1)
 	for _, v := range filter {
@@ -375,11 +375,11 @@ func (e *encoder) predict(c *channel, filter []int32, shift int) bool {
 	}
 	switch {
 	case largest>>shift+uint64(sample) > math.MaxInt32:
-		return subtractChecked(c.residual, c.samples, filter, shift)
+		return lpc.SubtractChecked(c.residual, c.samples, filter, shift)
 	case c.size+e.precision+bits.Len(uint(len(filter)))-1 <= 32:
-		subtract16.Best(c.residual, c.samples, filter, shift)
+		lpc.Subtract16.Best(c.residual, c.samples, filter, shift)
 	default:
-		subtract32.Best(c.residual, c.samples, filter, shift)
+		lpc.Subtract32.Best(c.residual, c.samples, filter, shift)
 	}
 	return true
 }

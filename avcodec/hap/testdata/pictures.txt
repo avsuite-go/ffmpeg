@@ -1,0 +1,8 @@
+hap/hap1.nut rgb0 640x480 1 e333585b 0
+hap/hap5.nut rgba 640x480 1 2a1c018c 0
+hap/hapalphaonly_nosnappy_128x72.nut gray 128x72 1 6859ed4e 0
+hap/hapalphaonly_snappy1chunk_127x71.nut gray 127x71 1 67724422 0
+hap/hapqa_nosnappy_127x1.nut rgba 127x71 1 17cc76e0 0
+hap/hapqa_snappy_16chunk_127x1.nut rgba 127x71 1 17cc76e0 0
+hap/hapqa_snappy_1chunk_127x1.nut rgba 127x71 1 17cc76e0 0
+hap/hapy-12-chunks.nut rgb0 64x64 1 2603f6e7 0

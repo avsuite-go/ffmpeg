@@ -78,7 +78,7 @@ func TestDiscard(t *testing.T) { codectest.CheckDiscard(t, avcodec.AV1, load(t, 
 // TestDolbyVision makes sure that each frame has the metadata of its packet.
 func TestDolbyVision(t *testing.T) {
 	config := avcodec.DolbyVision{Profile: 10}
-	packets := codectest.SplitVideo(t, avcodec.AV1, load(t, "hdr.ivf"))
+	packets := codectest.Packets(t, avcodec.AV1, load(t, "hdr.ivf"))
 	rpus := dovitest.Stream(t, 1, config, len(packets))
 	stream := codectest.AppendIVF(nil, "AV01", dovitest.AddTo(avcodec.AV1, packets, rpus)...)
 	reader, count := dovi.NewReader(config, func(string) {}), 0

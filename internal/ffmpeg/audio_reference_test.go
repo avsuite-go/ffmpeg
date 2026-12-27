@@ -78,6 +78,43 @@ func TestFLACAgainstFFmpeg(t *testing.T) {
 	compareAll(t, input, all)
 }
 
+// TestTrueHDAgainstFFmpeg compares the encoders for MLP and TrueHD.
+func TestTrueHDAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	writeAudio(t, input)
+	var all []comparison
+	for encoder, file := range map[string]string{"mlp": "a.mlp", "truehd": "a.thd"} {
+		arguments := " -c:a " + encoder + " -strict -2 -bitexact "
+		for _, options := range []string{
+			"", "-sample_fmt s32p", "-max_interval 8 -rematrix_precision 14", "-max_interval 100 -codebook_search 1", "-lpc_type cholesky",
+			"-lpc_type cholesky -lpc_passes 1 -prediction_order search", "-lpc_coeff_precision 5", "-t 1.0001",
+		} {
+			all = append(all, comparison{args: "-i sound.wav" + arguments + options + " OUT/" + file, out: file, plain: true})
+		}
+		// The time is a multiple of the access unit. For other times, FFmpeg writes an incorrect number of samples in the container.
+		all = append(all,
+			comparison{args: "-i sound.wav -t 2" + arguments + "-f framecrc -", plain: true},
+			comparison{args: "-i sound.wav -t 2" + arguments + "OUT/a.mkv", out: "a.mkv", plain: true},
+			comparison{args: "-i sound.wav -c:a " + encoder + " -f null -", failure: true}, // The encoder is experimental.
+		)
+		for _, layout := range losslessLayouts[encoder] {
+			all = append(all, comparison{
+				args: "-f lavfi -i anoisesrc=r=96000:d=0.2:a=0.3:seed=1,aformat=s16:channel_layouts=mono,pan=" + layout + arguments + " OUT/" + file,
+				out:  file, plain: true,
+			})
+		}
+	}
+	compareAll(t, input, all)
+}
+
+// losslessLayouts has channel layouts with a gain for each channel, for the tests of the encoders.
+var losslessLayouts = map[string][]string{
+	"mlp": {
+		"3.0(back)|c0=c0|c1=0.5*c0|c2=0.2*c0", "quad|c0=c0|c1=0.5*c0|c3=0.2*c0", "4.1|c0=c0|c1=0.5*c0|c4=0.2*c0", "5.1|c0=c0|c1=0.5*c0|c5=0.2*c0",
+	},
+	"truehd": {"mono|c0=c0", "4.0|c0=c0|c1=0.5*c0|c3=0.2*c0", "4.1|c0=c0|c1=0.5*c0|c4=0.2*c0", "5.1(side)|c0=c0|c1=0.5*c0|c5=0.2*c0"},
+}
+
 // TestMPEGAudioAgainstFFmpeg compares the decoders for MPEG audio, and the files with this audio.
 func TestMPEGAudioAgainstFFmpeg(t *testing.T) {
 	input := t.TempDir()

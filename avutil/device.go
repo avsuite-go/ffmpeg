@@ -85,6 +85,13 @@ type PoolMapper interface {
 	Map(dst, src *Frame, mode MapMode) (unmap func(), err error)
 }
 
+// SurfaceRecycler is a [PoolDriver] that must know when a frame has no more owners. For example, a driver can then give the
+// pixels back to a decoder that has only a small number of pictures.
+type SurfaceRecycler interface {
+	// RecycleSurface prepares the memory of a frame for its next use. The pool then keeps the handle.
+	RecycleSurface(handle any)
+}
+
 // MapMode tells how a program uses a mapped frame.
 type MapMode int
 
@@ -324,6 +331,9 @@ func (p *SurfacePool) take() (any, error) {
 // Parameters:
 //   - handle: the handle of the surface.
 func (p *SurfacePool) give(handle any) {
+	if r, ok := p.Driver.(SurfaceRecycler); ok {
+		r.RecycleSurface(handle)
+	}
 	p.lock.Lock()
 	defer p.lock.Unlock()
 	p.free = append(p.free, handle)

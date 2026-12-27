@@ -53,13 +53,13 @@ func AppendImage(data []byte, f *avutil.Frame) []byte {
 // ivfSignature is at the start of each IVF file.
 const ivfSignature = "DKIF"
 
-// SplitVideo divides a stream into packets.
+// Packets divides a stream into packets.
 //
 // Parameters:
 //   - tb: the test.
 //   - id: the codec.
 //   - data: the stream without a container, or an IVF file.
-func SplitVideo(tb testing.TB, id avcodec.ID, data []byte) (packets [][]byte) {
+func Packets(tb testing.TB, id avcodec.ID, data []byte) (packets [][]byte) {
 	tb.Helper()
 	const header, packetHeader = 32, 12
 	if !bytes.HasPrefix(data, []byte(ivfSignature)) {
@@ -113,7 +113,7 @@ func DecodeVideo(tb testing.TB, id avcodec.ID, data []byte, emit func(*avutil.Fr
 // Parameters: refer to DecodeVideo.
 func newClip(tb testing.TB, id avcodec.ID, data []byte) *Clip {
 	tb.Helper()
-	clip := &Clip{Parameters: avcodec.Parameters{Type: avcodec.Video, ID: id}, Packets: SplitVideo(tb, id, data)}
+	clip := &Clip{Parameters: avcodec.Parameters{Type: avcodec.Video, ID: id}, Packets: Packets(tb, id, data)}
 	if bytes.HasPrefix(data, []byte(ivfSignature)) && len(data) > 16 { // Some codecs do not have the size in the stream.
 		clip.Width, clip.Height = int(binary.LittleEndian.Uint16(data[12:])), int(binary.LittleEndian.Uint16(data[14:]))
 	}
