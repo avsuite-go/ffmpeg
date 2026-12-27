@@ -1,7 +1,5 @@
 // This file reads the tags of GeoTIFF files, which give the position of a picture on the earth.
 // Copyright (c) 2006 Konstantin Shishkov
-// case TIFF_COPYRIGHT:
-// ADD_METADATA(count, "copyright", NULL);
 // Copyright (c) 2011 Thomas Kuehnel
 //
 // This file is part of ffmpeg-go.
