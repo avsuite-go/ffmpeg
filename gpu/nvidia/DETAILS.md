@@ -130,3 +130,14 @@ These are the results for 1800 frames of H.264 video with 1920x1080 pixels, on a
 | Decode and code as HEVC, preset `p1` | 683 frames per second | Not measured |
 | Decode and code as AV1, preset `p4` | 418 frames per second | Not measured |
 | Decode with the Go decoder | 54 frames per second | Not measured |
+
+These are the results for 1200 frames of H.264 video with 1920x1080 pixels, which become 1280x720. They are the medians of 3 runs. This version of FFmpeg cannot encode with the driver.
+
+| Work | ffmpeg-go | FFmpeg |
+| --- | --- | --- |
+| Decode only | 716 frames per second | 710 frames per second |
+| Decode and scale with `scale_cuda` | 719 frames per second | 691 frames per second |
+| Decode, scale with `scale_cuda` and code as HEVC | 655 frames per second | Not measured |
+| Decode on the card and scale with `scale` | 231 frames per second | 454 frames per second |
+
+The filter `scale_cuda` gives the same pixels as the filter of FFmpeg on this card.
