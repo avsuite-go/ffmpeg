@@ -18,6 +18,8 @@ Some files have a different, compatible licence, such as the zlib licence. The t
 - **With the core module only:** you can keep your own source code closed. But Go puts all code in one program file, so you must let your users link your program again with a changed copy of this library. For example, supply your object files or your source code. Refer to section 6 of the LGPL.
 - **With the `gpl`, `sox`, `sox/dolby` or `x264` module:** your full program must follow the GPL.
 
+The player for Commodore 64 music in the `gpl` module is a port of libsidplayfp and libresidfp, which have the licence GPL 2 or later.
+
 SoX is distributed under the GPL. Most of its source files have more permissive licences, and the ported files keep these notices.
 
 The `sox/dolby` module does not permit a later version of the GPL. If your program uses it, the full program must follow version 2. Thus you cannot use it together with code that needs version 3. No other module imports it.
@@ -31,7 +33,7 @@ This page is a summary and not legal advice. The licence texts have priority.
 ## If you contribute
 
 - Keep the original copyright notice in each file that you port.
-- Add a line with the path of the original file and the version of FFmpeg, SoX, VLC, libbluray, FluidSynth or dav1d.
+- Add a line with the path of the original file and the version of FFmpeg, SoX, VLC, libbluray, FluidSynth, libsidplayfp, libresidfp or dav1d.
 - Put a port of a GPL file only in a GPL module.
 
 FFmpeg marks a few files as LGPL but builds them only with `--enable-gpl`. The parity ledger puts these components in the `gpl` module, the same as FFmpeg does.
