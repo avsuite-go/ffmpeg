@@ -78,7 +78,7 @@ func (e *encoder) writeHeader(w *bitio.Writer) {
 //   - w: the writer.
 func (e *encoder) writeEnhancedHeader(w *bitio.Writer) {
 	w.Bits(16, 0x0B77)
-	w.Bits(2, uint32(Independent))
+	w.Bits(2, uint32(e.frameType()))
 	w.Bits(3, 0) // The number of the substream.
 	w.Bits(11, uint32(e.size/2-1))
 	w.Bits(2, uint32(e.rateCode))
@@ -86,8 +86,8 @@ func (e *encoder) writeEnhancedHeader(w *bitio.Writer) {
 	w.Bits(3, uint32(e.mode))
 	w.Flag(e.hasLow)
 	w.Bits(5, uint32(e.version))
-	e.metadata.writeEnhanced(w, &e.channelFormat)
-	if e.blockCount != maxBlocks {
+	e.metadata.writeEnhanced(w, &e.channelFormat, e.channelMap)
+	if e.channelMap == 0 && e.blockCount != maxBlocks {
 		w.Flag(e.packets%maxBlocks == 0) // Conversion to AC-3 can start at this frame.
 	}
 	w.Bits(1, 0) // There is no more information.
@@ -98,8 +98,12 @@ func (e *encoder) writeEnhancedHeader(w *bitio.Writer) {
 	}
 	w.Bits(2, 0) // The frame has one ratio of the signal to the noise.
 	// These flags are for the transient noise, the block switch, the dither, the parameters of the mask, the fast gain, the
-	// corrections of the mask, the unused data and the spectral extension.
-	w.Bits(8, 0)
+	// corrections of the mask, the skip field and the spectral extension.
+	w.Bits(2, 0)
+	w.Flag(e.isExact)
+	w.Bits(3, 0)
+	w.Flag(e.skipField != nil)
+	w.Bits(1, 0)
 	if e.mode > ModeMono {
 		w.Flag(e.usesCoupling)
 		w.Bits(e.blockCount-1, 0) // The other blocks use the same strategy.
@@ -125,6 +129,7 @@ func (e *encoder) writeEnhancedHeader(w *bitio.Writer) {
 	}
 	// These are the strategies for a conversion to AC-3.
 	switch {
+	case e.channelMap != 0: // They are only for an independent frame.
 	case e.blockCount != maxBlocks:
 		w.Bits(1, 0)
 	case e.usesFrameCodes:
@@ -159,6 +164,8 @@ func (e *encoder) writeBlock(w *bitio.Writer, block int) {
 	if isPlain {
 		w.Bits(e.full, 0)           // All channels have the long transform.
 		w.Bits(e.full, 1<<e.full-1) // All channels have noise for the mantissas without bits.
+	} else if e.isExact {
+		w.Bits(e.full, 0) // No channel has noise.
 	}
 	w.Bits(1, 0) // There is no gain for the dynamic range.
 	if e.isEnhanced {
@@ -204,7 +211,7 @@ func (e *encoder) writeBlock(w *bitio.Writer, block int) {
 				w.Bits(3, fastGainCode)
 			}
 		}
-	} else {
+	} else if e.channelMap == 0 {
 		w.Bits(1, 0) // There is no offset for a conversion to AC-3.
 	}
 	if e.usesCoupling {
@@ -217,8 +224,24 @@ func (e *encoder) writeBlock(w *bitio.Writer, block int) {
 	}
 	if isPlain {
 		w.Bits(1, 0) // There are no corrections of the mask.
-		w.Bits(1, 0) // There is no unused data.
+		w.Bits(1, 0) // There is no skip field.
+	} else if e.skipField != nil {
+		data := e.skipField(block)
+		if w.Flag(len(data) > 0); len(data) > 0 {
+			w.Bits(9, uint32(len(data)))
+			for _, v := range data {
+				w.Bits(8, uint32(v))
+			}
+		}
 	}
+}
+
+// frameType returns the type of the frames.
+func (e *encoder) frameType() FrameType {
+	if e.channelMap != 0 {
+		return Dependent
+	}
+	return Independent
 }
 
 // writeCouplingStrategy writes the limits and the bands of the coupling channel.

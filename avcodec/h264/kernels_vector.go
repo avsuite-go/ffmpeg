@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/h264qpel_template.c, h264chroma_template.c and h264dsp_template.c in FFmpeg 9.1.
 
-//go:build goexperiment.simd && (amd64 || arm64)
+//go:build goexperiment.simd && (amd64 || arm64 || wasm)
 
 package h264
 

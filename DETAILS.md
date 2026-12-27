@@ -13,6 +13,7 @@ One repository contains several Go modules. The file `go.work` connects them.
 | `sox` | Go port of SoX. Refer to [sox/DETAILS.md](sox/DETAILS.md) | GPL 2 or later |
 | `sox/dolby` | The SoX effects for Dolby noise reduction | GPL 2 only |
 | `x264` | Go port of x264, which registers as `libx264`. Refer to [x264/DETAILS.md](x264/DETAILS.md) | GPL 2 or later |
+| `atmos` | The objects of Dolby Atmos. Refer to [atmos/DETAILS.md](atmos/DETAILS.md) | Apache 2.0 |
 | `wrappers/*` | Connections to external libraries. One module for each library | Depends on the library |
 | `gpu/*` | Hardware acceleration. One module for each GPU interface. Refer to [gpu/nvidia/DETAILS.md](gpu/nvidia/DETAILS.md) for NVIDIA graphics cards | LGPL 2.1 or later |
 | `tools` | Programs for development and CI | LGPL 2.1 or later |
@@ -271,6 +272,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/ffmpeg` | The code of the `ffmpeg` command. [The command](#the-command) describes its parts |
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands, with the core module only |
 | `gpl/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the modules `gpl`, `x264` and `gpu/nvidia` |
+| `atmos/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `atmos` |
 | `gpu/nvidia/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `gpu/nvidia` |
 | `internal/codectest` | Functions that encode and decode in the tests of the audio codecs, and comparisons with lists of results from FFmpeg |
 | `internal/picturetest` | Functions that compare the decoders of pictures with FFmpeg. The pictures are in a ZIP archive |
@@ -467,7 +469,7 @@ To add a transition to the filter `xfade`, write its name in `transitionNames`. 
 
 ### The command
 
-The code is in `internal/ffmpeg`. Two commands use it, and the only difference is the list of modules that they import. `cmd/ffmpeg` has the licence LGPL, and `gpl/cmd/ffmpeg` has the licence GPL. To make a command with other components, import their packages and call `ffmpeg.Main`.
+The code is in `internal/ffmpeg`. Several commands use it, and the only difference is the list of modules that they import. `cmd/ffmpeg` has the licence LGPL, `gpl/cmd/ffmpeg` has the licence GPL, and `atmos/cmd/ffmpeg` has the licence LGPL 3. To make a command with other components, import their packages and call `ffmpeg.Main`.
 
 If a program has an encoder for H.264, the muxers for MP4, MOV, PSP and Matroska select H.264 as the usual codec. If not, they select MPEG-4. This is the same as in FFmpeg. Refer to `PreferredVideoCodec` in `avformat.MuxerDescriptor`.
 
@@ -685,8 +687,8 @@ No package of this project uses cgo in the usual build, and CI checks this. The 
 
 1. Write the plain Go function first. Make sure that it agrees with the C version.
 2. Put it in a table from `internal/kernel`.
-3. Write the vector function in a file `*_vector.go` with the build constraint `goexperiment.simd`. If it uses `internal/vec`, the constraint is `goexperiment.simd && (amd64 || arm64)`. Add it to the table from an `init` function.
-4. Use the portable `simd` package if it has the necessary operations. Then one function operates on amd64 and arm64. If it does not, use `internal/vec`, which also operates on both. Do not use `simd/archsimd` in new code, because it is different for each type of processor.
+3. Write the vector function in a file `*_vector.go` with the build constraint `goexperiment.simd`. If it uses `internal/vec`, the constraint is `goexperiment.simd && (amd64 || arm64 || wasm)`. Add it to the table from an `init` function.
+4. Use the portable `simd` package if it has the necessary operations. Then one function operates on all types of processors. If it does not, use `internal/vec`, which operates on amd64, arm64 and WebAssembly. Do not use `simd/archsimd` in new code, because it is different for each type of processor.
 5. Test and measure all versions with the `All` method of the table. For functions on blocks of pixels, `internal/kerneltest` does this.
 
 These rules prevent slow vector code on amd64:
@@ -697,13 +699,32 @@ These rules prevent slow vector code on amd64:
 - Use `pixels.View` to read and write the rows of a block. It examines the size of the block one time. A slice needs a check for each row.
 - If a function with 256-bit vectors returns a number, put the calculation in an inner function with `//go:noinline`. If you do not, the compiler can move vector instructions after `ClearUpperHalves`.
 
-### Vectors for amd64 and arm64
+### Vectors for amd64, arm64 and WebAssembly
 
-`internal/vec` has one set of vector types with 128 and 256 bits. On amd64, they are the types of `simd/archsimd`. On arm64, a type with 256 bits contains two NEON vectors, and the methods have the names and the results of the amd64 methods. Thus the vector functions of the codecs, the filters and the scaler have one source for the two types of processors. The versions have the names `avx` and `avx2` on amd64, and `neon` on arm64. The versions `fma3` are only for amd64, because they round as the x86 assembly code of FFmpeg does.
+`internal/vec` has one set of vector types with 128 and 256 bits. On amd64, they are the types of `simd/archsimd`. On arm64 and WebAssembly, a type with 256 bits contains two vectors with 128 bits, and the methods have the names and the results of the amd64 methods. Thus the vector functions of the codecs, the filters and the scaler have one source for all types of processors. The versions have the names `avx` and `avx2` on amd64, `neon` on arm64 and `wasm` on WebAssembly. The versions `fma3` are only for amd64, because they round as the x86 assembly code of FFmpeg does.
 
-- If a method is not in `vec_arm64.go`, add it there. `vec_test.go` compares the methods that are difficult to make on arm64 with plain calculations.
+- If a method is not in `vec_arm64.go` or `vec_wasm.go`, add it there. `vec_test.go` compares the methods that are difficult to make on these processors with plain calculations.
 - One file of each package that uses `internal/vec` must have a blank import of `simd/archsimd`. The compiler inlines a method only if the package imports the package of the method. Without the import, the vector code is much slower. A test finds packages without it.
-- Two results are different on the two types of processors. `ConvertToInt32` gives the smallest integer on amd64 if a number is too large, and the nearest integer on arm64. If a value is not a number, `Max` and `Min` give one of their two values on amd64, and always the second one on arm64.
+- Two results are different on amd64. `ConvertToInt32` gives the smallest integer on amd64 if a number is too large, and the nearest integer on the other processors. If a value is not a number, `Max` and `Min` give one of their two values on amd64, and always the second one on the other processors.
+
+### WebAssembly
+
+The project builds for `GOOS=js` (browsers and Node.js) and for `GOOS=wasip1` (servers). Set `GOARCH=wasm`. With `GOEXPERIMENT=simd`, the program uses the 128-bit vectors of WebAssembly. All current browsers support them. There is no assembly level.
+
+This table shows the approximate time of the full command in Node.js 22, in seconds, on one core of a 2.1 GHz Intel Xeon. Each time includes 0.8 seconds, in which Node.js reads and compiles the program.
+
+| Command | Vector code | Plain Go |
+| --- | ---: | ---: |
+| Decode 50 frames of VP9, 1080p | 4.5 | 12.6 |
+| Decode 60 frames of H.264, 720p | 2.9 | 3.5 |
+| Encode 40 frames with `mpeg4`, 720p | 2.4 | 3.4 |
+| Change the size of 40 frames, 1280x720 to 1920x1080 | 2.4 | 4.5 |
+
+These properties of WebAssembly change the methods in `vec_wasm.go`:
+
+- A shift has one count for all elements of a vector.
+- Go 1.27 has only one operation that moves elements, `LookupOrZero`. It needs a vector with the positions. Shifts and additions of wider elements are frequently faster.
+- A call puts the vectors in memory. Keep a method small, because the compiler inlines only small functions.
 
 ### Add an assembly function
 

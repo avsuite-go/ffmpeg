@@ -55,12 +55,13 @@ ffprobe -show_streams out.mp4
 | --- | --- |
 | [x264](x264/README.md) | Writes H.264 video, which almost all devices can play |
 | [NVIDIA](gpu/nvidia/README.md) | Reads, scales and writes video with an NVIDIA graphics card |
-| [Browser](gpu/browser/README.md) | Reads and writes video in a web page |
+| [Browser](gpu/browser/README.md) | Reads, writes and resizes video in a web page, with the hardware of the computer |
+| [Dolby Atmos](atmos/README.md) | Reads the sound objects of Dolby Atmos, and plays them on your loudspeakers |
 | [SoX](sox/README.md) | Adds sound effects to Go programs |
 
 ## Licence
 
-The licence is the same as FFmpeg's: LGPL 2.1 or later. The parts x264 and SoX use the GPL. [LICENSING.md](LICENSING.md) tells you what this means for your product.
+The licence is the same as FFmpeg's: LGPL 2.1 or later. The parts x264 and SoX use the GPL, and the part Dolby Atmos uses the Apache licence. [LICENSING.md](LICENSING.md) tells you what this means for your product.
 
 The [brand repository](https://github.com/avsuite-go/brand) has the logo. The gopher is based on the Go gopher by [Renee French](https://reneefrench.blogspot.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 

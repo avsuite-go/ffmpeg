@@ -12,7 +12,7 @@
 
 // Ported to Go from libavfilter/x86/vf_gradfun.asm in FFmpeg 9.1.
 
-//go:build goexperiment.simd && (amd64 || arm64)
+//go:build goexperiment.simd && (amd64 || arm64 || wasm)
 
 package picture
 

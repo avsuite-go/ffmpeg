@@ -15,7 +15,7 @@
 
 // The functions in this file replace functions that come from libswscale in FFmpeg 9.1.
 
-//go:build goexperiment.simd && (amd64 || arm64)
+//go:build goexperiment.simd && (amd64 || arm64 || wasm)
 
 package swscale
 

@@ -2,7 +2,9 @@
 
 ffmpeg-go can run in a web browser. This module lets it use the video hardware of the computer there, through the browser. Your page can then read and write H.264, HEVC, VP9 and AV1 video much faster, and it uses less power.
 
-In our first tests, a browser read Full HD video 18 to 44 times as fast as our own code in the same browser. The pictures were the same. These tests used a computer without video hardware.
+In our first tests, a browser read Full HD video 13 to 22 times as fast as our own code in the same browser. The pictures were the same. These tests used a computer without video hardware.
+
+The module can also change the size and the colors of video, and blur it, with the graphics card. The quality is the same as that of our own code. On a laptop with an NVIDIA graphics card, ffmpeg-go made a Full HD video smaller 5 to 7 times as fast as without the hardware.
 
 The module can also change the size and the colors of video, and blur it, with the graphics card. The quality is the same as that of our own code. On a laptop with an NVIDIA graphics card, ffmpeg-go made a Full HD video smaller approximately 10 times as fast as without the hardware.
 
