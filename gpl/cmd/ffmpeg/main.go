@@ -18,6 +18,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/gpl/adpcm"
 	_ "github.com/avsuite-go/ffmpeg/gpl/ahx"
 	_ "github.com/avsuite-go/ffmpeg/gpl/picture"
+	_ "github.com/avsuite-go/ffmpeg/gpl/sid"
 	_ "github.com/avsuite-go/ffmpeg/gpu/nvidia/cuvid"
 	_ "github.com/avsuite-go/ffmpeg/gpu/nvidia/nvenc"
 	"github.com/avsuite-go/ffmpeg/internal/ffmpeg"
