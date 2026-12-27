@@ -31,7 +31,7 @@ The program also sends and receives live streams:
 
 The project also includes a port of [x264](https://www.videolan.org/developers/x264.html), the H.264 encoder. The [x264 page](x264/README.md) tells you how to write H.264 video.
 
-In a web browser, the program can use the video hardware of the computer for H.264, HEVC, VP9 and AV1. The [browser page](gpu/browser/README.md) tells you more.
+In a web browser, the program can use the video hardware of the computer for H.264, HEVC, VP9 and AV1. It can also change the size and the colors of video with the graphics card. The [browser page](gpu/browser/README.md) tells you more.
 
 The project can use an NVIDIA graphics card on Windows to read and write video. The [NVIDIA page](gpu/nvidia/README.md) tells you how.
 

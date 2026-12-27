@@ -4,12 +4,15 @@ ffmpeg-go can run in a web browser. This module lets it use the video hardware o
 
 In our first tests, a browser read Full HD video 18 to 44 times as fast as our own code in the same browser. The pictures were the same. These tests used a computer without video hardware.
 
+The module can also change the size and the colors of video, and blur it, with the graphics card. The quality is the same as that of our own code. On a laptop with an NVIDIA graphics card, ffmpeg-go made a Full HD video smaller approximately 10 times as fast as without the hardware.
+
 ## What you need
 
 - A browser with the WebCodecs interface, such as a current version of Chrome, Edge, Firefox or Safari.
 - A page with a safe address (HTTPS or localhost).
+- For the work with the graphics card: a graphics card, and a browser with the WebGPU interface.
 
-We tested the module only with Chrome. Each browser supports different formats. If yours cannot read a video, ffmpeg-go reads it with its own code. HEVC is the format that is most often missing.
+We tested the module only with Chrome and Edge. Each browser supports different formats. If yours cannot read a video, ffmpeg-go reads it with its own code. HEVC is the format that is most often missing.
 
 ## Try it
 
@@ -23,6 +26,12 @@ Read and write video with the browser:
 
 ```
 ffmpeg -hwaccel webcodecs -hwaccel_output_format webcodecs -i in.mp4 -c:v h264_webcodecs -b:v 6M out.mp4
+```
+
+Make the video smaller with the graphics card at the same time:
+
+```
+ffmpeg -hwaccel webcodecs -hwaccel_output_format webcodecs -i in.mp4 -vf scale_webgpu=1280:720 -c:v h264_webcodecs -b:v 4M out.mp4
 ```
 
 ## More information

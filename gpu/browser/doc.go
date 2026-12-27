@@ -10,13 +10,13 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Package browser connects the port to the video codecs of a web browser, through the interface WebCodecs. The browser usually
-// decodes and encodes video with the hardware of the computer.
+// Package browser connects the port to the video codecs of a web browser, through the interface WebCodecs, and to
+// its graphics card, through the interface WebGPU. The browser usually decodes and encodes video with the hardware of the computer.
 //
 // A program for GOOS=js imports the package for its effects:
 //
 //	import _ "github.com/avsuite-go/ffmpeg/gpu/browser"
 //
-// This adds the type of device "webcodecs", the decoders that use it, and the encoders "h264_webcodecs", "hevc_webcodecs",
-// "vp9_webcodecs" and "av1_webcodecs". On other systems, the package has no effect.
+// This adds the type of device "webcodecs", the decoders that use it, the encoders "h264_webcodecs", "hevc_webcodecs",
+// "vp9_webcodecs" and "av1_webcodecs", and the filters "scale_webgpu" and "gblur_webgpu". On other systems, the package has no effect.
 package browser
