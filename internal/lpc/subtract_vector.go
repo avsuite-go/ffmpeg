@@ -12,7 +12,7 @@
 
 //go:build goexperiment.simd && (amd64 || arm64)
 
-package flac
+package lpc
 
 import (
 	"math"
@@ -23,15 +23,15 @@ import (
 
 func init() {
 	supported := vec.HasAVX2()
-	subtract16.Add(vec.NameAVX2, subtract16AVX2, supported)
-	subtract32.Add(vec.NameAVX2, subtract32AVX2, supported)
+	Subtract16.Add(vec.NameAVX2, subtract16AVX2, supported)
+	Subtract32.Add(vec.NameAVX2, subtract32AVX2, supported)
 }
 
 // subtract16AVX2 is the same as [subtract16Vector], but it has the shift in a vector. The portable function for a shift
 // that is not constant moves the number to a vector with an SSE instruction in each step. After AVX instructions, that
 // makes the function 6 times slower.
 //
-// Parameters: refer to [subtract].
+// Parameters: refer to [Subtract].
 func subtract16AVX2(dst, src, filter []int32, shift int) {
 	const width = 8
 	order := len(filter)
@@ -59,7 +59,7 @@ func subtract16AVX2(dst, src, filter []int32, shift int) {
 // 15 for a coefficient and 5 for the number of coefficients, without the second sign), thus a float64 number contains each
 // sum without an error.
 //
-// Parameters: refer to [subtract].
+// Parameters: refer to [Subtract].
 func subtract32AVX2(dst, src, filter []int32, shift int) {
 	const width = 4
 	order := len(filter)

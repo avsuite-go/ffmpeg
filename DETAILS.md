@@ -59,7 +59,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/speex`, `avcodec/sipr`, `avcodec/ra144`, `avcodec/truespeech`, `avcodec/wmavoice`, `avcodec/dss` | The decoders for more speech codecs: Speex, RealAudio SIPR and 14.4, TrueSpeech, Windows Media Voice and the Digital Speech Standard |
 | `avcodec/siren`, `avcodec/comfortnoise` | The decoders for Siren and MSN Siren, and for the noise in the pauses of a call (RFC 3389) |
 | `avcodec/alac`, `avcodec/tta`, `avcodec/ape`, `avcodec/wavpack` | The decoders for the lossless formats ALAC, True Audio, Monkey's Audio and WavPack. `ape` reads all versions of its format. `wavpack` also reads hybrid files, floating-point samples and DSD |
-| `avcodec/mlp` | The decoders for MLP and Dolby TrueHD, the parser, and the bitstream filter `truehd_core` |
+| `avcodec/mlp` | The decoders and the encoders for MLP and Dolby TrueHD, the parser, and the bitstream filter `truehd_core`. The files of the encoder have the steps in their names: the analysis of the samples (`encoderanalysis.go`), the selection of the codes (`encodercoding.go`) and the syntax (`encoderwriter.go`) |
 | `avcodec/tak`, `avcodec/als`, `avcodec/ralf` | The decoders for the lossless formats TAK, MPEG-4 ALS and RealAudio Lossless, and the parser for TAK. `tak.ParseInfo` reads the properties of a stream for a demuxer |
 | `avcodec/lossless` | The decoders for rare lossless formats: A-pac, Bonk, OSQ, RKA, Shorten and WavArc |
 | `avcodec/dsd` | The decoders for DSD, the format of the Super Audio CD, and for its lossless compression, DST |
@@ -860,6 +860,14 @@ This table compares the DTS encoder for 15 seconds of audio at 48 kHz, with 5.1 
 | --- | ---: | ---: | ---: |
 | None | 690 | 624 | 1032 |
 | `-dca_adpcm 1` | 5414 | 5145 | 15638 |
+
+This table compares the encoders for TrueHD and MLP for 16-bit sound at 48 kHz, without a container. The values are nanoseconds for each sample on one core. As in FFmpeg, these encoders are experimental. Thus they need the option `-strict experimental`.
+
+| Encoder | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| `truehd`, 2 channels | 43 | 35 | 38 |
+| `truehd`, 2 channels, `-lpc_type cholesky` | 61 | 82 | 92 |
+| `mlp`, 6 channels | 34 | 27 | 31 |
 
 This table compares the methods of the AAC encoder (`-aac_coder`) for 1 minute of audio at 48 kHz, with 2 channels. The usual method is `nmr`.
 
@@ -1947,6 +1955,10 @@ These parts have a different behaviour:
 - If a packet of A-pac has no full block, FFmpeg returns a frame without samples. The port returns no frame.
 - The decoder for On2 AVC does not calculate the wavelet transform of three window types. FFmpeg calculates it, but does not use the result.
 - The decoders for aptX give the sample format before the first frame. FFmpeg gives it with the first frame.
+- For some sound with 2 channels, the encoders for MLP and TrueHD of FFmpeg write streams that are not lossless. A decoder then removes low bits that are not zero. This occurs if the difference of the channels has more zero bits than the channels, for example with loud square waves. The port keeps these bits.
+- If the sound has fewer frames than the option `-max_interval` (16 frames, which is 13 ms at 48 kHz), the encoders for MLP and TrueHD of FFmpeg write a stream that no decoder can read. The port writes a correct stream.
+- If the last TrueHD frame is not full, FFmpeg writes the number of absent samples in the frame and also in the container, such as Matroska. A decoder can then remove correct samples from the end. The port writes the number only in the frame.
+- The encoders for MLP and TrueHD do not accept 0 for the option `-lpc_coeff_precision`. In FFmpeg, the result for this value is not defined.
 - The decoders for TTA, WavPack, Monkey's Audio, MLP and TrueHD do not compare the checksums of the samples. FFmpeg shows a message if such a checksum is not correct, but it does not change the samples.
 - If a WMA stream ends in the middle of a frame, FFmpeg reads some bits after the end. These bits come from an earlier frame. The decoder for WMA Lossless reads the same bits for the samples, but reads zeros for the headers. The other WMA decoders always read zeros.
 - The decoder for WMA Lossless does not have the filter with linear prediction. FFmpeg does not have it too. The samples of a stream with this filter are not correct.
