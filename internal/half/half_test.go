@@ -43,3 +43,26 @@ func TestFloat32(t *testing.T) {
 		}
 	}
 }
+
+// TestTruncate converts all numbers to 32 bits and back, and also examines the numbers directly below and above them.
+func TestTruncate(t *testing.T) {
+	for i := range 1 << 16 {
+		h := uint16(i)
+		v := math.Float32bits(half.Float32(h))
+		if got := half.Truncate(math.Float32frombits(v)); got != h && (h&0x7FFF <= 0x7C00 || got != h|0x200) {
+			t.Fatalf("%#04x: got %#04x", h, got)
+		}
+		if magnitude := h & 0x7FFF; magnitude == 0 || magnitude >= 0x7C00 {
+			continue
+		}
+		if got := half.Truncate(math.Float32frombits(v - 1)); got != h-1 {
+			t.Fatalf("below %#04x: got %#04x", h, got)
+		}
+		if got := half.Truncate(math.Float32frombits(v + 1)); got != h {
+			t.Fatalf("above %#04x: got %#04x", h, got)
+		}
+	}
+	if got := half.Truncate(65536); got != 0x7C00 {
+		t.Fatalf("65536: got %#04x", got)
+	}
+}

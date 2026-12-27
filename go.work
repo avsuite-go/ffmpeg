@@ -4,6 +4,7 @@ use (
 	.
 	./atmos
 	./gpl
+	./gpu/browser
 	./gpu/nvidia
 	./sox
 	./sox/dolby

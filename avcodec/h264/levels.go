@@ -71,7 +71,7 @@ func bitRateUnit(profile int) int64 {
 	return 1200
 }
 
-// guessLevel returns the lowest level for a stream. The result is 0 if no level is sufficient.
+// GuessLevel returns the lowest level for a stream. The result is 0 if no level is sufficient.
 //
 // Parameters:
 //   - profile: the profile.
@@ -79,7 +79,7 @@ func bitRateUnit(profile int) int64 {
 //   - frameRate: the frame rate, or 0 if it is not known.
 //   - width, height: the size of a picture in blocks.
 //   - frames: the number of frames that the decoder keeps.
-func guessLevel(profile int, bitRate int64, frameRate int, width, height, frames int) int {
+func GuessLevel(profile int, bitRate int64, frameRate int, width, height, frames int) int {
 	blocks := width * height
 	longest := max(width, height)
 	for _, l := range levels {

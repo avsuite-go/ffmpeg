@@ -275,7 +275,7 @@ func (h *RawSPS) likelyLevel() int {
 	if vui.TimingInfoPresentFlag {
 		frameRate = vui.TimeScale / vui.NumUnitsInTick / 2
 	}
-	return guessLevel(h.ProfileIDC, bitRate, frameRate, width, height, frames)
+	return GuessLevel(h.ProfileIDC, bitRate, frameRate, width, height, frames)
 }
 
 // updateOrientation changes the messages about the rotation of the picture.

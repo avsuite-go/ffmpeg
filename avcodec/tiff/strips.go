@@ -1,7 +1,5 @@
 // This file decompresses the strips of TIFF files. A strip is a group of rows.
 // Copyright (c) 2006 Konstantin Shishkov
-// case TIFF_COPYRIGHT:
-// ADD_METADATA(count, "copyright", NULL);
 //
 // This file is part of ffmpeg-go.
 //

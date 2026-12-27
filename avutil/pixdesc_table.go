@@ -18,7 +18,7 @@
 
 package avutil
 
-// The pixel formats of FFmpeg.
+// The pixel formats of FFmpeg, and the format of the port for browsers.
 const (
 	_                         PixelFormat = iota // The value of PixelNone.
 	PixelFormatYUV420P                           // yuv420p
@@ -291,6 +291,7 @@ const (
 	PixelFormatCUARRAY                           // cuarray
 	PixelFormatXYZP12LE                          // xyzp12le
 	PixelFormatXYZP12BE                          // xyzp12be
+	PixelFormatWEBCODECS                         // webcodecs
 )
 
 // pixelDescriptors describes each pixel format.
@@ -565,4 +566,5 @@ var pixelDescriptors = [...]PixelDescriptor{
 	PixelFormatY216LE:         {"y216le", "", 3, 1, 0, 0, [4]PixelComponent{{0, 4, 0, 0, 16}, {0, 8, 2, 0, 16}, {0, 8, 6, 0, 16}}},
 	PixelFormatY216BE:         {"y216be", "", 3, 1, 0, PixelBigEndian, [4]PixelComponent{{0, 4, 0, 0, 16}, {0, 8, 2, 0, 16}, {0, 8, 6, 0, 16}}},
 	PixelFormatOHCODEC:        {"ohcodec", "", 0, 0, 0, PixelHardware, [4]PixelComponent{}},
+	PixelFormatWEBCODECS:      {"webcodecs", "", 0, 0, 0, PixelHardware, [4]PixelComponent{}},
 }
