@@ -1,6 +1,6 @@
 # Technical details: browser module
 
-The module connects the port to the WebCodecs interface of a browser. All code is for `GOOS=js`. On other systems, the package has no effect.
+The module connects the port to the WebCodecs and WebGPU interfaces of a browser. All code is for `GOOS=js`. On other systems, the package has no effect.
 
 ## Files
 
@@ -12,6 +12,10 @@ The module connects the port to the WebCodecs interface of a browser. All code i
 | `format_js.go` | The name of the codec and the configuration that a browser needs for a stream |
 | `history_js.go` | The packets whose frames can still arrive |
 | `decoder_js.go`, `encoder_js.go` | The decoders and the encoders |
+| `filter_js.go` | The filters that use WebGPU |
+| `kernel_js.go` | One change of frames with the graphics card, and its memory |
+| `shader_js.go`, `color_js.go` | The text of the programs for the graphics card |
+| `webgpu_js.go` | The connection to the graphics card |
 | `level_js.go` | The level that an encoder needs for a size and a rate |
 | `cmd/ffmpeg` | The `ffmpeg` command with the module |
 
@@ -58,6 +62,35 @@ A browser gives the header of the stream only with the first packet, but some fi
 
 To set `hardware_acceleration` for the decoders, use an option of the device: `-init_hw_device webcodecs,hardware_acceleration=prefer-hardware`.
 
+## Filters
+
+The filters get frames in the browser and give frames in the browser. Use `hwupload` and `hwdownload` for frames in the memory of the program.
+
+`scale_webgpu` changes the size, the pixel format and the range of the colors:
+
+| Option | Function |
+| --- | --- |
+| `w`, `h`, `size` | The size, with the same expressions as those of `scale` |
+| `format` | The pixel format of the output. The usual one is that of the input |
+| `flags` | The algorithm, such as `bilinear`, `bicubic` or `lanczos` |
+| `out_range` | The range of the output, `tv` or `pc` |
+| `out_color_matrix` | The matrix of the output, such as `bt709` |
+| `force_original_aspect_ratio`, `force_divisible_by`, `reset_sar` | The same as for `scale` |
+
+The filter cannot change the matrix between two formats without full chroma. It does not change the primaries or the transfer function.
+
+`gblur_webgpu` blurs the picture. Its options are those of `gblur_vulkan`: `sigma`, `sigmaV`, `planes`, `size` and `sizeV`.
+
+### Method
+
+The scaler in Go calculates the weights (`swscale.Options.NewFilters`). The type `kernel` writes a program for the graphics card with two steps. The first step filters the rows and writes floating-point numbers. The second step filters the columns, changes the colors, and writes the bytes of the planes. The blur uses the same program with different weights.
+
+The browser copies the pixels of the `VideoFrame` to a buffer, and the result to a new `VideoFrame`. WebGPU can also read a `VideoFrame` directly. We tested this on an RTX 5000 Ada. The scaling was faster, but the browser changed the colors: the difference from the exact result was only 23 to 34 dB. Thus the filters do not use this method.
+
+A filter has a maximum of 4 frames in work at the same time, because each step needs time to return its result.
+
+Without a graphics card, some browsers do the work of WebGPU with the processor. This is slower than the filters in Go, and the filter writes a message about it.
+
 ## Tests
 
 The command `tools/cmd/browserexec` runs a test in Chrome without a window:
@@ -68,7 +101,7 @@ go build -o /tmp/browserexec ./tools/cmd/browserexec
 GOOS=js GOARCH=wasm go test -exec /tmp/browserexec ./gpu/browser/...
 ```
 
-The tests compare each frame with the result of the Go decoder. They also stop the browser at different packets, and make sure that the program gets each frame one time. Set `BROWSER_ACCELERATION=prefer-hardware` and `BROWSER_FLAGS=` to test the hardware.
+The tests compare each frame with the result of the Go decoder. They also stop the browser at different packets, and make sure that the program gets each frame one time. The tests of `scale_webgpu` compare its pictures with those of `scale`. The signal-to-noise ratio must be 48 dB or more. The measured values are from 55 dB, and most are more than 70 dB. Set `BROWSER_ACCELERATION=prefer-hardware` and `BROWSER_FLAGS=` to test the hardware.
 
 ## Speed
 
@@ -76,10 +109,29 @@ These values are for video with 1920x1080 pixels, in Chrome 159 on 4 processor c
 
 | Decoder, frames in a second | Go | Browser, pixels in the program | Browser, frames in the browser |
 | --- | --- | --- | --- |
-| H.264 | 25 | 458 | 770 |
-| VP9 | 7 | 255 | 366 |
-| AV1 | 9 | 386 | 602 |
+| H.264 | 32 | 413 | 741 |
+| VP9 | 19 | 255 | 343 |
+| AV1 | 17 | 376 | 572 |
 
-The Go code had no vector code for WebAssembly at this time. The encoders of the browser made 112 (H.264), 71 (VP9) and 96 (AV1) frames in a second. To copy a frame took 1.4 ms to the browser and 1.8 ms from the browser.
+The Go code uses its vector code for WebAssembly. The encoders of the browser made 139 (H.264), 68 (VP9) and 95 (AV1) frames in a second. To copy a frame took 1.4 ms to the browser and 2.1 ms from the browser.
+
+The next values are for the filters, in Edge 159 on a laptop with an RTX 5000 Ada. Each value is the mean of 3 runs. If the pixels are in the program, the time includes the copies to and from the browser.
+
+| Filter, frames in a second | Go | WebGPU, pixels in the program | WebGPU, frames in the browser |
+| --- | --- | --- | --- |
+| 1920x1080 to 1280x720 | 17 | 68 | 282 |
+| 1920x1080 to 3840x2160 | 6 | 44 | 185 |
+| Change to RGBA | 19 | 55 | 221 |
+| Blur | 24 | 49 | 281 |
+
+On the same laptop, we changed a video of 4 seconds from 1920x1080 to 1280x720 and wrote it as H.264. The browser encoded the video each time.
+
+| Time in seconds | H.264 input | HEVC input |
+| --- | --- | --- |
+| Go decoder, `scale` | 19.2 | 18.0 |
+| Browser decoder, `scale` | 11.9 | 11.9 |
+| Browser decoder, `scale_webgpu` | 2.9 | 3.5 |
+
+A software version of WebGPU is slower than the Go scaler: approximately 12 frames in a second against 27 on 4 processor cores. Thus the filters write a message if the browser has only such a version.
 
 To measure again, add `-run '^$' -bench .` to the command for the tests.

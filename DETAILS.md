@@ -239,6 +239,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avutil/eval` | The expressions in the options of the filters |
 | `avutil/crc` | The cyclic redundancy checks |
 | `internal/pixels` | The parts that picture filters have in common: rows, fields, tables of values, and lists of formats |
+| `internal/scaling` | The options for the size and the colors that the filters for scaling have in common, in the core module and in the modules for devices |
 | `internal/stillimage` | The first picture of a file, for filter options that name an image file |
 | `internal/bitio` | Readers and writers for single bits, tables for variable-length codes, and Golomb codes |
 | `internal/inflate`, `internal/lzw`, `internal/snappy` | Decoders for data that is compressed with Deflate, LZW or Snappy. They write directly to a picture, and they keep the correct part of damaged data as FFmpeg does |
@@ -610,6 +611,8 @@ A `swscale.Context` converts one frame at a time. It keeps its filters and table
 
 - **Direct conversions** keep the size. Each one implements `step`. `unscaled.go` selects the first one that supports the two formats. For example, `mover` moves components without a calculation, and `fastRGB` changes YUV to RGB with tables.
 - **The scaler** changes the size, and it does all conversions that have no direct method. A reader changes a row of the source to luma, chroma and alpha. The horizontal filter changes the width. A writer then mixes the rows with the vertical filter and writes the output format.
+
+A filter for a graphics card can use the same weights as the scaler. `Options.NewFilters` calculates them.
 
 The scaler divides the output into slices and uses one goroutine for each slice. The number of goroutines does not change the output.
 
