@@ -17,7 +17,7 @@
 // Ported to Go from libavcodec/jfdctint_template.c, libavcodec/simple_idct_template.c, libavcodec/pixblockdsp.c and
 // libavcodec/idctdsp.c in FFmpeg 9.1.
 
-//go:build goexperiment.simd && (amd64 || arm64)
+//go:build goexperiment.simd && (amd64 || arm64 || wasm)
 
 package blocks
 

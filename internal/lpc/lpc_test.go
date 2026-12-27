@@ -17,6 +17,8 @@ import (
 	"math/rand/v2"
 	"slices"
 	"testing"
+
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 // signal returns a sum of two tones and noise.
@@ -88,6 +90,54 @@ func TestReflectionFloat(t *testing.T) {
 	new(Analyzer).ReflectionFloat(got, samples, window)
 	if math.Abs(math.Abs(got[0])-math.Cos(frequency)) > 1e-3 || math.Abs(math.Abs(got[1])-1) > 1e-2 {
 		t.Errorf("got %v", got)
+	}
+}
+
+// TestSubtract compares each version of the functions with the plain version.
+func TestSubtract(t *testing.T) {
+	random := rand.New(rand.NewPCG(3, 4))
+	// numbers returns random numbers with a maximum number of bits.
+	numbers := func(count, bits int) []int32 {
+		s := make([]int32, count)
+		for i := range s {
+			s[i] = int32(random.Uint32()) >> (32 - bits)
+		}
+		return s
+	}
+	compare := func(table *kernel.Table[Subtract], sampleBits int) {
+		for _, count := range []int{33, 40, 47, 1001} {
+			for order := range MaxOrder + 1 {
+				src, filter := numbers(count, sampleBits), numbers(order, 15)
+				want, got := make([]int32, count), make([]int32, count)
+				for name, f := range table.All() {
+					f(got, src, filter, 11)
+					if name == "plain" {
+						copy(want, got)
+					} else if !slices.Equal(got, want) {
+						t.Errorf("%s: a filter of order %d for %d samples gives a different result", name, order, count)
+					}
+				}
+			}
+		}
+	}
+	compare(Subtract16, 16)
+	compare(Subtract32, 32)
+}
+
+// BenchmarkSubtract measures each version of the functions for 4096 samples.
+func BenchmarkSubtract(b *testing.B) {
+	const count = 4096
+	src, dst := signal(count), make([]int32, count)
+	filter := slices.Repeat([]int32{1000, -900}, 4)
+	for label, table := range map[string]*kernel.Table[Subtract]{"16": Subtract16, "32": Subtract32} {
+		for name, f := range table.All() {
+			b.Run(label+"/"+name, func(b *testing.B) {
+				b.SetBytes(4 * count)
+				for b.Loop() {
+					f(dst, src, filter, 11)
+				}
+			})
+		}
 	}
 }
 

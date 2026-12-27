@@ -1,4 +1,4 @@
-//go:build goexperiment.simd && (amd64 || arm64)
+//go:build goexperiment.simd && (amd64 || arm64 || wasm)
 
 // AVX2 versions of the hot functions of the AAC encoder
 //

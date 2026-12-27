@@ -109,29 +109,29 @@ These values are for video with 1920x1080 pixels, in Chrome 159 on 4 processor c
 
 | Decoder, frames in a second | Go | Browser, pixels in the program | Browser, frames in the browser |
 | --- | --- | --- | --- |
-| H.264 | 25 | 458 | 770 |
-| VP9 | 7 | 255 | 366 |
-| AV1 | 9 | 386 | 602 |
+| H.264 | 32 | 413 | 741 |
+| VP9 | 19 | 255 | 343 |
+| AV1 | 17 | 376 | 572 |
 
-The Go code had no vector code for WebAssembly at this time. The encoders of the browser made 112 (H.264), 71 (VP9) and 96 (AV1) frames in a second. To copy a frame took 1.4 ms to the browser and 1.8 ms from the browser.
+The Go code uses its vector code for WebAssembly. The encoders of the browser made 139 (H.264), 68 (VP9) and 95 (AV1) frames in a second. To copy a frame took 1.4 ms to the browser and 2.1 ms from the browser.
 
 The next values are for the filters, in Edge 159 on a laptop with an RTX 5000 Ada. Each value is the mean of 3 runs. If the pixels are in the program, the time includes the copies to and from the browser.
 
 | Filter, frames in a second | Go | WebGPU, pixels in the program | WebGPU, frames in the browser |
 | --- | --- | --- | --- |
-| 1920x1080 to 1280x720 | 9 | 58 | 276 |
-| 1920x1080 to 3840x2160 | 2 | 42 | 187 |
-| Change to RGBA | 25 | 47 | 193 |
-| Blur | 5 | 37 | 248 |
+| 1920x1080 to 1280x720 | 17 | 68 | 282 |
+| 1920x1080 to 3840x2160 | 6 | 44 | 185 |
+| Change to RGBA | 19 | 55 | 221 |
+| Blur | 24 | 49 | 281 |
 
 On the same laptop, we changed a video of 4 seconds from 1920x1080 to 1280x720 and wrote it as H.264. The browser encoded the video each time.
 
 | Time in seconds | H.264 input | HEVC input |
 | --- | --- | --- |
-| Go decoder, `scale` | 39.5 | 37.0 |
-| Browser decoder, `scale` | 22.0 | 17.5 |
-| Browser decoder, `scale_webgpu` | 3.9 | 3.9 |
+| Go decoder, `scale` | 19.2 | 18.0 |
+| Browser decoder, `scale` | 11.9 | 11.9 |
+| Browser decoder, `scale_webgpu` | 2.9 | 3.5 |
 
-A software version of WebGPU is slower than the Go scaler: approximately 4 frames in a second against 7 on 4 processor cores. Thus the filters write a message if the browser has only such a version.
+A software version of WebGPU is slower than the Go scaler: approximately 12 frames in a second against 27 on 4 processor cores. Thus the filters write a message if the browser has only such a version.
 
 To measure again, add `-run '^$' -bench .` to the command for the tests.

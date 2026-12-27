@@ -42,6 +42,7 @@ import (
 type Stream struct {
 	Parameters avcodec.Parameters
 	Packets    []avcodec.Packet
+	hasNoTag   bool // The container does not have a tag for the codec. The directory of the file is the name of the decoder.
 }
 
 // Load reads all files of an archive.
@@ -80,16 +81,30 @@ func NewStream(tb testing.TB, name string, file []byte) Stream {
 		for _, p := range packets {
 			s.Packets = append(s.Packets, *p)
 		}
+		if s.Parameters.ID == "" || s.Parameters.ID == "none" {
+			s.Parameters.ID, s.hasNoTag = findCodec(name), true
+		}
 		return s
 	case ".avi":
-		return splitAVI(tb, avcodec.ID(path.Dir(name)), file)
+		return splitAVI(tb, findCodec(name), file)
 	case ".apng":
 		return splitAPNG(tb, file)
 	}
 	return Stream{
-		Parameters: avcodec.Parameters{Type: avcodec.Video, ID: avcodec.ID(path.Dir(name))},
+		Parameters: avcodec.Parameters{Type: avcodec.Video, ID: findCodec(name)},
 		Packets:    []avcodec.Packet{{Data: file, Key: true}},
 	}
+}
+
+// findCodec returns the codec of a file. The directory of the file has the name of the decoder or of the codec.
+//
+// Parameters:
+//   - name: the name of the file in the archive.
+func findCodec(name string) avcodec.ID {
+	if descriptor, err := avcodec.DecoderByName(path.Dir(name)); err == nil {
+		return descriptor.ID
+	}
+	return avcodec.ID(path.Dir(name))
 }
 
 // splitAVI finds the packets in an AVI file that has only one stream.
@@ -251,9 +266,13 @@ func compare(t *testing.T, name string, file []byte) {
 	if err := os.WriteFile(input, file, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	stream := NewStream(t, name, file)
 	arguments := []string{"-cpuflags", "0"} // Some transforms have a different result with the assembly for x86.
 	switch path.Ext(name) {
 	case ".nut", ".flv", ".apng":
+		if stream.hasNoTag {
+			arguments = append(arguments, "-c:v", path.Dir(name))
+		}
 	case ".avi":
 		arguments = append(arguments, "-c:v", path.Dir(name)) // The container has no tag for some codecs.
 	default:
@@ -262,7 +281,7 @@ func compare(t *testing.T, name string, file []byte) {
 	arguments = append(arguments, "-i", input, "-fps_mode", "passthrough", "-f", "rawvideo", "-")
 	want := reftest.FFmpeg(t, arguments...)
 	var got []byte
-	NewStream(t, name, file).Decode(t, func(f *avutil.Frame) error {
+	stream.Decode(t, func(f *avutil.Frame) error {
 		got = codectest.AppendImage(got, f)
 		return nil
 	})

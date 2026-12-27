@@ -16,7 +16,7 @@
 
 // Ported to Go from libavcodec/vp9dsp_template.c in FFmpeg 9.1.
 
-//go:build goexperiment.simd && (amd64 || arm64)
+//go:build goexperiment.simd && (amd64 || arm64 || wasm)
 
 package pixels
 

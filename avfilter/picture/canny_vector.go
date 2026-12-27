@@ -16,7 +16,7 @@
 
 // Ported to Go from libavfilter/edge_common.c, libavfilter/vf_idet.c and libavfilter/vf_normalize.c in FFmpeg 9.1.
 
-//go:build goexperiment.simd && (amd64 || arm64)
+//go:build goexperiment.simd && (amd64 || arm64 || wasm)
 
 package picture
 

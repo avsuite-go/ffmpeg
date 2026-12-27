@@ -10,14 +10,14 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavutil/half2float.h in FFmpeg 9.1.
+// Ported to Go from libavutil/half2float.h, libavutil/float2half.h and libavutil/float2half.c in FFmpeg 9.1.
 
 // Package half converts numbers with 16 bits in the format IEEE 754 binary16.
 package half
 
 import "math"
 
-// Float32 converts a number. The result is always exact.
+// Float32 converts a number. The result is always exact, but all undefined numbers become quiet ones.
 //
 // Parameters:
 //   - h: the bits of the number.
@@ -32,7 +32,9 @@ func Float32(h uint16) float32 {
 	value := uint32(h & magnitude)
 	var bits uint32
 	switch {
-	case value >= infinity:
+	case value > infinity:
+		bits = value<<13 | 0xFF<<23 | 1<<22
+	case value == infinity:
 		bits = value<<13 | 0xFF<<23
 	case value >= implicit:
 		bits = value<<13 + bias
@@ -40,4 +42,31 @@ func Float32(h uint16) float32 {
 		bits = math.Float32bits(float32(value) * denormal)
 	}
 	return math.Float32frombits(bits | uint32(h&^magnitude)<<16)
+}
+
+// Truncate converts a number to 16 bits. The result is the nearest number in the direction of zero, but a number that is too large
+// becomes infinite.
+//
+// Parameters:
+//   - v: the number.
+func Truncate(v float32) uint16 {
+	const (
+		infinity = 0x7C00
+		implicit = 1 << 23 // The highest bit of a fraction, which the format does not contain.
+	)
+	bits := math.Float32bits(v)
+	sign := uint16(bits >> 16 & 0x8000)
+	fraction := bits & (implicit - 1)
+	switch exponent := int(bits>>23&0xFF) - 127; {
+	case exponent < -24:
+		return sign
+	case exponent < -14:
+		return sign | uint16((implicit|fraction)>>(-exponent-1))
+	case exponent <= 15:
+		return sign | uint16(exponent+15)<<10 | uint16(fraction>>13)
+	case exponent < 128:
+		return sign | infinity
+	default:
+		return sign | infinity | uint16(fraction>>13)
+	}
 }

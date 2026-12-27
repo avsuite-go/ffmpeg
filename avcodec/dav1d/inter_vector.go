@@ -5,7 +5,7 @@
 
 // Ported to Go from src/mc_tmpl.c in dav1d 1.6.0.
 
-//go:build goexperiment.simd && (amd64 || arm64)
+//go:build goexperiment.simd && (amd64 || arm64 || wasm)
 
 package dav1d
 
