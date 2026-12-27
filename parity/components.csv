@@ -153,7 +153,7 @@ decoder,dds,core,yes,done,avcodec/still,libavcodec/dds.c,texturedsp
 decoder,derf_dpcm,core,yes,done,avcodec/dpcm,libavcodec/dpcm.c,
 decoder,dfa,core,yes,done,avcodec/gamevideo,libavcodec/dfa.c,
 decoder,dfpwm,core,yes,done,avcodec/simpleaudio,libavcodec/dfpwmdec.c,
-decoder,dirac,core,yes,todo,,libavcodec/diracdec.c libavcodec/dirac.c libavcodec/diracdsp.c libavcodec/diractab.c libavcodec/dirac_arith.c libavcodec/dirac_dwt.c libavcodec/dirac_vlc.c,dirac_parse dwt golomb mpegvideoencdsp qpeldsp videodsp
+decoder,dirac,core,yes,done,avcodec/dirac,libavcodec/diracdec.c libavcodec/dirac.c libavcodec/diracdsp.c libavcodec/diractab.c libavcodec/dirac_arith.c libavcodec/dirac_dwt.c libavcodec/dirac_vlc.c,dirac_parse dwt golomb mpegvideoencdsp qpeldsp videodsp
 decoder,dnxhd,core,yes,done,avcodec/dnxhd,libavcodec/dnxhddec.c libavcodec/dnxhddata.c,blockdsp idctdsp
 decoder,dolby_e,core,yes,done,avcodec/dolbye,libavcodec/dolby_e.c libavcodec/dolby_e_parse.c libavcodec/kbdwin.c,
 decoder,dpx,core,yes,done,avcodec/dpx,libavcodec/dpx.c,
@@ -1291,7 +1291,7 @@ muxer,dash,core,yes,done,avformat/dash,libavformat/dash.c libavformat/dashenc.c 
 muxer,data,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,daud,core,yes,done,avformat/recorder,libavformat/daudenc.c,pcm_rechunk_bsf
 muxer,dfpwm,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
-muxer,dirac,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
+muxer,dirac,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,dnxhd,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
 muxer,dts,core,yes,done,avformat/dts,libavformat/rawenc.c,
 muxer,dv,core,yes,done,avformat/dv,libavformat/dvenc.c,dvprofile
@@ -1456,7 +1456,7 @@ parser,cavsvideo,core,yes,done,avcodec/cavs,libavcodec/cavs_parser.c,
 parser,cook,core,yes,done,avcodec/cook,libavcodec/cook_parser.c,
 parser,cri,core,yes,done,avcodec/pictureparse,libavcodec/cri_parser.c,
 parser,dca,core,yes,done,avcodec/dca,libavcodec/dca_parser.c libavcodec/dca_exss.c libavcodec/dca.c libavcodec/dca_sample_rate_tab.c,
-parser,dirac,core,yes,todo,,libavcodec/dirac_parser.c,
+parser,dirac,core,yes,done,avcodec/dirac,libavcodec/dirac_parser.c,
 parser,dnxhd,core,yes,todo,,libavcodec/dnxhd_parser.c libavcodec/dnxhddata.c,
 parser,dnxuc,core,yes,todo,,libavcodec/dnxuc_parser.c,
 parser,dolby_e,core,yes,done,avcodec/dolbye,libavcodec/dolby_e_parser.c libavcodec/dolby_e_parse.c,

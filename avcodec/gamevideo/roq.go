@@ -61,6 +61,7 @@ func init() {
 		}
 		d := &roq{Base: picture.NewBase(stream)}
 		d.Stream.PixelFormat = avutil.PixelFormatYUVJ444P
+		d.Stream.Color.Range = avutil.RangeFull
 		size := 3 * stream.Width * stream.Height
 		d.current, d.last = make([]byte, size), make([]byte, size)
 		return d, nil

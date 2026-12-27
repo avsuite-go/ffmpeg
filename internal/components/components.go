@@ -45,6 +45,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/cook"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dav1d"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dca"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/dirac"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/discpcm"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dnxhd"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dolbye"
