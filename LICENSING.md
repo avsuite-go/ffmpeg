@@ -10,7 +10,6 @@ ffmpeg-go is a direct port of FFmpeg, so it has the same licences. Some decoders
 | `sox/dolby` module | GPL 2 only | [sox/dolby/LICENSE](sox/dolby/LICENSE) |
 | `x264` module | GPL 2 or later | [x264/LICENSE](x264/LICENSE) |
 | `atmos` module | Apache 2.0 | [atmos/LICENSE](atmos/LICENSE), [atmos/NOTICE](atmos/NOTICE) |
-| Gopher images in `branding` | CC BY 4.0 | [branding/README.md](branding/README.md#credit) |
 
 Some files have a different, compatible licence, such as the zlib licence. The top of each such file gives its licence. The AV1 decoder is a port of dav1d and has the BSD 2-clause licence, [avcodec/dav1d/COPYING](avcodec/dav1d/COPYING).
 

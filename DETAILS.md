@@ -294,6 +294,7 @@ A component registers itself in an `init` function. A program gets the component
 3. Import the package in `internal/components/components.go`.
 4. Add comparisons to `internal/ffmpeg/reference_test.go`, and a fuzz test for each demuxer and decoder.
 5. Change the row in the parity ledger.
+6. If users can read, write or stream a new format, change its row in `FORMATS.md`. Put new commands in `EXAMPLES.md`. Do not add formats to `README.md`, which stays short.
 
 ### Add a file format
 
