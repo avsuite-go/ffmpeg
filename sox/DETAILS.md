@@ -19,6 +19,7 @@ The port follows sox_ng 14.9.0.1. The C version of that release decides if the p
 | `effect/noise` | `noiseprof`, `noisered` and `speexdsp` |
 | `effect/analysis` | `stat` and `stats`, which measure a sound and do not change it |
 | `effect/spectrogram` | `spectrogram`, which draws the frequencies of a sound in a PNG picture |
+| `effect/ladspa` | `ladspa`, which uses plugins. Refer to [Plugins](#plugins) |
 | `effect/all` | Imports all effects |
 | `dolby` | A separate module for the noise reduction of tapes. Refer to [dolby/DETAILS.md](dolby/DETAILS.md) |
 | `internal/dsp` | The Fourier transform, the design of filters, convolution, and queues |
@@ -50,9 +51,26 @@ A processor can also have the method `Drain` to write samples after the end of t
 5. Add incorrect arguments and an example to `effect/all/all_test.go`.
 6. Change the row in [PARITY.md](PARITY.md).
 
+## Plugins
+
+The effect `ladspa` loads plugins in the LADSPA format. They are C libraries, so the effect needs cgo. The build tag `ffplugins` adds it:
+
+| Build | The effect `ladspa` |
+| --- | --- |
+| Usual build | An error message that tells the user how to get the effect. There is no cgo in this build, also if `CGO_ENABLED` is 1 |
+| `CGO_ENABLED=1 go build -tags ffplugins`, or `make PLUGINS=1` | Operates on Unix systems. Windows is not supported |
+
+`library.go` has all C code of the package. It opens a library with `dlopen` and calls the functions of its plugins. `ladspa.go` reads the arguments, selects the plugin, and moves the samples. The buffers are in C memory, because a plugin keeps the pointers between two calls.
+
+A plugin operates in the process of the program. An error in a plugin can stop the program, so use only plugins that you trust.
+
+The effect looks for a library in the directories of the variable `LADSPA_PATH`, and then in `/usr/lib/ladspa`. If the variable is not set, it uses `/usr/local/lib/ladspa`, `/usr/lib64/ladspa` and `/usr/lib/ladspa`. On macOS, it also uses `/Library/Audio/Plug-Ins/LADSPA`. A name with a `/` is a path.
+
+The tests compile the plugins in `effect/ladspa/testdata/plugins.c`. Run `make test-plugins` to compare the effect with the C version.
+
 ## Comparison with the C version
 
-Run `make test-sox`. The first run downloads the sources of sox_ng and SpeexDSP and builds them in 30 seconds. It needs a C compiler, `autoconf`, `automake`, `libtool` and the static libraries and development files of `libgsm`, `libpng` and `zlib`. The variable `SOX_REFERENCE` gives the path of the program. If it is not set, the tests are skipped. CI always sets it.
+Run `make test-sox`. The first run downloads the sources of sox_ng and SpeexDSP and builds them in 30 seconds. It needs a C compiler, `autoconf`, `automake`, `libtool` and the static libraries and development files of `libgsm`, `libltdl`, `libpng` and `zlib`. The variable `SOX_REFERENCE` gives the path of the program. If it is not set, the tests are skipped. CI always sets it.
 
 `soxtest.Compare` sends the same sound through the port and the C version. It compares each sample, the number of samples, and the number of samples that were too large. The sound has quiet and loud parts, tones, noise, silence and the largest samples. The samples have 32 bits, and must be equal. `soxtest.CompareReports` compares the text of an effect. `soxtest.ComparePictures` compares each pixel of a picture. A maximum of 3 pixels can have the next color. Some effects have a tolerance of one step because the functions of the C library round differently:
 
@@ -111,6 +129,7 @@ This table shows the time for 10 seconds of 44.1 kHz stereo audio on one core of
 | `noiseprof` | 11 | 17 |
 | `noisered` | 84 | 73 |
 | `speexdsp` | 86 | 123 |
+| `ladspa` with a simple plugin | 5 | 5 |
 
 The effects with an oscillator, `loudness` and `centercut` need up to 25 ms at the start for tables. The accurate functions `libm.Sin` and `libm.Cos` make these tables. They use a series with less precision first, and calculate again only if the last bit is not sure.
 
@@ -122,6 +141,11 @@ The compressors calculate an exponential for each frame. `libm.FastExp` does thi
 
 ## Differences from SoX
 
+- `ladspa` gives an error if a plugin has no output for sound. SoX divides by zero.
+- `ladspa` with a plugin that has no input makes a sound with the length of the input. SoX does not stop.
+- If the sound has fewer channels than the input of the plugin, `ladspa` gives silence to the other ports. SoX divides the samples of one channel between the ports.
+- `ladspa -l` keeps the length of a sound that is shorter than the latency of the plugin. SoX makes it longer.
+- Some plugins have a default value that is a part of the sample rate. SoX ignores the sample rate for these values.
 - It is not possible to change the arguments of an effect while the chain runs, and there is no plot output (`--plot`).
 - SoX has undefined results if a sample is -2^31 or if the output of some effects is too large (`softvol`, `mcompand`, and the end of `compand` with a delay). The port limits the output to the largest sample.
 - `mcompand` with a delay stops SoX. The port gives an error at the start.

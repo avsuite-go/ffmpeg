@@ -33,7 +33,7 @@ The project also includes a port of [x264](https://www.videolan.org/developers/x
 
 In a web browser, the program can use the video hardware of the computer for H.264, HEVC, VP9 and AV1. The [browser page](gpu/browser/README.md) tells you more.
 
-The project also includes a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool. Almost all of its effects are ready for Go programs. The [SoX page](sox/README.md) tells you more.
+The project also includes a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool. All of its effects are ready for Go programs. The [SoX page](sox/README.md) tells you more.
 
 ## Try it
 
