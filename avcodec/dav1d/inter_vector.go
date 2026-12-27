@@ -10,9 +10,9 @@
 package dav1d
 
 import (
-	"github.com/avsuite-go/ffmpeg/internal/mocomp"
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/dav1d/mocomp"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -54,9 +54,9 @@ func loadSamples[P sample](src []P) vec.Int16x16 {
 //   - width: the number of samples. If it is larger than 16, the function writes 16 samples.
 func storeSamples[P sample](dst []P, v, most vec.Int16x16, width int) {
 	if isByte[P]() {
-		pixels.StoreFewBytes(sameMemory[uint8](dst), pixels.LimitToBytes(v), width)
+		pixelvec.StoreFewBytes(sameMemory[uint8](dst), pixelvec.LimitToBytes(v), width)
 	} else {
-		pixels.StoreWords(sameMemory[uint16](dst), pixels.LimitWords(v, most), width)
+		pixelvec.StoreWords(sameMemory[uint16](dst), pixelvec.LimitWords(v, most), width)
 	}
 }
 
@@ -115,7 +115,7 @@ func filterBytes(dst []int16, stride int, src []uint8, from, step, width, height
 // Parameters: refer to [filterBytes]. The output can be the same memory as the values.
 func filterWords(dst []int16, stride int, src []int16, from, step, width, height int, f *mocomp.Filter) {
 	pair := func(i int) vec.Int16x16 {
-		return vec.BroadcastInt32x8(pixels.JoinFactors(f.Taps[2*i], f.Taps[2*i+1])).AsInt16x16()
+		return vec.BroadcastInt32x8(pixelvec.JoinFactors(f.Taps[2*i], f.Taps[2*i+1])).AsInt16x16()
 	}
 	f0, f1, f2, f3 := pair(0), pair(1), pair(2), pair(3)
 	round, unused := vec.BroadcastInt32x8(f.Round), vec.BroadcastUint32x8(uint32(f.Shift))
@@ -231,7 +231,7 @@ func combineAVX2[P sample](m *mixture[P], mask []uint8) {
 		row, weights := m.dst[y*m.stride:][:m.width], mask[y*m.width:]
 		first, second := m.first[y*m.width:], m.second[y*m.width:]
 		for x := 0; x < m.width; x += 16 {
-			w := pixels.LoadFewBytes(weights[x:], m.width-x).ExtendToUint16().BitsToInt16()
+			w := pixelvec.LoadFewBytes(weights[x:], m.width-x).ExtendToUint16().BitsToInt16()
 			a, b := vec.LoadInt16x16(first[x:]), vec.LoadInt16x16(second[x:])
 			storeSamples(row[x:], mixer.mix(a, b, w, all.Sub(w)), most, m.width-x)
 		}
@@ -249,7 +249,7 @@ func findWeightsAVX2[P sample](m *mixture[P], weights []uint8) {
 	// The smallest block has 64 samples.
 	for i := 0; i < m.width*m.height; i += 16 {
 		difference := vec.LoadInt16x16(m.first[i:]).Sub(vec.LoadInt16x16(m.second[i:])).Abs().ToBits()
-		pixels.ToBytes(difference.Add(round).MulHigh(factor).Add(least).Min(most)).Store(weights[i:])
+		pixelvec.ToBytes(difference.Add(round).MulHigh(factor).Add(least).Min(most)).Store(weights[i:])
 	}
 	vec.ClearUpperHalves()
 }
@@ -271,7 +271,7 @@ func blendAVX2[P sample](dst []P, stride int, src []P, weights []uint8, width, h
 			if stepX == 0 {
 				w = vec.BroadcastInt16x16(int16(weights[y*stepY]))
 			} else {
-				w = pixels.LoadFewBytes(weights[y*stepY+x:], width-x).ExtendToUint16().BitsToInt16()
+				w = pixelvec.LoadFewBytes(weights[y*stepY+x:], width-x).ExtendToUint16().BitsToInt16()
 			}
 			storeSamples(row[x:], mixer.mix(loadSamples(row[x:]), loadSamples(other[x:]), all.Sub(w), w), most, width-x)
 		}

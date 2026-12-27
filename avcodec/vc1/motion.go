@@ -19,8 +19,8 @@
 package vc1
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // reference is a picture for the prediction.

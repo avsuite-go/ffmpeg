@@ -20,7 +20,7 @@ package cineform
 import (
 	"math"
 
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 var (

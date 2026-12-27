@@ -21,8 +21,8 @@
 package vc1
 
 import (
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -91,9 +91,9 @@ func shiftWords(v vec.Int16x16, shift int) vec.Int16x16 {
 func moveLongAVX2(dst, src []byte, stride, height, x, y, down int, average bool) {
 	across, along := &longTaps[x], &longTaps[y]
 	acrossTaps, alongTaps := newWordTaps(across), newWordTaps(along)
-	out, in := pixels.NewView(dst, stride, 8, height), pixels.NewView(src, stride, 8+3, height+3)
+	out, in := pixelvec.NewView(dst, stride, 8, height), pixelvec.NewView(src, stride, 8+3, height+3)
 	if y == 0 {
-		in = pixels.NewView(src[stride:], stride, 8+3, height)
+		in = pixelvec.NewView(src[stride:], stride, 8+3, height)
 	}
 	// load returns the pixels of two rows as words.
 	load := func(at int) vec.Int16x16 { return in.LoadPair8(at, at+stride).ExtendToUint16().AsInt16x16() }
@@ -132,7 +132,7 @@ func moveLongAVX2(dst, src []byte, stride, height, x, y, down int, average bool)
 			v = sum.Sub(vec.BroadcastInt16x16(bias >> lastShift))
 		}
 		at = 2 * row * stride
-		result := pixels.LimitToBytes(v)
+		result := pixelvec.LimitToBytes(v)
 		if average {
 			result = result.Average(out.LoadPair8(at, at+stride))
 		}

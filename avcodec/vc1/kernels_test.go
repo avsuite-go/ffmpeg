@@ -16,8 +16,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
-	"github.com/avsuite-go/ffmpeg/internal/kerneltest"
+	"github.com/avsuite-go/kernels/base/kerneltest"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // kernelCases has the functions with vector versions.

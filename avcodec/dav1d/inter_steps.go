@@ -13,7 +13,7 @@ package dav1d
 import (
 	"unsafe"
 
-	"github.com/avsuite-go/ffmpeg/internal/mocomp"
+	"github.com/avsuite-go/kernels/dav1d/mocomp"
 )
 
 // isByte tells if the type of the samples is uint8. The compiler knows the result.

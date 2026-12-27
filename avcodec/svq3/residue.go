@@ -18,8 +18,8 @@
 package svq3
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // The coefficients of a macroblock are in 16 luma blocks and in 4 blocks of each chroma plane. A block has 4x4 coefficients, row

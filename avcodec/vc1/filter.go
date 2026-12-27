@@ -18,7 +18,7 @@
 
 package vc1
 
-import "github.com/avsuite-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/kernels/base/kernel"
 
 // smoothColumn makes the pixels on the two sides of an edge smooth, at one position of the edge. It tells if the filter is
 // necessary there.

@@ -19,8 +19,8 @@
 package snow
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 const (

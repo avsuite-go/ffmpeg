@@ -55,8 +55,8 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 // weightScale is the factor for all numbers in a file with a network.

@@ -13,8 +13,8 @@ import (
 	"math/bits"
 	"unsafe"
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 // transformPass is one direction of a transform.
@@ -127,8 +127,8 @@ func (s *wordSlots) sineFour() {
 	half := vec.BroadcastInt32x8(2048)
 	for i := range sineFactors {
 		f := &sineFactors[i]
-		first := vec.BroadcastInt32x8(pixels.JoinFactors(f[0], f[1])).AsInt16x16()
-		second := vec.BroadcastInt32x8(pixels.JoinFactors(f[2], f[3])).AsInt16x16()
+		first := vec.BroadcastInt32x8(pixelvec.JoinFactors(f[0], f[1])).AsInt16x16()
+		second := vec.BroadcastInt32x8(pixelvec.JoinFactors(f[2], f[3])).AsInt16x16()
 		low := low0.DotProductPairs(first).Add(low1.DotProductPairs(second)).Add(half).ShiftAllRight(12)
 		high := high0.DotProductPairs(first).Add(high1.DotProductPairs(second)).Add(half).ShiftAllRight(12)
 		low.SaturateToInt16ConcatGrouped(high).StoreArray(&s[i])
@@ -152,7 +152,7 @@ func (s *wordSlots) scale(f multiplier, count int) {
 		}
 		return
 	}
-	factors, shift := vec.BroadcastInt32x8(pixels.JoinFactors(int16(f.factor), int16(f.half))).AsInt16x16(), vec.BroadcastUint32x8(uint32(f.shift))
+	factors, shift := vec.BroadcastInt32x8(pixelvec.JoinFactors(int16(f.factor), int16(f.half))).AsInt16x16(), vec.BroadcastUint32x8(uint32(f.shift))
 	one := vec.BroadcastInt16x16(1)
 	for i := range s[:count] {
 		v := vec.LoadInt16x16Array(&s[i])
@@ -333,14 +333,14 @@ func addSlots[P sample](dst []P, stride int, s *wordSlots, p *transformPass, wid
 //   - width: the number of samples.
 func loadFewSamples[P sample](src []P, width int) vec.Int16x16 {
 	if isByte[P]() {
-		return pixels.LoadFewBytes(sameMemory[uint8](src), width).ExtendToUint16().BitsToInt16()
+		return pixelvec.LoadFewBytes(sameMemory[uint8](src), width).ExtendToUint16().BitsToInt16()
 	}
 	words := sameMemory[uint16](src)
 	switch {
 	case width >= 16:
-		return vec.LoadInt16x16(pixels.Signed(words))
+		return vec.LoadInt16x16(pixelvec.Signed(words))
 	case width == 8:
-		return vec.Int16x16{}.SetLo(vec.LoadInt16x8(pixels.Signed(words)))
+		return vec.Int16x16{}.SetLo(vec.LoadInt16x8(pixelvec.Signed(words)))
 	}
 	first := vec.Uint64x2{}.SetElem(0, *(*uint64)(unsafe.Pointer(&words[:4][0])))
 	return vec.Int16x16{}.SetLo(first.AsUint16x8().BitsToInt16())
@@ -472,8 +472,8 @@ func addMeanAVX2[P sample](dst []P, stride, width, height int, mean, most int32)
 		row := dst[y*stride:][:width]
 		if width < 16 {
 			bytes := sameMemory[uint8](row)
-			old := pixels.LoadFewBytes(bytes, width).ExtendToUint16().BitsToInt16()
-			pixels.StoreFewBytes(bytes, pixels.LimitToBytes(old.Add(change)), width)
+			old := pixelvec.LoadFewBytes(bytes, width).ExtendToUint16().BitsToInt16()
+			pixelvec.StoreFewBytes(bytes, pixelvec.LimitToBytes(old.Add(change)), width)
 			continue
 		}
 		for x := 0; x < width; x += 16 {

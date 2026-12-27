@@ -21,7 +21,7 @@ package swresample
 
 import (
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
 )
 
 // The functions in this file change the size of the samples. The portable vector package cannot do that, so

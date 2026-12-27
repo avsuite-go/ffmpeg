@@ -11,8 +11,8 @@
 package dav1d
 
 import (
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 // findIndexesAVX2 is [findIndexes] with vectors.
@@ -28,7 +28,7 @@ func findIndexesAVX2[P sample](b *grainBlockOf[P], src, luma []P) {
 	i := b.plane - 1
 	one, most := vec.BroadcastInt32x8(1), vec.BroadcastInt32x8(1<<b.depth-1)
 	pair := vec.BroadcastInt16x16(1)
-	gains := vec.BroadcastInt32x8(pixels.JoinFactors(int16(b.chromaLumaGain[i]), int16(b.chromaGain[i]))).AsInt16x16()
+	gains := vec.BroadcastInt32x8(pixelvec.JoinFactors(int16(b.chromaLumaGain[i]), int16(b.chromaGain[i]))).AsInt16x16()
 	offset := vec.BroadcastInt32x8(int32(b.chromaOffset[i]) << (b.depth - 8))
 	// find calculates 8 positions from the luma samples and the samples of chroma.
 	find := func(index, v vec.Int32x8) vec.Int32x8 {

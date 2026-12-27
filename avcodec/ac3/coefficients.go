@@ -24,9 +24,9 @@ import (
 	"math"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"github.com/avsuite-go/ffmpeg/internal/lfg"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 // largestExponent is the largest exponent of a coefficient. The value of a coefficient is mantissa / 2^exponent.

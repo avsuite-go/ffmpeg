@@ -20,8 +20,8 @@ package mpegdec
 
 import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // kind has the properties of a macroblock.

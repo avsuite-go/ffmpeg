@@ -20,7 +20,7 @@
 
 package aac
 
-import "github.com/avsuite-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/kernels/base/kernel"
 
 // These are the tables of the hot functions. Refer to the plain functions.
 var (

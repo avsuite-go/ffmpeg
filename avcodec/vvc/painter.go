@@ -17,7 +17,7 @@
 
 package vvc
 
-import "github.com/avsuite-go/ffmpeg/avcodec/h26x"
+import "github.com/avsuite-go/kernels/ffmpeg/h26x"
 
 // painter makes the samples of the blocks. There is one type for depths of 8 bits, and one for the other depths.
 type painter interface {

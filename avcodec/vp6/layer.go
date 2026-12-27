@@ -18,9 +18,9 @@
 package vp6
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/vpx"
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // version has the parts that are different in the two formats. It can keep data for a layer.

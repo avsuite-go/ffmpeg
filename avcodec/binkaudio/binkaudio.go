@@ -27,16 +27,16 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
 	"github.com/avsuite-go/ffmpeg/internal/audiodec"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 const (
-	cosineChannels = 6                                 // The maximum number of channels for the cosine version.
-	maxOverlap     = 256                               // The maximum number of samples that two frames have in common.
-	maxBands       = len(audiodsp.CriticalFrequencies) // The maximum number of bands.
-	sizeField      = 4                                 // The number of bytes before the bits of a packet.
+	cosineChannels = 6                                    // The maximum number of channels for the cosine version.
+	maxOverlap     = 256                                  // The maximum number of samples that two frames have in common.
+	maxBands       = len(audiowindow.CriticalFrequencies) // The maximum number of bands.
+	sizeField      = 4                                    // The number of bytes before the bits of a packet.
 )
 
 // runLengths contains the number of groups of 8 coefficients that have the same width, for each code.
@@ -139,7 +139,7 @@ func (d *decoder) setScale() {
 //   - limit: the highest frequency of the signal, in Hz.
 func (d *decoder) setBands(limit int) {
 	d.bands[0] = 2
-	for _, frequency := range audiodsp.CriticalFrequencies[:maxBands-1] {
+	for _, frequency := range audiowindow.CriticalFrequencies[:maxBands-1] {
 		if limit <= frequency {
 			break
 		}

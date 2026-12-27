@@ -19,8 +19,8 @@
 package aac
 
 import (
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 // lowestNoise is the lowest frequency in Hz of the bands that noise can replace.

@@ -20,7 +20,7 @@
 
 package mpegenc
 
-import "github.com/avsuite-go/ffmpeg/internal/vec"
+import "github.com/avsuite-go/kernels/base/vec"
 
 func init() {
 	hasAVX2 := vec.HasAVX2()

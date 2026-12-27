@@ -17,7 +17,7 @@
 
 package vvc
 
-import "github.com/avsuite-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/kernels/base/kernel"
 
 // kernels are the functions of this package that use the most time and depend on the type of the samples.
 type kernels[P sample] struct {

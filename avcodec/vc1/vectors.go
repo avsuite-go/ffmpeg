@@ -19,8 +19,8 @@
 package vc1
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // vector is a motion vector in the tables of a picture. The unit is a quarter of a pixel.

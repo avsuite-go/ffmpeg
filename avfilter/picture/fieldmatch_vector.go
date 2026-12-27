@@ -21,8 +21,8 @@
 package picture
 
 import (
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -56,7 +56,7 @@ func findCombsAVX2(mask []uint8, rows *[5][]uint8, threshold int) {
 		sums := fromAbove.Add(fromBelow)
 		sums = sums.Add(sums).Add(sums).Sub(v.Add(v)).Add(bytesToWords(rows[0][x:])).Add(bytesToWords(rows[4][x:]))
 		combed := fromAbove.Abs().Greater(limit).And(fromBelow.Abs().Greater(limit)).And(sums.Abs().Greater(sumLimit))
-		pixels.ToBytes(combed.ToInt16x16().ToBits().And(one)).Store(mask[x:])
+		pixelvec.ToBytes(combed.ToInt16x16().ToBits().And(one)).Store(mask[x:])
 	}
 	vec.ClearUpperHalves()
 	var rest [5][]uint8

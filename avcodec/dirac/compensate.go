@@ -20,8 +20,8 @@
 package dirac
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // weightShift is the number of bits after the point in the weights of overlapping blocks.

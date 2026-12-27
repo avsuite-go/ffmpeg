@@ -18,7 +18,7 @@ package dca
 
 import (
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // floatArithmetic is the arithmetic for floating-point numbers.

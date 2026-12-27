@@ -16,7 +16,7 @@
 
 package intrax8
 
-import "github.com/avsuite-go/ffmpeg/avcodec/blocks"
+import "github.com/avsuite-go/kernels/ffmpeg/blocks"
 
 // These are the positions of the pixels around a block in [border]. Each part has eight pixels, but the corner has one.
 //

@@ -21,7 +21,7 @@ import (
 	"math/bits"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 // outputChannel makes the samples of a channel of the output.

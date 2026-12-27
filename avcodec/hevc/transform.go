@@ -20,7 +20,7 @@
 
 package hevc
 
-import "github.com/avsuite-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/kernels/base/kernel"
 
 // transformFunc does the inverse transform of a block in its memory.
 //

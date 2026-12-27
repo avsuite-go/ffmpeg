@@ -22,8 +22,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // A list of codes has groups with this form:

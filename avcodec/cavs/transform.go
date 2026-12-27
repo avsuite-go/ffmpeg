@@ -18,8 +18,8 @@
 package cavs
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // addBlock is the table of the versions of the inverse transform. The function adds the results to a block of 8x8 pixels, and can

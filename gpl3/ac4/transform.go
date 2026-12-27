@@ -19,7 +19,8 @@ package ac4
 
 import (
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 // inverse contains the transform and the window for one length.
@@ -49,7 +50,7 @@ func (t *transforms) get(length int) *inverse {
 			panic(err) // The framing permits only the lengths that the transform has.
 		}
 		v = &inverse{transform: transform, window: make([]float32, length)}
-		audiodsp.KBDWindow(v.window, windowShape(length))
+		audiowindow.KBDWindow(v.window, windowShape(length))
 		t.inverses[length] = v
 	}
 	return v

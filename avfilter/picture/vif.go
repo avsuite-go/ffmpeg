@@ -24,9 +24,9 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 // fidelityScales is the number of picture sizes that the filter vif compares. Each size is half of the size before it.

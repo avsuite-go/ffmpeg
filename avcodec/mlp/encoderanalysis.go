@@ -24,7 +24,7 @@ import (
 	"slices"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/lpc"
+	"github.com/avsuite-go/kernels/ffmpeg/lpcdsp"
 )
 
 // encoderChannel has the samples of a channel in a group, and the parameters that the encoder selects for them.
@@ -166,7 +166,7 @@ func (c *encoderChannel) predict(e *encoder, count int) {
 	}
 	copy(residual, samples[:firstBlock])
 	// The filter copies the samples at its start. They are the last ones of the first block.
-	lpc.Subtract32.Best(residual[firstBlock-order:], samples[firstBlock-order:], c.filter.factors, c.filter.shift)
+	lpcdsp.Subtract32.Best(residual[firstBlock-order:], samples[firstBlock-order:], c.filter.factors, c.filter.shift)
 }
 
 // encoderMatrix replaces one of two channels by its difference from the other channel.

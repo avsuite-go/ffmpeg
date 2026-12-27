@@ -27,8 +27,9 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
 	"github.com/avsuite-go/ffmpeg/internal/audiodec"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 const (
@@ -122,7 +123,7 @@ func newAtrac1(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder, 
 		Base:       audiodec.NewBase(stream, avutil.SampleFloatPlanar),
 		blockAlign: stream.BlockAlign, channels: make([]atrac1Channel, channels),
 	}
-	audiodsp.SineWindow(d.window[:])
+	audiowindow.SineWindow(d.window[:])
 	var transforms [3]*tx.Transform[float32]
 	for i, size := range []int{shortBlock, 128, 256} {
 		var err error

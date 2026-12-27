@@ -19,8 +19,8 @@
 package mpegvideo
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // lastCoefficient is the position of the last coefficient in the order of the stream.

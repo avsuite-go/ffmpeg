@@ -21,7 +21,7 @@ package picture
 import (
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
 )
 
 func init() { blendBytes.Add(vec.NameAVX2, blendBytesAVX2, vec.HasAVX2()) }

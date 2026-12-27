@@ -19,10 +19,10 @@
 package rv34
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/intra"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avcodec/realvideo"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // unknownMode is the prediction mode of a block in a different slice.

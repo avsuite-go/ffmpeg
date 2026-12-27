@@ -5,9 +5,26 @@ go 1.27.0
 require (
 	github.com/avsuite-go/ffmpeg v0.0.0
 	github.com/avsuite-go/ffmpeg/gpl v0.0.0
-	github.com/avsuite-go/ffmpeg/gpu/nvidia v0.0.0
-	github.com/avsuite-go/ffmpeg/gpu/vulkan v0.0.0
-	github.com/avsuite-go/ffmpeg/x264 v0.0.0
+	github.com/avsuite-go/kernels/base v0.0.0-20261227120216-6857dbf13264
+	github.com/avsuite-go/kernels/ffmpeg v0.0.0-20261227120638-4cc9538e51c7
+)
+
+require (
+	github.com/avsuite-go/ffmpeg/gpu/nvidia v0.0.0 // indirect
+	github.com/avsuite-go/ffmpeg/gpu/vulkan v0.0.0 // indirect
+	github.com/avsuite-go/ffmpeg/x264 v0.0.0 // indirect
+	github.com/avsuite-go/kernels/dav1d v0.0.0-20261227120216-6857dbf13264 // indirect
+	github.com/dunglas/httpsfv v1.1.1 // indirect
+	github.com/pion/dtls/v3 v3.1.16 // indirect
+	github.com/pion/logging v0.2.4 // indirect
+	github.com/pion/transport/v5 v5.0.0 // indirect
+	github.com/quic-go/qpack v0.6.0 // indirect
+	github.com/quic-go/quic-go v0.66.0 // indirect
+	github.com/quic-go/webtransport-go v0.14.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 )
 
 replace (

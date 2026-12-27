@@ -26,10 +26,11 @@ import (
 	"github.com/avsuite-go/ffmpeg/avcodec/mpeg4audio"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"github.com/avsuite-go/ffmpeg/internal/lpc"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 func init() {
@@ -292,8 +293,8 @@ func (e *encoder) setBandwidth(cutoff int) {
 func (w *encoderWindows) init() (err error) {
 	for i, size := range [...]int{1024, 128} {
 		w.sine[i], w.kaiser[i] = make([]float32, size), make([]float32, size)
-		audiodsp.SineWindow(w.sine[i])
-		audiodsp.KBDWindow(w.kaiser[i], [...]float64{4, 6}[i])
+		audiowindow.SineWindow(w.sine[i])
+		audiowindow.KBDWindow(w.kaiser[i], [...]float64{4, 6}[i])
 		if w.transforms[i], err = tx.New[float32](tx.MDCT, size, false, 32768, 0); err != nil {
 			return err
 		}

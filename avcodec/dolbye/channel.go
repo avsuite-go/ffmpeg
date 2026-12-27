@@ -22,7 +22,7 @@ import (
 	"sync"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
@@ -175,7 +175,7 @@ func (t *tables) makeWindows() {
 			w[start+i] = 1
 		}
 	}
-	audiodsp.KBDWindow(w[:128], 3) // The window of a short block.
+	audiowindow.KBDWindow(w[:128], 3) // The window of a short block.
 	reversed(128, 0, 128)
 	copy(w[256:], startWindow[:])
 	copy(w[448:], shortWindow2[:])
@@ -184,7 +184,7 @@ func (t *tables) makeWindows() {
 	copy(w[768:960], w[64:])
 	copy(w[960:1088], w) // The window of the block between a short block and a long block.
 	ones(1088, 64)
-	audiodsp.KBDWindow(w[1408:1664], 3) // The window of a long block.
+	audiowindow.KBDWindow(w[1408:1664], 3) // The window of a long block.
 	ones(1664, 640)
 	reversed(2304, 1408, 256)
 	reversed(1152, 1408, 256)

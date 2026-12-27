@@ -17,7 +17,7 @@ package picture
 import (
 	"math/bits"
 
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // The functions that sort two rows have versions with vectors.

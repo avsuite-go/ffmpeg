@@ -24,10 +24,10 @@ import (
 	"math/bits"
 	"sync"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/realvideo"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // lengths has the lengths of the codes for the coefficients. The sequence of the tables is in [newCodeSets].

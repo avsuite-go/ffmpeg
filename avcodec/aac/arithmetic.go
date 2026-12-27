@@ -24,7 +24,7 @@ import (
 	"math"
 	"sync"
 
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 // number is the type of the numbers in a decoder: float32, or int32 for the fixed-point decoder.

@@ -23,8 +23,9 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/kernels/base/kernel"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -234,7 +235,7 @@ type sceneMeter struct {
 func (s *sceneMeter) score(a, b pixels.RowSet, depth int) float64 {
 	sum := uint64(0)
 	for y := range a.Height {
-		sum += pixels.SumDifferences(a.Row(y), b.Row(y), depth)
+		sum += pixelvec.SumDifferences(a.Row(y), b.Row(y), depth)
 	}
 	mean := float64(sum) * 100 / float64(a.Width/((depth+7)/8)*a.Height) / float64(int(1)<<depth)
 	change := math.Abs(mean - s.difference)

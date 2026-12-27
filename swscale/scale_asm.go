@@ -17,7 +17,7 @@
 
 package swscale
 
-import "github.com/avsuite-go/ffmpeg/internal/cpu"
+import "github.com/avsuite-go/kernels/base/cpu"
 
 // The functions for the width have the same parameters:
 //   - dst, src: the rows.

@@ -26,8 +26,8 @@ import (
 	"sync"
 
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // These are the hot functions of the encoder.

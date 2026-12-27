@@ -13,8 +13,8 @@ import (
 	"encoding/binary"
 	"unsafe"
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 // The size of the memory for the direction search. The samples of a row start at searchMargin, and the other values are zero.
@@ -138,7 +138,7 @@ func filterAlongAVX2[P sample](b *directionalBlock[P]) {
 func storeTwoRows[P sample](dst []P, stride int, v vec.Int16x16, width int) {
 	first, second := v.GetLo().AsUint64x2(), v.GetHi().AsUint64x2()
 	if isByte[P]() {
-		bytes := pixels.ToBytes(v.ToBits()).AsUint64x2()
+		bytes := pixelvec.ToBytes(v.ToBits()).AsUint64x2()
 		dst := sameMemory[uint8](dst)
 		if width == 8 {
 			binary.LittleEndian.PutUint64(dst, bytes.GetElem(0))
@@ -178,8 +178,8 @@ type symmetricFilter struct {
 func newSymmetricFilter(taps *[3]int8, round int32, shift uint, most, half int32) symmetricFilter {
 	a, b, c := int16(taps[0]), int16(taps[1]), int16(taps[2])
 	return symmetricFilter{
-		outer: vec.BroadcastInt32x8(pixels.JoinFactors(a, b)).AsInt16x16(),
-		inner: vec.BroadcastInt32x8(pixels.JoinFactors(c, 128-2*(a+b+c))).AsInt16x16(),
+		outer: vec.BroadcastInt32x8(pixelvec.JoinFactors(a, b)).AsInt16x16(),
+		inner: vec.BroadcastInt32x8(pixelvec.JoinFactors(c, 128-2*(a+b+c))).AsInt16x16(),
 		round: vec.BroadcastInt32x8(round), shift: vec.BroadcastUint32x8(uint32(shift)),
 		largest: vec.BroadcastInt16x16(int16(most)), half: vec.BroadcastInt16x16(int16(half)),
 	}

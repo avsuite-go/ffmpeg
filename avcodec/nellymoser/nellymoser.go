@@ -36,10 +36,11 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
 	"github.com/avsuite-go/ffmpeg/internal/audiodec"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"github.com/avsuite-go/ffmpeg/internal/lfg"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 const (
@@ -83,7 +84,7 @@ func newDecoder(stream *avcodec.Parameters, options *avutil.Options) (avcodec.De
 	}
 	d := &decoder{Base: audiodec.NewBase(stream, avutil.SampleFloat), random: lfg.New(0)}
 	d.Stream.Layout = avutil.DefaultLayout(1)
-	audiodsp.SineWindow(d.window[:])
+	audiowindow.SineWindow(d.window[:])
 	var err error
 	d.transform, err = tx.New[float32](tx.MDCT, bufferSize, true, 1, 0)
 	return d, err

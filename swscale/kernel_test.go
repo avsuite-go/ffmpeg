@@ -20,7 +20,7 @@ import (
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // checkVariants compares each version of a function with the plain version.

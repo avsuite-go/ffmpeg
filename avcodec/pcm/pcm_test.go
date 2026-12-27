@@ -21,9 +21,9 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 	"github.com/avsuite-go/ffmpeg/swresample"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // encoded gives the MD5 of 100 samples of 6 channels from each encoder. The values are from FFmpeg 9.1.

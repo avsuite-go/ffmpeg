@@ -19,7 +19,7 @@
 package mpegenc
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 import "github.com/avsuite-go/ffmpeg/avutil"

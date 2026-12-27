@@ -14,7 +14,7 @@
 
 package vp9
 
-import "github.com/avsuite-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/kernels/base/kernel"
 
 // kernels are the functions that use the most time.
 type kernels[P sample] struct {

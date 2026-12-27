@@ -20,8 +20,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/picturetest"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // archive has small files with the formats and the methods of the decoder.

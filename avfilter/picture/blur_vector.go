@@ -16,7 +16,7 @@
 
 package picture
 
-import "github.com/avsuite-go/ffmpeg/internal/vec"
+import "github.com/avsuite-go/kernels/base/vec"
 
 func init() { addWords.Add(vec.NameAVX2, addWordsAVX2, vec.HasAVX2()) }
 

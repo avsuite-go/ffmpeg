@@ -21,9 +21,9 @@ package snow
 import (
 	"math/bits"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avcodec/rangecoder"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 const (

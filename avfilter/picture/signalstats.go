@@ -28,6 +28,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -160,7 +161,7 @@ func (s *signalMeter) measure(frame *avutil.Frame, depth int) {
 		change := uint64(0)
 		for y := range current[plane].Height {
 			row := current[plane].Row(y)
-			change += pixels.SumDifferences(row, previous[plane].Row(y), depth)
+			change += pixelvec.SumDifferences(row, previous[plane].Row(y), depth)
 			if depth > 8 {
 				countValues(counts, avutil.View[uint16](row))
 			} else {
@@ -372,7 +373,7 @@ func findRepeatedRows[T uint8 | uint16](frame *avutil.Frame, found func(x, y int
 	const distance = 4
 	rows, depth := pixels.PlaneRows(frame)[0], frame.PixelFormat.Descriptor().Component[0].Depth
 	for y := distance; y < frame.Height; y++ {
-		if pixels.SumDifferences(rows.Row(y-distance), rows.Row(y), depth) >= uint64(frame.Width) {
+		if pixelvec.SumDifferences(rows.Row(y-distance), rows.Row(y), depth) >= uint64(frame.Width) {
 			continue
 		}
 		for x := range frame.Width {

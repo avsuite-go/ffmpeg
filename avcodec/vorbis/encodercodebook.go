@@ -21,7 +21,7 @@ import (
 	"math"
 
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // encoderCodebook is a codebook of the encoder.

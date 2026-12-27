@@ -19,9 +19,9 @@
 package rv34
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // vector is a motion vector. The unit is a third of a pixel in RealVideo 3, and a quarter of a pixel in RealVideo 4.

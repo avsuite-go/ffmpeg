@@ -14,8 +14,8 @@ import (
 	"math/bits"
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 // edgeLanes has the samples near four edges. Each edge has four lanes of a vector.
@@ -128,7 +128,7 @@ func loadEight[P sample](src []P) vec.Int16x8 {
 //   - v: the samples.
 func storeEight[P sample](dst []P, v vec.Int16x8) {
 	if isByte[P]() {
-		bytes := v.AsUint8x16().PermuteOrZero(vec.LoadInt8x16Array(&pixels.LowBytes))
+		bytes := v.AsUint8x16().PermuteOrZero(vec.LoadInt8x16Array(&pixelvec.LowBytes))
 		binary.LittleEndian.PutUint64(sameMemory[uint8](dst), bytes.AsUint64x2().GetElem(0))
 	} else {
 		v.ToBits().Store(sameMemory[uint16](dst))

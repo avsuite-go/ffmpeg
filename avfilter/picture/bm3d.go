@@ -44,6 +44,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -240,7 +241,7 @@ func (d *blockDenoiser) match(src pixels.RowSet, left, top, right, bottom, depth
 			candidate, difference := src.Data[y*src.Stride+x*bytes:], uint64(0)
 			// Another block cannot be better if a part of its rows already has a difference that is too large.
 			for row := 0; row < d.size && float64(difference) <= largest; row++ {
-				difference += pixels.SumSquares(block[row*src.Stride:][:d.size*bytes], candidate[row*src.Stride:][:d.size*bytes], depth)
+				difference += pixelvec.SumSquares(block[row*src.Stride:][:d.size*bytes], candidate[row*src.Stride:][:d.size*bytes], depth)
 			}
 			if difference != 0 && float64(difference) <= largest {
 				d.insert(blockMatch{float64(float64(difference) * factor), x, y})

@@ -20,7 +20,7 @@ package pcm
 import (
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
 )
 
 // The portable vector package cannot move bytes between samples, so this file uses the package for AMD64.

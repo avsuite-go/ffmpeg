@@ -14,7 +14,7 @@
 
 package picture
 
-import "github.com/avsuite-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/kernels/base/kernel"
 
 // The functions that convert a row have versions with vectors.
 var (

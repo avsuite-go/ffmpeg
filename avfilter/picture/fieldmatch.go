@@ -24,8 +24,9 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/kernels/base/kernel"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -433,7 +434,7 @@ func (f *fieldMatcher) newScene() bool {
 	difference := int64(0)
 	a, b := pixels.PlaneRows(w.current)[0], pixels.PlaneRows(w.next)[0]
 	for y := range a.Height {
-		difference += int64(pixels.SumDifferences(a.Row(y), b.Row(y), 8))
+		difference += int64(pixelvec.SumDifferences(a.Row(y), b.Row(y), 8))
 	}
 	f.last = difference
 	return before > limit || difference > limit

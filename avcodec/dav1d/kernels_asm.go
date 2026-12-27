@@ -10,8 +10,8 @@ package dav1d
 import (
 	"unsafe"
 
-	"github.com/avsuite-go/ffmpeg/internal/cpu"
-	"github.com/avsuite-go/ffmpeg/internal/mocomp"
+	"github.com/avsuite-go/kernels/base/cpu"
+	"github.com/avsuite-go/kernels/dav1d/mocomp"
 )
 
 // addAssembly adds the assembly code to the tables of functions.

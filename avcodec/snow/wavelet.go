@@ -18,7 +18,7 @@
 
 package snow
 
-import "github.com/avsuite-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/kernels/base/kernel"
 
 // lifting is a step of a transform. It changes each coefficient of one frequency with its two neighbors of the other frequency.
 type lifting struct {

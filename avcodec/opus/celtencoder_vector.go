@@ -20,8 +20,8 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -33,7 +33,7 @@ func init() {
 //
 // Parameters: refer to roundPulsesPlain.
 func roundPulsesAVX(s *pulseSearch, y []int32, scale float32) (square, count int32) {
-	pixels.PrepareSmallVectors()
+	pixelvec.PrepareSmallVectors()
 	scales, squares, counts := vec.BroadcastFloat32x4(scale), vec.BroadcastInt32x4(0), vec.BroadcastInt32x4(0)
 	done := 0
 	for ; done+4 <= len(y); done += 4 {
@@ -67,7 +67,7 @@ func roundPulsesAVX(s *pulseSearch, y []int32, scale float32) (square, count int
 //
 // Parameters: refer to bestPulsePlain.
 func bestPulseAVX(s *pulseSearch, size int, product, square float32) int {
-	pixels.PrepareSmallVectors()
+	pixelvec.PrepareSmallVectors()
 	products, squares, largest := vec.BroadcastFloat32x4(product), vec.BroadcastFloat32x4(square), vec.BroadcastFloat32x4(0)
 	for i := 0; i < size; i += pulseGroup {
 		v := products.Add(vec.LoadFloat32x4(s.sizes[i:]))

@@ -33,7 +33,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
 	"github.com/avsuite-go/ffmpeg/internal/audiodec"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"github.com/avsuite-go/ffmpeg/internal/g7221"
 	"github.com/avsuite-go/ffmpeg/internal/lfg"
@@ -273,7 +273,7 @@ func newDecoder(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder,
 		d.slopes[i] = libm.Pow64To32(math.Ldexp(1, i-15), 1/float64(d.samples/gainBlocks))
 	}
 	d.window = make([]float32, d.samples)
-	audiodsp.SineWindow(d.window)
+	audiowindow.SineWindow(d.window)
 	for i, v := range d.window {
 		d.window[i] = float32(float64(v) * math.Sqrt(2/float64(d.samples)))
 	}

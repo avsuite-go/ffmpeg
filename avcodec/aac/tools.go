@@ -23,8 +23,8 @@ package aac
 import (
 	"math"
 
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
 	"github.com/avsuite-go/ffmpeg/internal/softfloat"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 // eachBand calls a function for each band of each group.

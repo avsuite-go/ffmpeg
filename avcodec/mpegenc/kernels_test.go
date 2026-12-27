@@ -17,8 +17,8 @@ import (
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
-	"github.com/avsuite-go/ffmpeg/internal/kerneltest"
+	"github.com/avsuite-go/kernels/base/kernel"
+	"github.com/avsuite-go/kernels/base/kerneltest"
 )
 
 // kernelCases returns all kernels of the package.

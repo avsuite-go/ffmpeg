@@ -23,8 +23,8 @@ package vc1
 import (
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -77,7 +77,7 @@ func smoothWide(p *[8]vec.Int16x16, strength int32) vec.Int16x16 {
 // Parameters: refer to smoothEdge.
 func smoothRowsAVX2(pix []byte, at, stride, width int, strength int32) {
 	var p [8]vec.Int16x16
-	view := pixels.NewView(pix[at-4*stride:], stride, width, 8)
+	view := pixelvec.NewView(pix[at-4*stride:], stride, width, 8)
 	for i := range p {
 		switch width {
 		case 16:
@@ -89,7 +89,7 @@ func smoothRowsAVX2(pix []byte, at, stride, width int, strength int32) {
 		}
 	}
 	change := smoothWide(&p, strength)
-	before, after := pixels.ToBytes(p[3].Sub(change).AsUint16x16()), pixels.ToBytes(p[4].Add(change).AsUint16x16())
+	before, after := pixelvec.ToBytes(p[3].Sub(change).AsUint16x16()), pixelvec.ToBytes(p[4].Add(change).AsUint16x16())
 	switch width {
 	case 16:
 		view.Store16(3*stride, before)
@@ -109,7 +109,7 @@ func smoothRowsAVX2(pix []byte, at, stride, width int, strength int32) {
 // Parameters: refer to smoothEdge.
 func smoothColumnsAVX2(pix []byte, at, stride, height int, strength int32) {
 	var p [8]vec.Int16x16
-	view := pixels.NewView(pix[at-4:], stride, 8, height)
+	view := pixelvec.NewView(pix[at-4:], stride, 8, height)
 	rows, half := min(height, 8), 8*stride
 	for i := range rows {
 		if height == 16 {
@@ -125,11 +125,11 @@ func smoothColumnsAVX2(pix []byte, at, stride, height int, strength int32) {
 			p[3].InterleaveLoGrouped(p[7]), p[3].InterleaveHiGrouped(p[7])
 	}
 	change := smoothWide(&p, strength)
-	if !pixels.IsEmpty(change.GetLo().Or(change.GetHi()).AsUint8x16()) {
+	if !pixelvec.IsEmpty(change.GetLo().Or(change.GetHi()).AsUint8x16()) {
 		pairs := p[3].Sub(change).Or(p[4].Add(change).ShiftAllLeft(8)).AsUint16x16()
 		storePairs(view, stride, rows, pairs.GetLo())
 		if height == 16 {
-			view = pixels.NewView(pix[at-4+half:], stride, 8, 8)
+			view = pixelvec.NewView(pix[at-4+half:], stride, 8, 8)
 			storePairs(view, stride, rows, pairs.GetHi())
 		}
 	}
@@ -142,7 +142,7 @@ func smoothColumnsAVX2(pix []byte, at, stride, height int, strength int32) {
 //   - view, stride: the pixels, from the fourth one before the edge.
 //   - rows: the number of rows: 4 or 8.
 //   - pairs: the pixels.
-func storePairs(view pixels.View, stride, rows int, pairs vec.Uint16x8) {
+func storePairs(view pixelvec.View, stride, rows int, pairs vec.Uint16x8) {
 	view.Put2(3, pairs.GetElem(0))
 	view.Put2(stride+3, pairs.GetElem(1))
 	view.Put2(2*stride+3, pairs.GetElem(2))

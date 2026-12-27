@@ -27,9 +27,10 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
 	"github.com/avsuite-go/ffmpeg/internal/audiodec"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 const (
@@ -136,8 +137,8 @@ func newPlus(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder, er
 	for _, channels := range layout.units {
 		d.units = append(d.units, newPlusUnit(channels))
 	}
-	audiodsp.SineWindow(d.long[:])
-	audiodsp.SineWindow(d.short[:])
+	audiowindow.SineWindow(d.long[:])
+	audiowindow.SineWindow(d.short[:])
 	var err error
 	if d.transform, err = tx.New[float32](tx.MDCT, plusBandSize, true, -1, tx.FullInverse); err != nil {
 		return nil, err

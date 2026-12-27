@@ -21,7 +21,7 @@ package ape
 import (
 	"math"
 
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/kernels/ffmpeg/audiodsp"
 )
 
 // blockSamples is the number of samples after which a filter moves its history to the start of the memory.

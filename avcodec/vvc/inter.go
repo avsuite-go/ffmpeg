@@ -20,7 +20,7 @@ package vvc
 import (
 	"sync"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/h26x"
+	"github.com/avsuite-go/kernels/ffmpeg/h26x"
 )
 
 // These are the numbers of the samples that an interpolation uses before and after the position of the block.

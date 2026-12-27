@@ -16,7 +16,7 @@
 
 package h264
 
-import "github.com/avsuite-go/ffmpeg/internal/cpu"
+import "github.com/avsuite-go/kernels/base/cpu"
 
 // hasBMI2 tells if the processor can run the assembly code. All processors with AVX2 also have BMI2 and LZCNT.
 var hasBMI2 = cpu.HasAssembly()

@@ -16,7 +16,7 @@ package flac
 
 import (
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // sumZigzag returns the sum of the unsigned numbers that the stream contains for a residual.

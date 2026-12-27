@@ -6,4 +6,4 @@
 set -euo pipefail
 test $# -gt 0 || exit 0
 GOOS=js GOARCH=wasm go list -f '{{.ImportPath}} {{join .Imports " "}}' "$@" |
-  awk '/^[^ ]*\/(gpu\/browser|internal\/vec)[\/ ]/ || / [^ ]*\/internal\/vec( |$)/ { printf "%s ", $1 }'
+  awk '/^[^ ]*\/gpu\/browser[\/ ]/ || / [^ ]*\/kernels\/base\/vec( |$)/ { printf "%s ", $1 }'

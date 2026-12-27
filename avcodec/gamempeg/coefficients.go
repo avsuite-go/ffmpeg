@@ -24,10 +24,10 @@ package gamempeg
 import (
 	"sync"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
 
 // inverseScales has the inverse of the factors that the AAN cosine transform has in its result. The factors have 14 more bits.

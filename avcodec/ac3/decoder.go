@@ -29,7 +29,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
-	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiowindow"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"github.com/avsuite-go/ffmpeg/internal/lfg"
 )
@@ -142,7 +142,7 @@ func newDecoder[T coefficient, O sample](stream *avcodec.Parameters, options *av
 	if d.long, err = tx.New[T](tx.MDCT, blockSize, true, 1, 0); err != nil {
 		return nil, err
 	}
-	audiodsp.KBDWindow(d.window[:], 5)
+	audiowindow.KBDWindow(d.window[:], 5)
 	d.Flush()
 	return d, nil
 }

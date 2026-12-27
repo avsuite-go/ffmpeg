@@ -14,6 +14,8 @@ ffmpeg-go is a direct port of FFmpeg, so it has the same licences. Some decoders
 
 Some files have a different, compatible licence, such as the zlib licence. The top of each such file gives its licence. The AV1 decoder is a port of dav1d and has the BSD 2-clause licence, [avcodec/dav1d/COPYING](avcodec/dav1d/COPYING). The programs for NVIDIA graphics cards in `gpu/nvidia/cudafilter/kernels` have the MIT licence. The file `gpu/vulkan/internal/vk/api.go` comes from the registry of Vulkan, which has the Apache 2.0 licence or the MIT licence. This project uses the MIT licence for it.
 
+The vector and assembly functions that several projects share are in [avsuite-go/kernels](https://github.com/avsuite-go/kernels). The core module uses three of its modules: `base` has the licence MPL 2.0, `ffmpeg` has the licence LGPL 2.1 or later, and `dav1d` has the BSD 2-clause licence. These licences are compatible with all modules here.
+
 ## If you distribute a program
 
 - **With the core module only:** you can keep your own source code closed. But Go puts all code in one program file, so you must let your users link your program again with a changed copy of this library. For example, supply your object files or your source code. Refer to section 6 of the LGPL.

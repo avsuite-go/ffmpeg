@@ -23,7 +23,7 @@ import (
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 	"unsafe"
 
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
 )
 
 func init() {

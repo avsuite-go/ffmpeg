@@ -20,8 +20,8 @@ import (
 	"math"
 	"sync"
 
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 const half = 1 << 30 // One half of the last bit of a product of fixed-point numbers.

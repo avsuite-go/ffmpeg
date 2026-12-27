@@ -22,8 +22,8 @@ package visual
 import (
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
-	"github.com/avsuite-go/ffmpeg/internal/pixels"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() {
@@ -44,7 +44,7 @@ func mixRowAVX2(dst []byte, colors, factors, offsets []float32) {
 	}
 	i := 0
 	for ; i+16 <= len(dst); i += 16 {
-		pixels.ToBytes(vec.Uint16x16{}.SetLo(mix(i)).SetHi(mix(i + 8))).Store(dst[i:])
+		pixelvec.ToBytes(vec.Uint16x16{}.SetLo(mix(i)).SetHi(mix(i + 8))).Store(dst[i:])
 	}
 	vec.ClearUpperHalves()
 	mixRowPlain(dst[i:], colors[i:], factors[i:], offsets[i:])

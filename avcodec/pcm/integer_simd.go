@@ -20,7 +20,7 @@ package pcm
 import (
 	"simd"
 
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 func init() {

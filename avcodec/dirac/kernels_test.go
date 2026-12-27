@@ -19,7 +19,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/avsuite-go/ffmpeg/internal/kerneltest"
+	"github.com/avsuite-go/kernels/base/kerneltest"
 )
 
 // kernelSizes are the sizes for the tests of the functions with vectors.

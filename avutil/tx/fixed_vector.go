@@ -19,7 +19,7 @@ import (
 	"math/bits"
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/kernels/base/vec"
 )
 
 // fixedEighth contains the factors for the length 8. The first half of the factors is conjugated. The factor 1 has the
