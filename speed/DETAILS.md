@@ -27,7 +27,7 @@ Use a computer with four processor cores that does no other work.
        -clips CLIPS -commit "$(git rev-parse --short HEAD)" -machine "Processor, 4 cores, system"
    ```
 
-`go run ./tools/cmd/speed list` shows the names of the cases. The new results replace the old results for the same case, and the other results stay. A full run needs approximately 15 minutes. If the computer is different from the one in the dashboard, measure all cases.
+`go run ./tools/cmd/speed list` shows the names of the cases. The new results replace the old results for the same case, and the other results stay. A full run needs approximately 30 minutes. If the computer is different from the one in the dashboard, measure all cases.
 
 To add work, add a case in `tools/internal/speed/cases.go`.
 
