@@ -1,0 +1,7 @@
+mad/nfs4t0_00.nut yuv420p 96x96 12 6fad8e29 0
+mad/nfs6logoe.nut yuv420p 720x496 5 96feb0c2 0
+mdec/abc000_cut.nut yuvj420p 320x160 3 b0018c87 0
+mdec/descent-partial.nut yuvj420p 320x240 3 5cad07c4 0
+mdec/nfs2esprit-partial.nut yuvj420p 304x224 3 219326e2 0
+tgq/v27.nut yuv420p 208x112 8 29b2ab7f 0
+tqi/networkbackbone-partial.nut yuv420p 400x192 5 f8b09ed6 0

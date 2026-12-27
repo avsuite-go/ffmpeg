@@ -96,6 +96,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/mpegenc` | The encoders for MPEG-1, MPEG-2 and MPEG-4 video, and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, WMV 1 and 2, motion JPEG, AMV and SpeedHQ. [The MPEG video encoders](#the-mpeg-video-encoders) describes their parts |
 | `avcodec/mpegdec` | The decoders for MPEG-4 part 2 and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, and WMV 7 and 8. The interface `format` has the steps that are different for each format |
 | `avcodec/rv34`, `avcodec/rv60` | The decoders for RealVideo 3 and 4, and for RealVideo 6. The package `avcodec/realvideo` has the codes that they have in common. The tests make random streams and compare them with FFmpeg |
+| `avcodec/cavs` | The decoder and the parser for Chinese AVS video (AVS1-P2, Jizhun profile). One filter with a vector version calculates the pixels between two rows and two columns. As in FFmpeg, there is no weighted prediction, and pictures with separate fields use the rules for frames. |
 | `avcodec/intrax8` | The decoder for the J-pictures of WMV 8 and 9. These are intra pictures with a prediction from the adjacent pixels |
 | `avcodec/vc1` | The decoders for VC-1 and WMV 9, and for the two versions of Windows Media Image, which move and mix pictures. It also has the parser for VC-1. The type `header` has the properties of a picture, and the type `decoder` embeds it. If a picture is damaged, `avcodec/conceal` makes the macroblocks that are absent |
 | `avcodec/mpegtables` | The tables that the encoders and the decoders of the MPEG video family have in common: the variable-length codes, the matrices and the orders of the coefficients |
@@ -107,6 +108,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
 | `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats and the decoder for DV and DVCPRO video, and the decoder and the parser for the sound. The package `avcodec/prores` also has the decoders for ProRes and ProRes RAW. The package `avcodec/hap` also has the decoder for Hap |
 | `avcodec/dnxhd` | The decoder for DNxHD and DNxHR |
+| `avcodec/cineform` | The decoder for GoPro CineForm HD, with groups of two pictures and pictures of camera sensors |
 | `avcodec/ffv1` | The decoder for FFV1. The slices of a frame decode at the same time |
 | `avcodec/huffyuv`, `avcodec/utvideo`, `avcodec/magicyuv` | The decoders for these lossless codecs. `avcodec/huffyuv` also has the FFmpeg variant and HuffYUV MT |
 | `avcodec/losslessvideo` | The parts that these three packages have in common: the predictions of a row, and tables that find some Huffman codes with one access to memory |
@@ -127,6 +129,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/texture` | The decompression of graphics card textures (DXT and RGTC). The decoders for DDS, TXD and VBN use it |
 | `avcodec/dxv` | The decoder for Resolume DXV, which has a second compression for textures: LZF, words with codes, or a finite state entropy decoder with commands for blocks |
 | `avcodec/iff` | The decoder for the IFF files of the Amiga: the pictures ACBM, DEEP, ILBM, PBM, RGB8 and RGBN, and the animations ANIM with the change types 3, 5, 7, 8, D, E, J and L |
+| `avcodec/gamevideo` | The decoders for the videos of old computer games: 4X Movie, Bethesda VID, BFI, Discworld II BMV, C93, Chronomaster DFA, Delphine CIN, DXA, Electronic Arts CMV and TGV, Gremlin GDV, HNM 4, Interplay MVE, Quake II CIN, id RoQ, JV, KMVC, American Laser Games MM, Motion Pixels, PAF, RL2, Tiertex SEQ, 8088flex TMV, IBM UltiMotion, Sierra VMD, Westwood VQA, Wing Commander III and IV, and Psygnosis YOP. Most decoders have one common screen with a palette |
+| `avcodec/gamempeg` | The decoders for the game videos that use a part of MPEG-1: Electronic Arts MAD (`eamad`), TGQ (`eatgq`) and TQI (`eatqi`), and Sony PlayStation MDEC (`mdec`) |
+| `avcodec/radvideo` | The video decoders of the RAD Game Tools formats Smacker (`smackvid`) and Bink (`binkvideo`, versions b, f, g, h, i and k) |
 | `avcodec/animation` | The decoders for old animation programs and special devices: Autodesk FLIC, Deluxe Paint Animation, Commodore CDXL, CD+G karaoke discs and the Playdate console |
 | `avcodec/cga` | The colors of the first graphics cards for personal computers |
 | `avcodec/pnm` | The decoders for PBM, PGM, PGMYUV, PPM, PAM, PFM and PHM pictures |
@@ -140,7 +145,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/msrle` | The decoders for Microsoft RLE and Autodesk RLE. BMP pictures also use it |
 | `avcodec/cinepak`, `avcodec/msvideo1` | The decoders for Cinepak and Microsoft Video 1 |
 | `avcodec/quicktime` | The decoders for the simple QuickTime codecs: Animation, Graphics, Video (RPZA) and Planar RGB (8BPS) |
-| `avcodec/screen` | The decoders for the simple codecs of programs that record a screen: DOSBox (ZMBV), Camtasia (TSCC), CamStudio, Flash Screen Video 1 and 2, Rsupport, Screenpresso, Mandsoft, Screen Recorder Gold and WinCAM |
+| `avcodec/screen` | The decoders for the simple codecs of programs that record a screen: DOSBox (ZMBV), Camtasia (TSCC), CamStudio, Flash Screen Video 1 and 2, Rsupport, Screenpresso, Mandsoft, Screen Recorder Gold, VMware and WinCAM |
+| `avcodec/speedhq` | The decoder for NewTek SpeedHQ, also with an alpha plane. It decodes the slices at the same time |
+| `avcodec/aic` | The decoder for the Apple Intermediate Codec |
 | `avcodec/capture` | The decoders for simple lossless codecs of programs that record games or edit video: Fraps, Dxtory, LCL (MSZH and ZLIB), ZeroCodec, VBLE, LOCO, YLC, MidiVid Archive and SheerVideo |
 | `avcodec/capturecard` | The decoders for the simple video codecs of old capture cards (Cirrus Logic AccuPak, Auravision, Creative YUV, Miro VideoXL and ATI VCR1) and of Silicon Graphics workstations (RLE and Motion Video Compressor 1 and 2) |
 | `avcodec/packed` | The decoders for raw video with an unusual order of the samples: v210, v210x, r210, r10k, avrp, y41p, yuv4, 012v, bitpacked, AVUI, AVRn, FRWU and Targa Y216. The v210 decoder uses more than one thread |

@@ -20,6 +20,8 @@ tscc/16.avi rgb555le 50x34 3 999a2389 0
 tscc/24.avi bgr24 50x34 3 dcd94932 0
 tscc/32.avi bgr0 50x34 3 6b90f35f 0
 tscc/8.avi pal8 50x34 3 a85b9e0d 0
+vmnc/test.avi rgb555le 720x400 12 1a717697 0
+vmnc/vs2k5.avi bgr0 1268x961 2 cef61292 0
 wcmv/16.avi rgb565le 50x34 5 d3f98689 0
 wcmv/24.avi bgr24 50x34 5 9ba597ec 0
 wcmv/32.avi bgra 50x34 5 38c483fa 0

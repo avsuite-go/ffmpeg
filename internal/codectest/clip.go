@@ -195,6 +195,7 @@ func compare(t *testing.T, format string, data []byte, arguments []string, decod
 		t.Fatal(err)
 	}
 	arguments = append(arguments, "-threads", "1", "-f", format, "-i", file, "-fps_mode", "passthrough", "-noautoscale")
+	arguments = append(arguments, "-max_error_rate", "1") // Many damaged packets are not an error of the program.
 	want := reftest.FFmpeg(t, append(arguments, "-f", "rawvideo", "-")...)
 	var got []byte
 	decode(func(f *avutil.Frame) error {

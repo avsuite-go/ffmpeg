@@ -164,6 +164,16 @@ func AverageNoRound(dst []byte, dstStride int, a []byte, aStride int, b []byte, 
 	averageBlock.Best(dst, dstStride, a, aStride, b, bStride, 8, 8, 0)
 }
 
+// AverageRoundUp calculates the average of two square blocks, rounds up, and writes it to the first block.
+//
+// Parameters:
+//   - dst, dstStride: the first block.
+//   - src, srcStride: the second block.
+//   - size: the number of columns and rows, 8 or 16.
+func AverageRoundUp(dst []byte, dstStride int, src []byte, srcStride, size int) {
+	averageBlock.Best(dst, dstStride, dst, dstStride, src, srcStride, size, size, 1)
+}
+
 // QuarterFilter has the memory for the steps of a move by quarters of a pixel.
 type QuarterFilter struct {
 	horizontal [16 * 17]byte

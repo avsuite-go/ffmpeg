@@ -128,6 +128,13 @@ func newMaker(id avcodec.ID, seed uint64, packets int, fill func(m *Maker)) *Mak
 	return m
 }
 
+// RandomClip makes a clip with random packets.
+//
+// Parameters: refer to newMaker.
+func RandomClip(id avcodec.ID, seed uint64, packets int, fill func(m *Maker)) *Clip {
+	return newMaker(id, seed, packets, fill).Clip
+}
+
 // CompareRandom compares the pictures from random packets with those of the C version. At least half of the packets must be correct.
 //
 // Parameters:
