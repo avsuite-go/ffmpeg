@@ -5,3 +5,6 @@
 *.out
 /ffmpeg
 /ffprobe
+
+# The archives of the nightly release. Go marks a program as "dirty" if the repository has unknown files.
+/dist/
