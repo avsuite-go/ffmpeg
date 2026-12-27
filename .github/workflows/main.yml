@@ -28,6 +28,8 @@ jobs:
         run: echo "packages=$(go list -m -f '{{.Dir}}/...' | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
       - name: Check the parity ledger
         run: go run ./tools/cmd/parity check
+      - name: Check the speed dashboard
+        run: go run ./tools/cmd/speed check
       - name: Build for Windows and macOS
         run: |
           GOOS=windows GOARCH=amd64 go build ${{ steps.all.outputs.packages }}
