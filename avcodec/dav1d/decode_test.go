@@ -16,13 +16,16 @@ import (
 	_ "embed"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/dovi"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/internal/dovitest"
 )
 
 // decoded has the name of each file in testdata, and the frames that dav1d 1.6.0 decodes from it.
@@ -71,6 +74,30 @@ func TestRandom(t *testing.T) {
 
 // TestDiscard makes sure that the decoder obeys the property Discard.
 func TestDiscard(t *testing.T) { codectest.CheckDiscard(t, avcodec.AV1, load(t, "hdr.ivf")) }
+
+// TestDolbyVision makes sure that each frame has the metadata of its packet.
+func TestDolbyVision(t *testing.T) {
+	config := avcodec.DolbyVision{Profile: 10}
+	packets := codectest.Packets(t, avcodec.AV1, load(t, "hdr.ivf"))
+	rpus := dovitest.Stream(t, 1, config, len(packets))
+	stream := codectest.AppendIVF(nil, "AV01", dovitest.AddTo(avcodec.AV1, packets, rpus)...)
+	reader, count := dovi.NewReader(config, func(string) {}), 0
+	codectest.DecodeVideo(t, avcodec.AV1, stream, func(f *avutil.Frame) error {
+		want, err := reader.Read(rpus[count])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := avutil.FindFrameData[*dovi.Metadata](f.SideData); !reflect.DeepEqual(got, want) {
+			t.Errorf("frame %d has the metadata %+v, want %+v", count, got, want)
+		}
+		count++
+		f.Release()
+		return nil
+	})
+	if count != len(packets) {
+		t.Errorf("got %d frames, want %d", count, len(packets))
+	}
+}
 
 // load reads a file from testdata.
 //

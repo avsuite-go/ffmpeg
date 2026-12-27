@@ -52,7 +52,7 @@ var frameDataTypes = []struct{ option, data string }{
 	{"SEI_UNREGISTERED", "H.26[45] User Data Unregistered SEI message"},
 	{"FILM_GRAIN_PARAMS", ""},
 	{"DETECTION_BBOXES", ""},
-	{"DOVI_RPU_BUFFER", ""},
+	{"DOVI_RPU_BUFFER", "Dolby Vision RPU Data"},
 	{"DOVI_METADATA", "Dolby Vision Metadata"},
 	{"DYNAMIC_HDR_VIVID", ""},
 	{"AMBIENT_VIEWING_ENVIRONMENT", "Ambient viewing environment"},

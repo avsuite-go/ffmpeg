@@ -20,13 +20,17 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/dovi"
 	"github.com/avsuite-go/ffmpeg/avcodec/hevc"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
 	"github.com/avsuite-go/ffmpeg/avformat/isom"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/internal/dovitest"
 )
 
 // decoded has the name of each file in testdata, and the frames that FFmpeg 9.1 decodes from it.
@@ -106,6 +110,34 @@ func TestThreads(t *testing.T) {
 
 // TestDiscard makes sure that the decoder obeys the property Discard.
 func TestDiscard(t *testing.T) { codectest.CheckDiscard(t, avcodec.HEVC, load(t, "main.hevc")) }
+
+// TestDolbyVision makes sure that each frame has the metadata of its packet.
+func TestDolbyVision(t *testing.T) {
+	config := avcodec.DolbyVision{Profile: 8, MetadataPacking: dovi.PackingLimited}
+	packets := codectest.Parse(t, avcodec.HEVC, load(t, "main10.hevc"), 4096)
+	rpus := dovitest.Stream(t, 1, config, len(packets))
+	want, reader := map[string]*dovi.Metadata{}, dovi.NewReader(avcodec.DolbyVision{}, func(string) {})
+	for _, rpu := range rpus {
+		m, err := reader.Read(rpu)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want[string(nal.AppendPayload(nil, rpu))] = m
+	}
+	stream := bytes.Join(dovitest.AddTo(avcodec.HEVC, packets, rpus), nil)
+	codectest.DecodeVideo(t, avcodec.HEVC, stream, func(f *avutil.Frame) error {
+		raw, _ := avutil.FindFrameData[avcodec.FrameDolbyVisionRPU](f.SideData)
+		got, _ := avutil.FindFrameData[*dovi.Metadata](f.SideData)
+		if m := want[raw.Data]; m == nil || !reflect.DeepEqual(got, m) {
+			t.Errorf("the frame has the metadata %+v, want %+v", got, m)
+		}
+		delete(want, raw.Data)
+		return ignore(f)
+	})
+	if len(want) > 0 {
+		t.Errorf("the metadata of %d packets is not in the frames", len(want))
+	}
+}
 
 // load reads a file from testdata.
 //

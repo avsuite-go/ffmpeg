@@ -1,0 +1,76 @@
+# Formats
+
+These tables show the most important formats. The commands `ffmpeg -formats`, `ffmpeg -decoders` and `ffmpeg -encoders` show all of them.
+
+## Video
+
+| Group | Formats | Read | Write |
+| --- | --- | --- | --- |
+| Current | H.264 | Yes | With [x264](x264/README.md), [NVIDIA](gpu/nvidia/README.md) or a [browser](gpu/browser/README.md) |
+| | HEVC, AV1 | Yes | With NVIDIA or a browser |
+| | VP9 | Yes | With a browser |
+| | VVC | No | No |
+| Common | MPEG-1, MPEG-2, MPEG-4 (DivX and Xvid), H.263, H.261, Motion JPEG | Yes | Yes |
+| | WMV 7 and 8, Flash, RealVideo 1 and 2 | Yes | Yes |
+| | WMV 9 (VC-1), RealVideo 3, 4 and 6, VP8, VP6, VP3, Theora | Yes | No |
+| Editing | ProRes, DNxHD, DNxHR, DV, Canopus HQ | Yes | No |
+| Lossless | FFV1, HuffYUV, Lagarith, Ut Video, MagicYUV | Yes | No |
+| Old | Cinepak, Indeo, Sorenson Video, QuickTime Animation, and many screen recorders | Yes | No |
+
+## Sound
+
+| Group | Formats | Read | Write |
+| --- | --- | --- | --- |
+| Common | MP3, MP2, AAC, Opus, Vorbis, WAV and other PCM, ADPCM | Yes | Yes |
+| | HE-AAC, xHE-AAC, Windows Media Audio | Yes | No |
+| Lossless | FLAC, Dolby TrueHD, MLP | Yes | Yes |
+| | ALAC, Monkey's Audio, WavPack, TTA, TAK, DSD | Yes | No |
+| Film and television | AC-3, E-AC-3 (Dolby Digital), DTS | Yes | Yes |
+| | Dolby AC-4 | [With a separate command](EXAMPLES.md#read-dolby-ac-4-sound) | No |
+| Speech and devices | AMR, Speex, G.723.1, G.729, GSM, ATRAC, aptX, SBC, RealAudio, Musepack | Yes | No |
+| Music | MIDI, with a SoundFont file, and the music of Doom | Yes | No |
+| | Commodore 64 music (SID) | With the GPL parts | No |
+
+The program also reads the sound of many games, telephones, dictation machines and audio books.
+
+## Pictures
+
+The program reads JPEG, JPEG 2000, PNG, GIF, BMP, TIFF, WebP, OpenEXR, DPX, HDR, DDS, FITS, Photoshop (PSD), Amiga (IFF) and DNG pictures. It reads one picture or a numbered sequence. It writes only JPEG pictures.
+
+To change pictures, use [PictureMagic](https://github.com/avsuite-go/picturemagic).
+
+## Subtitles and captions
+
+| Group | Formats | Read | Write |
+| --- | --- | --- | --- |
+| Text | SRT, WebVTT, ASS, TTML, MP4 text | Yes | Yes |
+| | EBU STL, SAMI, MicroDVD, Kate, USF, Blu-ray text and other older formats | Yes | No |
+| Pictures | DVD, digital television (DVB), DivX | Yes | Yes |
+| | Blu-ray (PGS) | Yes | No |
+| Television | Closed captions (NTSC line 21 and digital), teletext | Yes | No |
+
+## Files
+
+| Group | Formats | Read | Write |
+| --- | --- | --- | --- |
+| Common | MP4, MOV, 3GP, Matroska, WebM, AVI, Ogg, FLV | Yes | Yes |
+| Television and film | MPEG transport and program streams (TS, MPG, VOB), MXF, DV | Yes | Yes |
+| Windows Media and Real | ASF, WMV, WMA, RealMedia | Yes | Yes |
+| Sound | WAV, FLAC, MP3, AAC, AIFF, AU, CAF, WavPack, TTA | Yes | Yes |
+| Other | NUT, IVF, IAMF (immersive audio) | Yes | Yes |
+
+The program can copy streams from one file to a different file without a change. Thus it can also move video that it cannot write itself.
+
+## Live streams
+
+| Protocol | Receive | Send | Usual purpose |
+| --- | --- | --- | --- |
+| RTMP | Yes | Yes | Large video sites |
+| HLS, also with low latency | Yes | Yes | Video on web pages |
+| MPEG-DASH | Yes | Yes | Video on web pages |
+| Smooth Streaming, HDS | No | Yes | Older web players |
+| RTSP, RTP | Yes | Yes | Network cameras and media servers |
+| SRT, RIST | Yes | Yes | Connections that lose data |
+| WebRTC (WHIP and WHEP) | Yes | Yes | A delay of less than one second |
+| Media over QUIC, draft 23 | Yes | Yes | A short delay for very large audiences |
+| TCP, UDP, TLS, HTTP | Yes | Yes | General connections |

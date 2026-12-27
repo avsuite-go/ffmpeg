@@ -54,6 +54,7 @@ const (
 	unitFiller           = 38
 	unitMessages         = 39
 	unitMessagesAfter    = 40 // The messages are after the picture.
+	unitRPU              = 62 // The metadata of Dolby Vision.
 	headerSize           = 2  // The number of bytes in the header of a unit.
 )
 
