@@ -36,6 +36,8 @@ The Go decoder decodes the stream in these conditions:
 
 A browser can also fail later. The history keeps the packets from the last key frames, with a maximum of 64 MiB. The Go decoder decodes them again, and the program gets only the frames that it does not have. The console of the browser shows a warning.
 
+Some browsers hide the pixels of the frames from video hardware. Edge on Windows does this for colors of 10 bits. The decoder of the browser without video hardware then continues in the same way. If the browser has no such decoder for the codec, as for HEVC, the Go decoder continues.
+
 The frames do not have the type of the picture or the data of SEI messages, such as closed captions. Use the Go decoder if you need them.
 
 ## Encoders

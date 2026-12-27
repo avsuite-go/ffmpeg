@@ -275,6 +275,7 @@ const (
 	accelerationOption   = "hardware_acceleration"
 	accelerationProperty = "hardwareAcceleration"
 	defaultAcceleration  = "no-preference"
+	softwareAcceleration = "prefer-software"
 )
 
 // checkAcceleration returns an error if a text is not a value of the option for the use of hardware.
@@ -283,7 +284,7 @@ const (
 //   - value: the text.
 func checkAcceleration(value string) error {
 	switch value {
-	case defaultAcceleration, "prefer-hardware", "prefer-software":
+	case defaultAcceleration, "prefer-hardware", softwareAcceleration:
 		return nil
 	}
 	return fmt.Errorf("the option %s is %q, but it must be no-preference, prefer-hardware or prefer-software", accelerationOption, value)

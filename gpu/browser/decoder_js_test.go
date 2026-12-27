@@ -17,6 +17,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall/js"
 	"testing"
@@ -105,6 +106,18 @@ type image struct {
 	pixels []byte
 }
 
+// splitChroma changes an image from the format NV12, which much video hardware uses, to YUV420P.
+func (i *image) splitChroma() {
+	luma := len(i.pixels) * 2 / 3
+	planar := slices.Clone(i.pixels[:luma])
+	for first := range 2 {
+		for at := luma + first; at < len(i.pixels); at += 2 {
+			planar = append(planar, i.pixels[at])
+		}
+	}
+	i.format, i.pixels = avutil.PixelFormatYUV420P, planar
+}
+
 // collect returns a function that adds frames to a list. It copies the frames from the device.
 //
 // Parameters:
@@ -173,6 +186,9 @@ func compare(t *testing.T, got, want []image) {
 		t.Fatalf("%d frames instead of %d", len(got), len(want))
 	}
 	for i := range got {
+		if got[i].format == avutil.PixelFormatNV12 && want[i].format == avutil.PixelFormatYUV420P {
+			got[i].splitChroma()
+		}
 		if got[i].format != want[i].format || got[i].pts != want[i].pts {
 			t.Fatalf("frame %d has the format %s and the time %d instead of %s and %d", i, got[i].format, got[i].pts, want[i].format, want[i].pts)
 		}
@@ -189,41 +205,24 @@ func TestDecode(t *testing.T) {
 		t.Run(filepath.Base(clip.path), func(t *testing.T) {
 			packets := readPackets(t, clip.id, clip.path)
 			stream := avcodec.Parameters{Type: avcodec.Video, ID: clip.id, Device: device}
-			got, err := decode(t, open(t, stream), packets)
+			d := open(t, stream)
+			got, err := decode(t, d, packets)
 			if errors.Is(err, avutil.ErrUnsupported) && (clip.format == avutil.PixelNone || len(testAcceleration()) > 0) {
 				t.Skip(err)
 			}
 			if err != nil {
 				t.Fatal(err)
 			}
+			if d.(*decoder).usual != nil {
+				t.Log("the decoder in Go decoded a part of the stream")
+			}
 			stream.Device = nil
 			want, err := decode(t, open(t, stream), packets)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got[0].format == avutil.PixelFormatNV12 && want[0].format == avutil.PixelFormatYUV420P {
-				splitChroma(got, len(want[0].pixels)*2/3)
-			}
 			compare(t, got, want)
 		})
-	}
-}
-
-// splitChroma changes images from the format NV12, which many devices use, to YUV420P.
-//
-// Parameters:
-//   - images: the images.
-//   - luma: the number of luma samples.
-func splitChroma(images []image, luma int) {
-	for i := range images {
-		pixels, chroma := images[i].pixels, images[i].pixels[luma:]
-		planar := append([]byte(nil), pixels[:luma]...)
-		for first := range 2 {
-			for at := first; at < len(chroma); at += 2 {
-				planar = append(planar, chroma[at])
-			}
-		}
-		images[i].format, images[i].pixels = avutil.PixelFormatYUV420P, planar
 	}
 }
 
@@ -270,7 +269,8 @@ func TestReplace(t *testing.T) {
 					if i == stop {
 						session := d.(*decoder).session
 						// Some frames are complete at this time.
-						if err := session.drain(func() bool { return len(got) > 0 || stop < 8 }, d.(*decoder).receiver(emit)); err != nil {
+						err := session.drain(func() bool { return len(got) > 0 || stop < 8 }, d.(*decoder).receiver(emit))
+						if _, ok := errors.AsType[codecError](err); err != nil && !ok { // The browser can also stop without this test.
 							t.Fatal(err)
 						}
 						session.fail(errors.New("test"))
@@ -285,6 +285,58 @@ func TestReplace(t *testing.T) {
 				avcodec.Close(d)
 				compare(t, got, want)
 			}
+		})
+	}
+}
+
+// TestHidden hides the pixels of some frames, as browsers do for some video hardware. The program must get all frames one time.
+func TestHidden(t *testing.T) {
+	device := openDevice(t)
+	packets := readPackets(t, avcodec.AV1, "dav1d/testdata/hdr.ivf")
+	stream := avcodec.Parameters{Type: avcodec.Video, ID: avcodec.AV1}
+	want, err := decode(t, open(t, stream), packets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream.Device = device
+	object, prototype := js.Global().Get("Object"), js.Global().Get("VideoFrame").Get("prototype")
+	original := object.Call("getOwnPropertyDescriptor", prototype, "format")
+	defer object.Call("defineProperty", prototype, "format", original)
+	for _, test := range []struct {
+		name         string
+		first, count int // The frames without pixels.
+		usual        bool
+	}{
+		{"first", 0, 1, false}, {"later", 3, 1, false}, {"all", 0, 1000, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			calls := -1
+			hidden := js.FuncOf(func(frame js.Value, _ []js.Value) any {
+				calls++
+				if calls >= test.first && calls < test.first+test.count {
+					return nil
+				}
+				return original.Get("get").Call("call", frame)
+			})
+			defer hidden.Release()
+			object.Call("defineProperty", prototype, "format", map[string]any{"get": hidden, "configurable": true})
+			d := open(t, stream)
+			images := []image{}
+			for _, p := range append(packets, nil) {
+				err := d.Decode(p, func(f *avutil.Frame) error {
+					// The copy reads the format again. This is not a part of the test.
+					object.Call("defineProperty", prototype, "format", original)
+					defer object.Call("defineProperty", prototype, "format", map[string]any{"get": hidden, "configurable": true})
+					return collect(t, &images)(f)
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if usual := d.(*decoder).usual != nil; usual != test.usual {
+				t.Errorf("the use of the decoder in Go is %t", usual)
+			}
+			compare(t, images, want)
 		})
 	}
 }

@@ -37,12 +37,14 @@ func init() {
 // decoder decodes video with the browser. It implements [avcodec.Decoder] and [avcodec.Closer].
 //
 // The browser can stop at any packet, and it reports this only after some more packets. The decoder in Go then decodes the packets
-// again from the last key frame, and continues to the end of the stream.
+// again from the last key frame, and continues to the end of the stream. If the browser only hides the pixels in the video hardware, its
+// decoder without hardware continues.
 type decoder struct {
 	stream  avcodec.Parameters
 	options *avutil.Options
 	history history
 	session *session
+	plain   bool                // The browser must decode without video hardware, because it hides the pixels of the hardware.
 	pool    *avutil.SurfacePool // The pool for the last frame. It is nil before the first frame.
 	usual   avcodec.Decoder     // The decoder in Go. It is nil if the browser decodes the stream.
 }
@@ -104,15 +106,24 @@ func (d *decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error)
 // Parameters:
 //   - emit: gets the frames.
 func (d *decoder) finish(emit func(*avutil.Frame) error) error {
-	if d.session != nil {
-		if err := d.check(d.session.flush(d.receiver(emit)), emit); err != nil || d.usual == nil {
+	if err := d.flush(emit); err != nil || d.usual == nil {
+		return err
+	}
+	return d.usual.Decode(nil, d.usualReceiver(emit))
+}
+
+// flush gets all frames from the browser. If a different decoder of the browser continues, the function also gets the frames of that one.
+//
+// Parameters:
+//   - emit: gets the frames.
+func (d *decoder) flush(emit func(*avutil.Frame) error) error {
+	for last := (*session)(nil); d.session != nil && d.session != last; {
+		last = d.session
+		if err := d.check(last.flush(d.receiver(emit)), emit); err != nil {
 			return err
 		}
 	}
-	if d.usual == nil {
-		return nil // There were no packets.
-	}
-	return d.usual.Decode(nil, d.usualReceiver(emit))
+	return nil
 }
 
 // restart prepares for packets with different headers.
@@ -121,10 +132,10 @@ func (d *decoder) finish(emit func(*avutil.Frame) error) error {
 //   - extradata: the new headers.
 //   - emit: gets the frames of the packets before.
 func (d *decoder) restart(extradata []byte, emit func(*avutil.Frame) error) error {
+	if err := d.flush(emit); err != nil || d.usual != nil {
+		return err
+	}
 	if d.session != nil {
-		if err := d.check(d.session.flush(d.receiver(emit)), emit); err != nil || d.usual != nil {
-			return err
-		}
 		d.session.close()
 		d.session = nil
 	}
@@ -150,6 +161,9 @@ func (d *decoder) start(packet *avcodec.Packet) (header []byte, err error) {
 	config := map[string]any{"codec": format.codec, accelerationProperty: defaultAcceleration}
 	if driver, ok := d.stream.Device.Driver.(*device); ok {
 		config[accelerationProperty] = driver.acceleration
+	}
+	if d.plain {
+		config[accelerationProperty] = softwareAcceleration
 	}
 	if d.stream.Width > 0 && d.stream.Height > 0 {
 		config["codedWidth"], config["codedHeight"] = d.stream.Width, d.stream.Height
@@ -190,17 +204,24 @@ func newChunk(e *entry, first bool, header, data []byte) (chunk js.Value, err er
 func (d *decoder) receiver(emit func(*avutil.Frame) error) func(output) error {
 	return func(o output) error {
 		e := d.history.find(int64(o.value.Get("timestamp").Float()))
-		if e != nil {
-			e.done = true
+		if e != nil && e.done { // The program has the frame from the decoder before this one.
+			o.close()
+			return nil
 		}
 		frame, err := d.wrap(o.value)
 		if err != nil {
 			return err
 		}
 		defer frame.Release()
+		if e != nil {
+			e.done = true
+		}
 		return d.emit(frame, e, emit)
 	}
 }
+
+// errHidden occurs with some video hardware, usually for colors of 10 bits.
+var errHidden = errors.New("the browser does not give the pixels of the frame")
 
 // wrap makes a frame from a VideoFrame.
 //
@@ -215,7 +236,7 @@ func (d *decoder) wrap(v js.Value) (*avutil.Frame, error) {
 	if format.Contents == avutil.PixelNone {
 		o := output{value: v}
 		o.close()
-		return nil, codecError{errors.New("the browser does not give the pixels of the frame")}
+		return nil, codecError{errHidden}
 	}
 	frame, err := d.newFrame(format)
 	if err != nil {
@@ -262,16 +283,52 @@ func (d *decoder) emit(frame *avutil.Frame, e *entry, emit func(*avutil.Frame) e
 	return emit(frame)
 }
 
-// check examines the result of the session. After an error from the browser, the decoder in Go continues.
+// check examines the result of the session. After an error from the browser, a different decoder continues.
 //
 // Parameters:
 //   - err: the result.
 //   - emit: gets the frames.
 func (d *decoder) check(err error, emit func(*avutil.Frame) error) error {
-	if failure, ok := errors.AsType[codecError](err); ok {
-		return d.replace(failure.error, emit)
+	failure, ok := errors.AsType[codecError](err)
+	switch {
+	case !ok:
+		return err
+	case failure.error == errHidden && !d.plain:
+		return d.decodePlain(emit)
 	}
-	return err
+	return d.replace(failure.error, emit)
+}
+
+// decodePlain starts the decoder of the browser again without video hardware. It decodes the packets of the history again. If the browser
+// has no such decoder, the decoder in Go continues.
+//
+// Parameters:
+//   - emit: gets the frames.
+func (d *decoder) decodePlain(emit func(*avutil.Frame) error) error {
+	d.plain = true
+	d.session.close()
+	d.session = nil
+	var header []byte
+	for i, e := range slices.Clone(d.history.entries) {
+		if e.packet == nil {
+			return d.replace(errHidden, emit)
+		}
+		if i == 0 {
+			var err error
+			if header, err = d.start(e.packet); err != nil {
+				return d.replace(err, emit)
+			}
+		}
+		chunk, err := newChunk(e, i == 0, header, e.packet.Data)
+		if err != nil {
+			return d.replace(err, emit)
+		}
+		if err := d.check(d.session.send("decode", []any{chunk}, d.receiver(emit)), emit); err != nil || d.usual != nil {
+			return err // The decoder in Go already has all packets.
+		}
+		header = nil
+	}
+	return nil
 }
 
 // replace starts the decoder in Go. It decodes the packets of the history again, but the program gets only the frames that it does not
@@ -282,8 +339,10 @@ func (d *decoder) check(err error, emit func(*avutil.Frame) error) error {
 //   - emit: gets the frames.
 func (d *decoder) replace(reason error, emit func(*avutil.Frame) error) error {
 	js.Global().Get("console").Call("warn", "The browser cannot decode the video. The decoder in Go continues.", reason.Error())
-	d.session.close()
-	d.session = nil
+	if d.session != nil {
+		d.session.close()
+		d.session = nil
+	}
 	descriptor, err := avcodec.FindDecoder(d.stream.ID)
 	if err != nil {
 		return err
