@@ -12,13 +12,14 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-//go:build ffasm && goexperiment.simd
+//go:build ffasm && goexperiment.simd && (amd64 || arm64)
 
 package h264
 
 import (
-	"simd/archsimd"
 	"unsafe"
+
+	"github.com/avsuite-go/ffmpeg/internal/vec"
 )
 
 // The functions for motion have the same parameters:
@@ -112,7 +113,7 @@ func addAssembly() {
 		addTransform8:  addTransform8x8Asm,
 		addMean:        addMeanBlockAsm,
 		weigh:          weighBlockAVX2,
-	}, archsimd.X86.AVX2())
+	}, vec.HasAVX2())
 }
 
 // first examines the size of a block and returns the address of its first sample.

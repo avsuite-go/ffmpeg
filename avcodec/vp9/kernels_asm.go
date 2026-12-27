@@ -12,14 +12,13 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-//go:build ffasm && goexperiment.simd
+//go:build ffasm && goexperiment.simd && (amd64 || arm64)
 
 package vp9
 
 import (
-	"simd/archsimd"
-
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/internal/vec"
 )
 
 // filterRowsAsm is [filterRowsAVX2] in assembly.
@@ -40,7 +39,7 @@ func filterColumnsAsm(dst, src *uint8, dstStride, srcStride, width, height int, 
 func addAssembly() {
 	k := byteKernels.Best
 	k.filter, k.filterEdge = filterBlockAsm, filterEdgeAsm
-	byteKernels.Add("asm", k, archsimd.X86.AVX2())
+	byteKernels.Add("asm", k, vec.HasAVX2())
 }
 
 // filterBlockAsm is [filterBlock] in assembly.
@@ -64,5 +63,5 @@ func filterBlockAsm(dst, src area[uint8], step, width, height int, f *taps, mix 
 			filterColumnsAsm(&dst.pix[x], &src.pix[x], dst.stride, src.stride, part, height, &pairs, mix)
 		}
 	}
-	archsimd.ClearAVXUpperBits()
+	vec.ClearUpperHalves()
 }

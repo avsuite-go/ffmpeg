@@ -198,3 +198,23 @@ func TestSideData(t *testing.T) {
 		t.Error("the names do not agree with the types")
 	}
 }
+
+// TestPriority checks which component is the default for a codec: the preferred one, then one that needs no device, and then
+// the first name.
+func TestPriority(t *testing.T) {
+	device := []DeviceSupport{{Type: "card"}}
+	for _, test := range []struct {
+		want string
+		all  []*Descriptor
+	}{
+		{"a", []*Descriptor{{ID: H264, Name: "a"}, {ID: H264, Name: "b"}}},
+		{"b", []*Descriptor{{ID: H264, Name: "a"}, {ID: H264, Name: "b", Preferred: true}, {ID: H264, Name: "c", Preferred: true}}},
+		{"b", []*Descriptor{{ID: H264, Name: "a", Devices: device}, {ID: H264, Name: "b"}, {ID: H264, Name: "c"}}},
+		{"a", []*Descriptor{{ID: H264, Name: "a", Devices: device}, {ID: H264, Name: "b", Devices: device}}},
+	} {
+		got, err := find(slices.Values(test.all), H264, "decoder", func(d *Descriptor) *Descriptor { return d })
+		if err != nil || got.Name != test.want {
+			t.Errorf("the default is %v, %v, not %s", got, err, test.want)
+		}
+	}
+}

@@ -12,13 +12,14 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-//go:build ffasm && goexperiment.simd
+//go:build ffasm && goexperiment.simd && (amd64 || arm64)
 
 package blocks
 
 import (
-	"simd/archsimd"
 	"unsafe"
+
+	"github.com/avsuite-go/ffmpeg/internal/vec"
 )
 
 // moveAsm160 writes a block with 16 columns that is at a full position. Refer to [moveAsm].
@@ -201,7 +202,7 @@ func first(pix []byte, stride, width, height int) unsafe.Pointer {
 
 // addMoves adds the assembly code to the tables of functions.
 func addMoves() {
-	ok := archsimd.X86.AVX2()
+	ok := vec.HasAVX2()
 	for size, width := range []int{16, 8} {
 		for position := range 4 {
 			right, down := position&1, position>>1

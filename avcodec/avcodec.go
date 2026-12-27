@@ -64,7 +64,7 @@ type Parameters struct {
 	Width, Height int
 	SampleAspect  avutil.Rational // The width of a pixel divided by its height. Zero if it is not known.
 	FrameRate     avutil.Rational // Zero if it is not known.
-	TimeBase      avutil.Rational // The time base of the frames for an encoder, or of the packets for a video decoder.
+	TimeBase      avutil.Rational // The time base of the frames for an encoder, or of the packets for a decoder.
 	Color         avutil.Color
 	FieldOrder    FieldOrder
 	VideoDelay    int // The number of frames that a decoder must keep to put the frames in the correct order.
@@ -372,7 +372,8 @@ type Descriptor struct {
 	// Options lists the names of the options that the codec reads.
 	Options []string
 
-	// Preferred tells to use this component if there are several for the codec. Without it, the first name has priority.
+	// Preferred tells to use this component if there are several for the codec. Without it, a component that needs no
+	// device has priority, and then the first name.
 	Preferred bool
 
 	Experimental bool // The user must permit this codec with the option "strict experimental".
@@ -491,7 +492,19 @@ func EncoderByName(name string) (*EncoderDescriptor, error) {
 	return nil, fmt.Errorf("unknown encoder %q", name)
 }
 
-// find returns the component for a codec. The preferred component has priority, and then the first name.
+// priority tells which one of several components for the same codec to use. A component that needs a device has the lowest
+// priority, because the device is not on all computers.
+func (d *Descriptor) priority() int {
+	switch {
+	case d.Preferred:
+		return 2
+	case len(d.Devices) == 0:
+		return 1
+	}
+	return 0
+}
+
+// find returns the component for a codec. The one with the highest priority is the result, and then the first name.
 //
 // Parameters:
 //   - all: the components in the order of their names.
@@ -501,7 +514,7 @@ func EncoderByName(name string) (*EncoderDescriptor, error) {
 func find[T any](all iter.Seq[*T], id ID, kind string, describe func(*T) *Descriptor) (*T, error) {
 	var found *T
 	for c := range all {
-		if d := describe(c); d.ID == id && (found == nil || d.Preferred) {
+		if d := describe(c); d.ID == id && (found == nil || d.priority() > describe(found).priority()) {
 			found = c
 		}
 	}

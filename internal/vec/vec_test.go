@@ -80,7 +80,7 @@ func limit(v, low, high int32) int32 { return min(max(v, low), high) }
 //   - name: the name of the operation.
 //   - got: the elements of the vector.
 //   - want: calculates the element with an index.
-func compare[T uint8 | uint16 | int16 | int32 | uint32 | uint64 | int64](t *testing.T, name string, got []T, want func(i int) T) {
+func compare[T uint8 | uint16 | int16 | int32 | uint32 | uint64 | int64 | float64](t *testing.T, name string, got []T, want func(i int) T) {
 	t.Helper()
 	for i, v := range got {
 		if w := want(i); v != w {
@@ -227,6 +227,18 @@ func testInts(t *testing.T, in *inputs) {
 	compare(t, "ConcatPermute128Scalars", ints[:], func(i int) int32 { return pair[1-i/4][4*(1-i/4)+i&3] })
 	a.PermuteScalarsGrouped(2, 0, 3, 1).StoreArray(&ints)
 	compare(t, "PermuteScalarsGrouped", ints[:], func(i int) int32 { return in.ints[i&4+[4]int{2, 0, 3, 1}[i&3]] })
+	for _, o := range [][4]uint8{{0, 0, 2, 2}, {1, 1, 3, 3}, {0, 1, 0, 1}, {2, 3, 2, 3}, {0, 1, 4, 5}, {2, 3, 6, 7}, {1, 0, 3, 2}, {1, 0, 7, 6}, {3, 2, 5, 4}} {
+		a.ConcatPermuteScalarsGrouped(o[0], o[1], o[2], o[3], b).StoreArray(&ints)
+		compare(t, "ConcatPermuteScalarsGrouped", ints[:], func(i int) int32 { return source(i&4*2 + int(o[i&3])) })
+	}
+	a.InterleaveLoGrouped(b).StoreArray(&ints)
+	compare(t, "InterleaveLoGrouped", ints[:], func(i int) int32 { return pair[i&1][i&4+i&3/2] })
+	counts := LoadUint32x8Array(&in.indices).And(BroadcastUint32x8(63)) // The largest number for arm64 is 127.
+	equal := BroadcastUint32x8(in.indices[0] & 63)
+	a.ShiftLeft(counts).StoreArray(&ints)
+	compare(t, "ShiftLeft", ints[:], func(i int) int32 { return in.ints[i] << (in.indices[i] & 63) })
+	a.ShiftLeft(equal).StoreArray(&ints)
+	compare(t, "ShiftLeft with equal counts", ints[:], func(i int) int32 { return in.ints[i] << (in.indices[0] & 63) })
 	var mask uint8
 	for i, v := range in.ints {
 		if v > in.moreInts[i] {
@@ -248,6 +260,12 @@ func testFloats(t *testing.T, in *inputs) {
 	var ints [8]int32
 	a.Round().ConvertToInt32().StoreArray(&ints)
 	compare(t, "Round and ConvertToInt32", ints[:], func(i int) int32 { return int32(math.RoundToEven(float64(in.floats[i]))) })
+	var doubles [4]float64
+	a.GetLo().ConvertToFloat64().StoreArray(&doubles)
+	compare(t, "ConvertToFloat64", doubles[:], func(i int) float64 { return float64(in.floats[i]) })
+	var half [4]int32
+	LoadFloat64x4Array(&doubles).ConvertToInt32().StoreArray(&half)
+	compare(t, "ConvertToInt32 from 64 bits", half[:], func(i int) int32 { return int32(in.floats[i]) })
 	for n := range 10 {
 		part := make([]float32, n)
 		if count := a.StorePart(part); count != min(n, 8) || !slices.Equal(part[:count], in.floats[:count]) {

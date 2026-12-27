@@ -91,6 +91,26 @@ func joinLow(a, b archsimd.Uint32x4) archsimd.Uint32x4 {
 //   - x, y: the vectors.
 //   - order: the four indices. Each one has four bits, and the first one has the highest bits. The indices 4 to 7 are for y.
 func shuffle(x, y archsimd.Uint32x4, order uint16) archsimd.Uint32x4 {
+	// The processor has instructions for the usual orders. They are much faster than the table lookup.
+	pairs := x.ReshapeToUint64s()
+	switch order {
+	case 0x0022:
+		return x.InterleaveEven(x)
+	case 0x1133:
+		return x.InterleaveOdd(x)
+	case 0x0101:
+		return pairs.InterleaveLo(pairs).ReshapeToUint32s()
+	case 0x2323:
+		return pairs.InterleaveHi(pairs).ReshapeToUint32s()
+	case 0x0145:
+		return pairs.InterleaveLo(y.ReshapeToUint64s()).ReshapeToUint32s()
+	case 0x2367:
+		return pairs.InterleaveHi(y.ReshapeToUint64s()).ReshapeToUint32s()
+	case 0x1032:
+		return pairs.RotateAllLeft(32).ReshapeToUint32s()
+	case 0x1076:
+		return pairs.SetElem(1, y.ReshapeToUint64s().GetElem(1)).RotateAllLeft(32).ReshapeToUint32s()
+	}
 	positions := archsimd.Uint32x4{}.SetElem(0, uint32(order>>12)).SetElem(1, uint32(order>>8&15)).
 		SetElem(2, uint32(order>>4&15)).SetElem(3, uint32(order&15))
 	return lookup(x, y, positions)
@@ -877,7 +897,7 @@ func (x Int32x4) SaturateToUint16Concat(y Int32x4) Uint16x8 {
 	return Uint16x8{joinLow(x.v.SaturateToUint16().ReshapeToUint32s(), y.v.SaturateToUint16().ReshapeToUint32s()).ReshapeToUint16s()}
 }
 
-// ShiftRight shifts each element to the right by the number of bits in the same element of shift.
+// ShiftRight shifts each element to the right by the number of bits in the same element of shift. The largest number is 127.
 func (x Int32x4) ShiftRight(shift Uint32x4) Int32x4 {
 	return Int32x4{x.v.Shift(shift.v.BitsToInt32().Neg())}
 }
@@ -2128,12 +2148,12 @@ func (x Int32x8) ShiftAllRight(shift uint64) Int32x8 {
 	return Int32x8{x.lo.ShiftAllRight(shift), x.hi.ShiftAllRight(shift)}
 }
 
-// ShiftLeft shifts each element to the left by the number of bits in the same element of shift.
+// ShiftLeft shifts each element to the left by the number of bits in the same element of shift. The largest number is 127.
 func (x Int32x8) ShiftLeft(shift Uint32x8) Int32x8 {
 	return Int32x8{x.lo.Shift(shift.lo.BitsToInt32()), x.hi.Shift(shift.hi.BitsToInt32())}
 }
 
-// ShiftRight shifts each element to the right by the number of bits in the same element of shift.
+// ShiftRight shifts each element to the right by the number of bits in the same element of shift. The largest number is 127.
 func (x Int32x8) ShiftRight(shift Uint32x8) Int32x8 {
 	return Int32x8{x.lo.Shift(shift.lo.BitsToInt32().Neg()), x.hi.Shift(shift.hi.BitsToInt32().Neg())}
 }
@@ -2697,7 +2717,7 @@ func (x Uint32x8) ShiftAllRight(shift uint64) Uint32x8 {
 	return Uint32x8{x.lo.ShiftAllRight(shift), x.hi.ShiftAllRight(shift)}
 }
 
-// ShiftRight shifts each element to the right by the number of bits in the same element of shift.
+// ShiftRight shifts each element to the right by the number of bits in the same element of shift. The largest number is 127.
 func (x Uint32x8) ShiftRight(shift Uint32x8) Uint32x8 {
 	return Uint32x8{x.lo.Shift(shift.lo.BitsToInt32().Neg()), x.hi.Shift(shift.hi.BitsToInt32().Neg())}
 }
@@ -2820,7 +2840,7 @@ func (x Uint64x4) ShiftAllRight(shift uint64) Uint64x4 {
 	return Uint64x4{x.lo.ShiftAllRight(shift), x.hi.ShiftAllRight(shift)}
 }
 
-// ShiftRight shifts each element to the right by the number of bits in the same element of shift.
+// ShiftRight shifts each element to the right by the number of bits in the same element of shift. The largest number is 127.
 func (x Uint64x4) ShiftRight(shift Uint64x4) Uint64x4 {
 	return Uint64x4{x.lo.Shift(shift.lo.BitsToInt64().Neg()), x.hi.Shift(shift.hi.BitsToInt64().Neg())}
 }

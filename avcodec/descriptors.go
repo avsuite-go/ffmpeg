@@ -573,6 +573,7 @@ var codecInfos = []CodecInfo{
 	{ID: "ebu_stl", Type: Subtitle, LongName: "EBU STL subtitle", Properties: TextSubtitle},
 	{ID: "kate", Type: Subtitle, LongName: "Kate", Properties: TextSubtitle},
 	{ID: "usf", Type: Subtitle, LongName: "Universal Subtitle Format", Properties: TextSubtitle},
+	{ID: "midi", Type: Audio, LongName: "MIDI (Musical Instrument Digital Interface)", Properties: Lossless},
 }
 
 // These tables contain the names of the profiles of the codecs.
