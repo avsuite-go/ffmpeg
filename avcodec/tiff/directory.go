@@ -1,7 +1,5 @@
 // This file reads the directories of TIFF files. A directory is a list of tags, which describe a picture.
 // Copyright (c) 2006 Konstantin Shishkov
-// case TIFF_COPYRIGHT:
-// ADD_METADATA(count, "copyright", NULL);
 // Copyright (c) 2013 Thilo Borgmann <thilo.borgmann _at_ mail.de>
 //
 // This file is part of ffmpeg-go.

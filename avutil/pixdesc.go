@@ -19,6 +19,7 @@ package avutil
 
 import (
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -108,11 +109,14 @@ func (f PixelFormat) String() string {
 	return "none"
 }
 
-// PixelFormats returns all pixel formats.
+// PixelFormats returns all pixel formats of the platform. Only a browser has [PixelFormatWEBCODECS]. On other platforms, the
+// result is thus the list of FFmpeg.
 func PixelFormats() []PixelFormat {
 	formats := make([]PixelFormat, 0, len(pixelDescriptors))
-	for f := range pixelDescriptors[1:] {
-		formats = append(formats, PixelFormat(f+1))
+	for f := PixelFormat(1); int(f) < len(pixelDescriptors); f++ {
+		if f != PixelFormatWEBCODECS || runtime.GOOS == "js" {
+			formats = append(formats, f)
+		}
 	}
 	return formats
 }
