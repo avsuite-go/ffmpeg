@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/x86/cfhddsp.asm in FFmpeg 9.1.
 
-//go:build goexperiment.simd && (amd64 || arm64)
+//go:build goexperiment.simd && (amd64 || arm64 || wasm)
 
 package cineform
 
