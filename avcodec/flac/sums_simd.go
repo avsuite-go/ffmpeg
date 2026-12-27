@@ -22,44 +22,8 @@ import (
 
 func init() {
 	hardware := !simd.Emulated()
-	subtract16.Add("vector", subtract16Vector, hardware)
 	sumZigzag.Add("vector", sumZigzagVector, hardware)
 	sumDifferences.Add("vector", sumDifferencesVector, hardware)
-}
-
-// subtract16Vector calculates the predictions of several samples at the same time.
-//
-// Parameters: refer to [subtract].
-func subtract16Vector(dst, src, filter []int32, shift int) {
-	order, width := len(filter), simd.BroadcastInt32s(0).Len()
-	copy(dst, src[:order])
-	i := order
-	for ; i+2*width <= len(src); i += 2 * width {
-		past := src[i-order:][:order+2*width]
-		var first, second simd.Int32s
-		for j, c := range filter {
-			f := simd.BroadcastInt32s(c)
-			p := past[order-1-j:]
-			first = first.Add(simd.LoadInt32s(p).Mul(f))
-			second = second.Add(simd.LoadInt32s(p[width:]).Mul(f))
-		}
-		now := past[order:]
-		simd.LoadInt32s(now).Sub(first.ShiftAllRight(uint64(shift))).Store(dst[i:])
-		simd.LoadInt32s(now[width:]).Sub(second.ShiftAllRight(uint64(shift))).Store(dst[i+width:])
-	}
-	kernel.FinishVectors()
-	subtract16Rest(dst, src, filter, shift, i)
-}
-
-// subtract16Rest calculates the last differences.
-//
-// Parameters:
-//   - dst, src, filter, shift: refer to [subtract].
-//   - i: the index of the first difference that is not complete.
-func subtract16Rest(dst, src, filter []int32, shift, i int) {
-	for ; i < len(src); i++ {
-		dst[i] = src[i] - int32(predictSample(src, filter, i))>>shift
-	}
 }
 
 // halves adds 32-bit unsigned numbers. It keeps the sums of the low and the high 16 bits, because the vectors have no

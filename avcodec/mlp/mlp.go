@@ -15,8 +15,8 @@
 
 // Ported to Go from libavcodec/mlpdec.c and libavcodec/mlpdsp.c in FFmpeg 9.1.
 
-// Package mlp contains the decoder, the parser and the bitstream filter for the lossless audio codecs MLP (Meridian Lossless
-// Packing) and Dolby TrueHD.
+// Package mlp contains the decoder, the encoder, the parser and the bitstream filter for the lossless audio codecs MLP (Meridian
+// Lossless Packing) and Dolby TrueHD.
 //
 // An access unit has 40 to 160 samples of all channels and up to 4 substreams. The first substream has two channels, and each of the
 // next ones adds more channels. The decoder does these steps:
@@ -24,6 +24,8 @@
 //  1. It reads the residual of each channel and applies the prediction filters. Refer to the type substream.
 //  2. It applies the matrices of the last substream, which calculate the original channels.
 //  3. It changes the samples to the output format.
+//
+// The encoder does the opposite steps for a group of access units. Then it selects the variable-length codes for the residual.
 package mlp
 
 import (

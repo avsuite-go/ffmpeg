@@ -35,6 +35,9 @@ func (*Metadata) FrameDataName() string { return "Dolby Vision Metadata" }
 // DependsOnChannels implements [avutil.FrameData].
 func (*Metadata) DependsOnChannels() bool { return false }
 
+// DependsOnColor implements [avutil.ColorDependent].
+func (*Metadata) DependsOnColor() bool { return true }
+
 // Header describes the format of the other parts.
 type Header struct {
 	Type                         int
