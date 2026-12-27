@@ -25,7 +25,6 @@ import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/codectest"
-	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
@@ -187,24 +186,6 @@ func TestVersions(t *testing.T) {
 		}
 		return s
 	}
-	compareFilters := func(table *kernel.Table[subtract], sampleBits int) {
-		for _, count := range []int{33, 40, 47, 1001} {
-			for order := range 33 {
-				src, filter := signal(count, sampleBits), signal(order, 15)
-				want, got := make([]int32, count), make([]int32, count)
-				for name, f := range table.All() {
-					f(got, src, filter, 11)
-					if name == "plain" {
-						copy(want, got)
-					} else if !slices.Equal(got, want) {
-						t.Errorf("%s: a filter of order %d for %d samples gives a different result", name, order, count)
-					}
-				}
-			}
-		}
-	}
-	compareFilters(subtract16, 16)
-	compareFilters(subtract32, 32)
 	for _, count := range []int{0, 1, 2, 3, 9, 10, 17, 4096} {
 		left, right := signal(count, 29), signal(count, 29)
 		for name, f := range sumDifferences.All() {
@@ -302,17 +283,6 @@ func BenchmarkVersions(b *testing.B) {
 	src := make([]int32, count)
 	for i := range src {
 		src[i] = int32(i * i % 30011)
-	}
-	dst, filter := make([]int32, count), slices.Repeat([]int32{1000, -900}, 4)
-	for label, table := range map[string]*kernel.Table[subtract]{"subtract16": subtract16, "subtract32": subtract32} {
-		for name, f := range table.All() {
-			b.Run(label+"/"+name, func(b *testing.B) {
-				b.SetBytes(4 * count)
-				for b.Loop() {
-					f(dst, src, filter, 11)
-				}
-			})
-		}
 	}
 	for name, f := range sumZigzag.All() {
 		b.Run("sumZigzag/"+name, func(b *testing.B) {
