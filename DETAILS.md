@@ -222,6 +222,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `gpl/picture` | The filters for pictures that need the GPL, such as `eq` |
 | `gpl/ahx` | The decoder, the parser and the bitstream filter `ahx_to_mp2` for CRI AHX, the sound of some games. It uses the decoder of `avcodec/mpegaudio` |
 | `gpl/lagarith` | The encoder for Lagarith, which the original project publishes with the GPL |
+| `gpl/sid` | The demuxer for Commodore 64 music (SID). [Commodore 64 music](#commodore-64-music) describes it |
+| `gpl/sid/c64` | The Commodore 64 for `gpl/sid`: the processor, the interface chips, the video chip and the memory |
+| `gpl/sid/residfp` | The sound chip SID, with the versions MOS6581 and CSG8580 |
 | `avutil/tx` | The transforms: FFT, MDCT, and the transforms for real numbers |
 | `avutil/hash` | The hash functions, by their FFmpeg names |
 | `avutil/eval` | The expressions in the options of the filters |
@@ -1753,6 +1756,40 @@ The synthesizer has vector code for the function that adds a voice to the output
 | --- | ---: | ---: |
 | No effects | 3.77 | 3.21 |
 | Reverberation and chorus | 4.07 | 3.37 |
+
+### Commodore 64 music
+
+The demuxer `sid` plays files with the music of the Commodore 64 (`.sid`, `.psid`, `.rsid`), of the versions 1 to 5. Such a file contains a program for the processor of the computer. The demuxer thus has an emulation of the full computer, and its packets contain the samples of the sound chip. The stream has one channel, or two channels if the music uses more than one sound chip.
+
+The package `gpl/sid` is a port of parts of libsidplayfp 3.2.0 and libresidfp 1.1.0. This library is the successor of libsidplay2, which VLC uses. The code has the GPL, thus only the command `gpl/cmd/ffmpeg` has the demuxer. A program gets it when it imports `github.com/avsuite-go/ffmpeg/gpl/sid`. FFmpeg can read these files only with the separate library libgme. Put the options before the input:
+
+| Option | Function | Default |
+| --- | --- | --- |
+| `track_index` | The number of the song, from 1. The value 0 selects the usual song of the file | 0 |
+| `song_duration` | The duration. The value 0 plays without an end | The duration in the file, or 210 seconds |
+| `sample_rate` | The sample rate, from 8000 to 192000 | 48000 |
+| `video_standard` | The type of the computer: `auto`, `pal` or `ntsc` | `auto`, which uses the data in the file |
+| `sid_model` | The version of the sound chip: `auto`, `6581` or `8580` | `auto`, which uses the data in the file |
+| `kernal_rom`, `basic_rom`, `character_rom` | The names of files with the ROM contents of the computer | None |
+
+Only version 5 of the file has durations. Other files do not tell when the music stops.
+
+The ROM contents have a copyright, thus the port does not include them. Most music does not use them. Music in the language BASIC needs `kernal_rom` and `basic_rom`.
+
+The samples are equal to those of libsidplayfp in a test with approximately 400 random programs. For this test, the library used the noise of the port, because it adds different noise to its output each time. The port uses the same noise each time, thus the output is always the same. These are the other differences:
+
+- The port always starts a program at the same time after the start of the computer. The library selects this time at random.
+- The port has the interface chip MOS8521 and the video chips MOS6569 and MOS6567R8. It does not have the older versions of these chips.
+- The port does not read Compute! Sidplayer files (`.mus`) and does not have the FM sound chip YM3526.
+- If an instruction stops the processor, the stream ends with a warning.
+- A seek to an earlier time starts the music again and calculates all samples before the new time.
+
+The function that changes the sample rate has vector code, because it uses much of the time. This table shows the time in seconds for 30 seconds of music with one sound chip.
+
+| Sound chip | libsidplayfp | Port |
+| --- | ---: | ---: |
+| MOS6581 | 4.2 | 4.6 |
+| CSG8580 | 3.5 | 3.9 |
 
 ### The Lagarith encoder
 

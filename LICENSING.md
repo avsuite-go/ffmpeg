@@ -20,6 +20,8 @@ Some files have a different, compatible licence, such as the zlib licence. The t
 - **With the `gpl`, `sox`, `sox/dolby` or `x264` module:** your full program must follow the GPL.
 - **With the `atmos` module:** Apache 2.0 is compatible with version 3 of the LGPL and of the GPL, but not with version 2. Thus your program must follow version 3: the LGPL with the core module, and the GPL if the program also has a GPL module. Give your users a copy of the files LICENSE and NOTICE of the module. You cannot use this module together with `sox/dolby`.
 
+The player for Commodore 64 music in the `gpl` module is a port of libsidplayfp and libresidfp, which have the licence GPL 2 or later.
+
 SoX is distributed under the GPL. Most of its source files have more permissive licences, and the ported files keep these notices.
 
 The `sox/dolby` module does not permit a later version of the GPL. If your program uses it, the full program must follow version 2. Thus you cannot use it together with code that needs version 3. No other module imports it.
@@ -33,7 +35,7 @@ This page is a summary and not legal advice. The licence texts have priority.
 ## If you contribute
 
 - Keep the original copyright notice in each file that you port.
-- Add a line with the path of the original file and the version of FFmpeg, SoX, VLC, libbluray, FluidSynth, dav1d or truehdd.
+- Add a line with the path of the original file and the version of FFmpeg, SoX, VLC, libbluray, FluidSynth, libsidplayfp, libresidfp, dav1d or truehdd.
 - Put a port of a GPL file only in a GPL module.
 - Put a port of an Apache 2.0 file only in the `atmos` module.
 
