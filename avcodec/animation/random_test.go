@@ -134,7 +134,7 @@ func makePlaydate(m *codectest.Maker) {
 // Parameters:
 //   - m: the packet.
 func makeFLIC(m *codectest.Maker) {
-	if m.Clip.Extradata == nil && m.IntN(8) != 0 {
+	if len(m.Clip.Packets) == 0 && m.IntN(8) != 0 {
 		m.Clip.Extradata = make([]byte, 128)
 		binary.LittleEndian.PutUint16(m.Clip.Extradata[4:], uint16(m.One(0xAF11, 0xAF12)))
 		m.Clip.Extradata[12] = byte(m.One(0, 1, 8, 15, 16, 24))
