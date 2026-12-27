@@ -20,7 +20,7 @@ REFERENCE := $(CURDIR)/.reference
 SOX       := $(CURDIR)/.reference-sox
 X264      := $(CURDIR)/.reference-x264
 
-.PHONY: build test test-reference test-sox test-plugins test-x264 bench reference sox-reference x264-reference parity
+.PHONY: speed build test test-reference test-sox test-plugins test-x264 bench reference sox-reference x264-reference parity
 
 build:
 	go build $(MODULES)
@@ -64,3 +64,7 @@ x264-reference:
 parity:
 	go run ./tools/cmd/parity check
 	go run ./tools/cmd/parity summary
+
+# Write the speed dashboard again from speed/results.csv. speed/DETAILS.md tells you how to measure.
+speed:
+	go run ./tools/cmd/speed render

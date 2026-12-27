@@ -39,6 +39,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `make test-x264` | Compare the H.264 encoder with the C version of x264 |
 | `make bench` | Run the benchmarks |
 | `make parity` | Check the parity ledger and show the report |
+| `make speed` | Write the [speed dashboard](speed/README.md) again from its results. [speed/DETAILS.md](speed/DETAILS.md) tells you how to measure |
 
 `make test-reference` builds the C version on the first run. This took 4 minutes on 4 processor cores. It needs a C compiler, `nasm`, and the zlib and bzip2 development files. The script makes three small corrections in the C source. They make the results on ARM the same as those on x86 for incorrect or very small video. The comments in `scripts/build-reference.sh` explain them.
 
@@ -810,6 +811,8 @@ The option `-cpuflags` has no effect, because the versions of a function give th
 For tables, use `internal/libm` and not `math`. The functions of `math` are different from the C library for up to 25% of the values. The functions of `internal/libm` are different for 0.2%. The sine and the cosine use a table and need approximately 20 ns. They use a slower calculation only if the last bit is not certain. For the exponential of each sample, use `libm.FastExp`. It is faster than `math.Exp` and has almost the same accuracy as the C library. `FastExp2`, `FastLog`, `FastLog2`, `FastPow` and `FastAtan` have the same purpose.
 
 ## Speed
+
+The [speed dashboard](speed/README.md) has the current comparison with FFmpeg. The values in this part are older, and come from different computers.
 
 This table compares the full command with the C version. Each test converts 20 minutes of 48 kHz stereo audio (230 MB) or 100 frames of 1920x1080 video (311 MB) and writes to `/dev/null`. The values are the median time of 5 runs, in milliseconds, on 4 cores of a 2.3 GHz Intel Xeon with AVX-512. The files were in the memory cache.
 
