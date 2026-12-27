@@ -29,6 +29,7 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/bsf" // The filters that make start codes.
+	_ "github.com/avsuite-go/ffmpeg/avcodec/vpx" // The filter that divides superframes.
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/gpu/nvidia/cuda"
 	"github.com/avsuite-go/ffmpeg/gpu/nvidia/internal/driver"
@@ -53,7 +54,7 @@ func init() {
 		{"mpeg4", avcodec.MPEG4, driver.MPEG4, ""},
 		{"vc1", avcodec.VC1, driver.VC1, ""},
 		{"vp8", avcodec.VP8, driver.VP8, ""},
-		{"vp9", avcodec.VP9, driver.VP9, ""},
+		{"vp9", avcodec.VP9, driver.VP9, "vp9_superframe_split"},
 	} {
 		d := avcodec.Descriptor{
 			Name: f.name + "_cuvid", LongName: "Nvidia CUVID " + strings.ToUpper(f.name) + " decoder", ID: f.id, Type: avcodec.Video,
@@ -134,6 +135,8 @@ type events struct {
 	timed  bool               // The packets have times.
 	hidden map[int64]bool     // The times of the packets whose pictures must not be shown.
 
+	repeats *repeats // It is nil if the codec is not VP9.
+
 	device *avutil.Device
 	card   *cuda.Device
 	video  driver.Video
@@ -160,6 +163,10 @@ func (f format) open(stream *avcodec.Parameters, options *avutil.Options) (creat
 	e := &events{settings: readSettings(options), output: *stream, base: stream.TimeBase, lastField: avutil.NoTimestamp, hidden: map[int64]bool{}}
 	if err := options.Err(); err != nil {
 		return nil, err
+	}
+	if f.id == avcodec.VP9 {
+		e.repeats = &repeats{}
+		e.repeats.reset()
 	}
 	d := &decoder{events: e}
 	header := stream.Extradata
@@ -410,6 +417,9 @@ func (e *events) stop() (err error) {
 		err = e.video.DeleteDecoder(e.session)
 		e.session = 0
 	}
+	if e.repeats != nil {
+		e.repeats.reset()
+	}
 	e.pool.Release()
 	e.pool = nil
 	return err
@@ -423,8 +433,13 @@ func (e *events) Decode(p *driver.Picture) bool {
 	if p.Intra != 0 {
 		e.isIntra[p.Index] = true
 	}
-	e.err = e.video.Decode(e.session, p)
-	return e.err == nil
+	if e.err = e.video.Decode(e.session, p); e.err != nil {
+		return false
+	}
+	if e.repeats != nil {
+		e.repeats.last = int(p.Index)
+	}
+	return true
 }
 
 // Show implements [driver.ParserEvents]. It copies the picture immediately, because the parser can use the surface again after
@@ -432,6 +447,9 @@ func (e *events) Decode(p *driver.Picture) bool {
 func (e *events) Show(s *driver.Shown) bool {
 	if e.err != nil || e.session == 0 || int(s.Index) < 0 || int(s.Index) >= len(e.isIntra) {
 		return false
+	}
+	if e.repeats != nil {
+		defer func() { e.ready = append(e.ready, e.repeats.shown()...) }()
 	}
 	if e.timed && e.hidden[s.Time] {
 		delete(e.hidden, s.Time)
@@ -589,7 +607,11 @@ func (d *decoder) send(data []byte, flags driver.PacketFlags, time int64, emit f
 		d.buffer = append(append(d.buffer[:0], data...), make([]byte, padding)...)
 		data = d.buffer[:len(data)]
 	}
-	err := d.card.Do(func() error { return d.parse(data, flags, time) })
+	parse := d.parse
+	if d.repeats != nil {
+		parse = d.parseVP9
+	}
+	err := d.card.Do(func() error { return parse(data, flags, time) })
 	frames := d.ready
 	d.ready = nil
 	var emitErr error
@@ -615,6 +637,9 @@ func (d *decoder) Close() {
 			}
 			return d.stop()
 		})
+	}
+	if d.repeats != nil {
+		d.ready = append(d.ready, d.repeats.flush()...)
 	}
 	for _, frame := range d.ready {
 		frame.Release()

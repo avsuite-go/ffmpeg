@@ -13,7 +13,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavcodec/libx264.c and libavcodec/atsc_a53.c in FFmpeg 9.1.
+// Ported to Go from libavcodec/libx264.c in FFmpeg 9.1.
 
 package libx264
 
@@ -21,6 +21,7 @@ import (
 	"errors"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/sei"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/x264"
 )
@@ -59,7 +60,7 @@ func (e *encoder) newPicture(frame *avutil.Frame) (*x264.Picture, error) {
 	e.reconfigure(frame)
 
 	if captions, found := avutil.FindFrameData[avcodec.FrameCaptions](frame.SideData); found && e.options.captions {
-		p.Messages = append(p.Messages, x264.Message{Type: messageRegistered, Data: captionMessage(captions.Data)})
+		p.Messages = append(p.Messages, x264.Message{Type: messageRegistered, Data: sei.CaptionMessage(captions.Data)})
 	}
 	if e.options.userData {
 		for _, data := range frame.SideData {
@@ -95,17 +96,6 @@ func (e *encoder) warnRegions(reason string) {
 		e.warned = true
 		e.warnings(reason)
 	}
-}
-
-// captionMessage makes a message with closed captions of ATSC A/53.
-//
-// Parameters:
-//   - captions: the captions. Each one has three bytes.
-func captionMessage(captions string) []byte {
-	const country, provider, captionType = "\xB5", "\x00\x31", "\x03"
-	const captionSize, mostCaptions = 3, 0x1F
-	count := byte(len(captions)/captionSize)&mostCaptions | 0x40
-	return []byte(country + provider + "GA94" + captionType + string([]byte{count, 0}) + captions + "\xFF")
 }
 
 // quantizerOffsets returns the change of the quantizer for each macroblock.

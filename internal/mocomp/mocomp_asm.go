@@ -3,7 +3,7 @@
 // Copyright © 2018, Two Orioles, LLC
 // The file avcodec/dav1d/COPYING has the licence.
 
-//go:build ffasm && goexperiment.simd
+//go:build ffasm && goexperiment.simd && (amd64 || arm64)
 
 package mocomp
 

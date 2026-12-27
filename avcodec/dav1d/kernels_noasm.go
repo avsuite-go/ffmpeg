@@ -3,7 +3,7 @@
 // Copyright © 2018, Two Orioles, LLC
 // The file COPYING has the licence.
 
-//go:build goexperiment.simd && (arm64 || (amd64 && !ffasm))
+//go:build goexperiment.simd && !ffasm && (amd64 || arm64)
 
 package dav1d
 

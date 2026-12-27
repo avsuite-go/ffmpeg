@@ -221,6 +221,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `gpl/picture` | The filters for pictures that need the GPL, such as `eq` |
 | `gpl/ahx` | The decoder, the parser and the bitstream filter `ahx_to_mp2` for CRI AHX, the sound of some games. It uses the decoder of `avcodec/mpegaudio` |
 | `gpl/lagarith` | The encoder for Lagarith, which the original project publishes with the GPL |
+| `gpl/sid` | The demuxer for Commodore 64 music (SID). [Commodore 64 music](#commodore-64-music) describes it |
+| `gpl/sid/c64` | The Commodore 64 for `gpl/sid`: the processor, the interface chips, the video chip and the memory |
+| `gpl/sid/residfp` | The sound chip SID, with the versions MOS6581 and CSG8580 |
 | `avutil/tx` | The transforms: FFT, MDCT, and the transforms for real numbers |
 | `avutil/hash` | The hash functions, by their FFmpeg names |
 | `avutil/eval` | The expressions in the options of the filters |
@@ -655,13 +658,13 @@ The module `gpu/nvidia` is the example for a graphics card.
 
 | Level | How to select it |
 | --- | --- |
-| Assembly | The build tag `ffasm`, together with `GOEXPERIMENT=simd`. Only for amd64 processors with AVX2 |
+| Assembly | The build tag `ffasm`, together with `GOEXPERIMENT=simd`. Only for amd64 processors with AVX2 and for arm64 processors |
 | Go vector package | `GOEXPERIMENT=simd`. The Makefile and CI set this variable |
 | Plain Go | Automatic, if the build or the processor does not support the vector code |
 
 Go 1.27 enables its vector package only when `GOEXPERIMENT=simd` is set. If your program imports this library, set the variable in your own build. Without it, the library still operates, but it uses the slower plain Go code.
 
-With `make ASM=1` or `go build -tags ffasm`, a program also contains assembly code. The MPEG video encoders, the VP9 decoder, the H.264 decoder, the HEVC decoder, the AV1 decoder and the picture scaler use it for some functions. CI tests this level on amd64.
+With `make ASM=1` or `go build -tags ffasm`, a program also contains assembly code. The MPEG video encoders, the VP9 decoder, the H.264 decoder, the HEVC decoder, the AV1 decoder and the picture scaler use it for some functions. CI tests this level on amd64 and on arm64.
 
 No package of this project uses cgo in the usual build, and CI checks this. The build tag `ffplugins`, together with `CGO_ENABLED=1`, adds the parts that load C libraries of other projects. `make PLUGINS=1` sets both. Only the effect `ladspa` of the [SoX port](sox/DETAILS.md#plugins) uses this tag. It is not an acceleration level, and you can use it with each level.
 
@@ -693,13 +696,15 @@ These rules prevent slow vector code on amd64:
 
 Write assembly only if a benchmark of the full command shows that the vector code is too slow.
 
-1. Put the assembly in `*_asm_amd64.s`, with the build constraint `ffasm && goexperiment.simd`. Write the name of the FFmpeg file at its start. Make sure that the license of this file is the LGPL. Some files are only for the GPL.
-2. Declare the functions in `*_asm_amd64.go`, and write a Go function that examines the sizes. The assembly does not examine them.
+1. Put the assembly in `*_asm_amd64.s` and `*_asm_arm64.s`, with the build constraint `ffasm && goexperiment.simd`. Write the name of the FFmpeg file at its start. Make sure that the license of this file is the LGPL. Some files are only for the GPL.
+2. Declare the functions in `*_asm.go`, which the two types of processors share, and write a Go function that examines the sizes. The assembly does not examine them. If a function is only for one type of processor, use `*_asm_amd64.go`.
 3. Add the functions to the tables in a function such as `addAssembly`. The `init` function of the vector code calls it last, thus the assembly becomes the best version. A second file with an empty `addAssembly` is for programs without assembly.
-4. End each function with `VZEROUPPER`. The Go code that calls it has SSE instructions.
+4. On amd64, end each function with `VZEROUPPER`. The Go code that calls it has SSE instructions.
 5. Put all macros before the first function. If you do not, `go vet` reports errors that are not correct. A `TEXT` line cannot be in a macro.
 6. If a function gets a pointer to a local variable, call the assembly directly and use `//go:noescape`. A call through a variable puts the local variable on the heap. This made the trial for H.264 slower. For the same reason, a function in a table must not have pointers to small local variables as parameters. Use values.
 7. Two packages cannot share the macros of an assembly file. If two packages need the same assembly, put it in one package and export a Go function. For example, `internal/mocomp` has the interpolation for the AV1 decoder and the HEVC decoder.
+8. The assembler of Go does not have all NEON instructions. For example, it does not have `UABD` and `SQRSHRUN`. Write a macro that makes the instruction with `WORD` from the numbers of the registers. `llvm-mc --triple=aarch64 --show-encoding` shows the correct number.
+9. To test the arm64 code on an amd64 computer, build the test with `GOARCH=arm64 go test -tags ffasm -c`, and run it with `qemu-aarch64-static`. Do not use this to measure the speed.
 
 `avutil/adler32` is a complete example of vector code. These are the median speeds of three methods for one CIF video frame of 152,064 bytes. The test used Go 1.27.5 on one core of a 2.1 GHz Intel Xeon with AVX-512.
 
@@ -1427,6 +1432,21 @@ This table compares the vector code with the assembly code. It shows the CPU tim
 
 The assembly functions are up to 3 times faster than the vector functions. In the AV1 decoder and the HEVC decoder, the interpolation and the average of two predictions are up to 7 times faster.
 
+This table shows the same comparison on one Arm Neoverse N2 core, in milliseconds. The values are the shortest times of 7 runs. FFmpeg does not have ARM assembly code for all quarter-pel functions of the MPEG-4 encoder. The time of dav1d without assembly code is not known.
+
+| Command | C version, assembly code | C version, C code | Port, assembly | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Encode `mpeg2video`, 720p | 223 | 332 | 457 | 700 | 1091 |
+| Encode `mpeg4 -bf 2`, 720p | 344 | 653 | 765 | 1466 | 3094 |
+| Encode `mpeg4 -bf 2 -flags +qpel`, 720p | 4261 | 4302 | 2864 | 7189 | 16265 |
+| Decode MPEG-2, 1080p | 190 | 315 | 377 | 682 | 691 |
+| Decode H.264, 1080p | 439 | 823 | 888 | 1200 | 1502 |
+| Decode VP9, 1080p | 417 | 986 | 714 | 1728 | 3262 |
+| Decode HEVC, 1080p | 492 | 809 | 853 | 1154 | 2753 |
+| Decode HEVC, 720p, 10 bits | 200 | 224 | 284 | 408 | 912 |
+| Decode AV1, 1080p, compared with dav1d | 684 | - | 2069 | 2933 | 5895 |
+| Change the size of 50 frames, 1280x720 to 1920x1080 | 153 | 753 | 243 | 490 | 1113 |
+
 These measurements show why the port is slower than FFmpeg with its assembly code:
 
 - Checks of the bounds of slices do not have an effect that is possible to measure. A build without them (`-gcflags=-B`) was not more than 6% faster, which is less than the difference between runs. Thus more `unsafe` code does not help.
@@ -1736,6 +1756,40 @@ The synthesizer has vector code for the function that adds a voice to the output
 | --- | ---: | ---: |
 | No effects | 3.77 | 3.21 |
 | Reverberation and chorus | 4.07 | 3.37 |
+
+### Commodore 64 music
+
+The demuxer `sid` plays files with the music of the Commodore 64 (`.sid`, `.psid`, `.rsid`), of the versions 1 to 5. Such a file contains a program for the processor of the computer. The demuxer thus has an emulation of the full computer, and its packets contain the samples of the sound chip. The stream has one channel, or two channels if the music uses more than one sound chip.
+
+The package `gpl/sid` is a port of parts of libsidplayfp 3.2.0 and libresidfp 1.1.0. This library is the successor of libsidplay2, which VLC uses. The code has the GPL, thus only the command `gpl/cmd/ffmpeg` has the demuxer. A program gets it when it imports `github.com/avsuite-go/ffmpeg/gpl/sid`. FFmpeg can read these files only with the separate library libgme. Put the options before the input:
+
+| Option | Function | Default |
+| --- | --- | --- |
+| `track_index` | The number of the song, from 1. The value 0 selects the usual song of the file | 0 |
+| `song_duration` | The duration. The value 0 plays without an end | The duration in the file, or 210 seconds |
+| `sample_rate` | The sample rate, from 8000 to 192000 | 48000 |
+| `video_standard` | The type of the computer: `auto`, `pal` or `ntsc` | `auto`, which uses the data in the file |
+| `sid_model` | The version of the sound chip: `auto`, `6581` or `8580` | `auto`, which uses the data in the file |
+| `kernal_rom`, `basic_rom`, `character_rom` | The names of files with the ROM contents of the computer | None |
+
+Only version 5 of the file has durations. Other files do not tell when the music stops.
+
+The ROM contents have a copyright, thus the port does not include them. Most music does not use them. Music in the language BASIC needs `kernal_rom` and `basic_rom`.
+
+The samples are equal to those of libsidplayfp in a test with approximately 400 random programs. For this test, the library used the noise of the port, because it adds different noise to its output each time. The port uses the same noise each time, thus the output is always the same. These are the other differences:
+
+- The port always starts a program at the same time after the start of the computer. The library selects this time at random.
+- The port has the interface chip MOS8521 and the video chips MOS6569 and MOS6567R8. It does not have the older versions of these chips.
+- The port does not read Compute! Sidplayer files (`.mus`) and does not have the FM sound chip YM3526.
+- If an instruction stops the processor, the stream ends with a warning.
+- A seek to an earlier time starts the music again and calculates all samples before the new time.
+
+The function that changes the sample rate has vector code, because it uses much of the time. This table shows the time in seconds for 30 seconds of music with one sound chip.
+
+| Sound chip | libsidplayfp | Port |
+| --- | ---: | ---: |
+| MOS6581 | 4.2 | 4.6 |
+| CSG8580 | 3.5 | 3.9 |
 
 ### The Lagarith encoder
 

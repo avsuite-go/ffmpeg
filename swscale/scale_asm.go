@@ -13,11 +13,11 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-//go:build ffasm && goexperiment.simd
+//go:build ffasm && goexperiment.simd && (amd64 || arm64)
 
 package swscale
 
-import "simd/archsimd"
+import "github.com/avsuite-go/ffmpeg/internal/vec"
 
 // The functions for the width have the same parameters:
 //   - dst, src: the rows.
@@ -47,7 +47,7 @@ func mixBytesAsm(dst *uint8, lines *[]int16, filter *int16, bias *[8]int32, size
 
 // addAssembly adds the assembly code to the tables of functions.
 func addAssembly() {
-	supported := archsimd.X86.AVX2()
+	supported := vec.HasAVX2()
 	scaleBytes.Add("asm", func(dst []int16, src []uint8, bank *filterBank, shift int) {
 		scale, filters, size := scaleShortAsm, bank.short, shortSize
 		if len(filters) == 0 {
