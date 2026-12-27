@@ -18,6 +18,7 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avcodec/av1"
+	"github.com/avsuite-go/ffmpeg/avcodec/dovi"
 	"github.com/avsuite-go/ffmpeg/avcodec/sei"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/progress"
@@ -84,6 +85,7 @@ type output struct {
 	unit     int  // The number of the temporal unit.
 	messages sei.Messages
 	forAll   avutil.FrameDataList
+	vision   *dovi.Metadata // The metadata of Dolby Vision, or nil.
 	time     int64
 	duration int64
 	discard  bool
@@ -107,6 +109,8 @@ type decoder struct {
 	tiles    int                  // The number of tiles in groups.
 	messages sei.Messages         // The messages for the next frame.
 	forAll   avutil.FrameDataList // The information for all subsequent frames.
+	tracker  *dovi.Tracker        // Reads the metadata of Dolby Vision.
+	vision   *dovi.Metadata       // This metadata for the next frame, or nil.
 
 	unit         int // The number of the temporal unit.
 	unitSpatial  int // The smallest spatial layer that can come next in the temporal unit.
@@ -127,6 +131,7 @@ type decoder struct {
 //   - options: refer to DETAILS.md.
 func newDecoder(stream *avcodec.Parameters, options *avutil.Options) (avcodec.Decoder, error) {
 	d := &decoder{parameters: *stream, settings: readSettings(options), unitTime: avutil.NoTimestamp}
+	d.tracker = dovi.NewTracker(stream.SideData, 10) // The profile 10 is the usual one for AV1.
 	data := stream.Extradata
 	if len(data) > 0 && data[0]&0x80 != 0 {
 		data = data[min(len(data), 4):] // These bytes are the start of the record in an MP4 file.
@@ -447,8 +452,8 @@ func (d *decoder) newOutput(p *picture, h *frameHeader, packet *avcodec.Packet) 
 		discard: packet.Discard,
 	}
 	if h.isShown || h.showsStored {
-		o.messages, o.forAll = d.messages, d.forAll
-		d.messages = sei.Messages{}
+		o.messages, o.forAll, o.vision = d.messages, d.forAll, d.vision
+		d.messages, d.vision = sei.Messages{}, nil
 	}
 	d.queue = append(d.queue, o)
 	return o
@@ -525,7 +530,11 @@ func (d *decoder) readMetadata(r *headerReader, payload []byte) error {
 			data = data[:len(data)-1]
 		}
 		if len(data) > 1 && data[len(data)-1] == 0x80 {
-			d.messages.AddRegistered(data[:len(data)-1])
+			data = data[:len(data)-1]
+			d.messages.AddRegistered(data)
+			if rpu, ok := bytes.CutPrefix(data, dolbyCode); ok && d.tracker.Read(rpu) {
+				d.vision = d.tracker.Last()
+			}
 		}
 	}
 	return nil
@@ -617,6 +626,9 @@ func (d *decoder) show(o *output, emit func(*avutil.Frame) error) error {
 	f.Picture = [4]avutil.PictureType{avutil.PictureI, avutil.PictureP, avutil.PictureI, avutil.PictureSP}[h.kind]
 	f.SideData = o.forAll
 	o.messages.Attach(&f)
+	if o.vision != nil {
+		f.SideData = append(f.SideData, o.vision)
+	}
 	f.SetBuffer(p.buffer)
 	defer f.Release()
 	return emit(&f)
@@ -624,3 +636,6 @@ func (d *decoder) show(o *output, emit func(*avutil.Frame) error) error {
 
 // errFrameData shows that the data of a frame is not correct.
 var errFrameData = errors.New("the data of an AV1 frame is incorrect")
+
+// dolbyCode is the start of a registered message that contains an RPU of Dolby Vision.
+var dolbyCode = append([]byte{dovi.CountryUSA}, dovi.ProviderCode...)

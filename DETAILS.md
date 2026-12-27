@@ -78,7 +78,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/cbs` | The reader and the writer for coded headers, and the bitstream filters `trace_headers` and `filter_units`, which use them |
 | `avcodec/av1` | The syntax of all AV1 headers for `avcodec/cbs`, the parser, and the bitstream filters `av1_metadata`, `av1_frame_merge` and `av1_frame_split` |
 | `avcodec/reorder` | The bitstream filter `dts2pts`, which calculates the presentation times from the order of the pictures. `avcodec/h264` and `avcodec/hevc` find this order |
-| `avcodec/dovi` | The metadata of Dolby Vision: a reader and a writer for the RPUs, and the configuration of a stream. The bitstream filters `dovi_rpu` and `dovi_split` in `avcodec/bsf` use it |
+| `avcodec/dovi` | The metadata of Dolby Vision: a reader and a writer for the RPUs, the configuration of a stream, and the conversion of the pixels to HDR10 colors. The bitstream filters `dovi_rpu` and `dovi_split` in `avcodec/bsf`, the decoders for HEVC and AV1, and the filter `dolbyvision` use it |
 | `avcodec/h2645` | The parts of the syntax that H.264, HEVC and VVC have in common: the units of a packet, the messages, and the usability information |
 | `avcodec/nal`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), and the configuration of AAC |
 | `avcodec/h264` | The decoder for H.264 also has the profiles with 10 bits, 4:2:2 and 4:4:4, and fields. [The H.264 decoder](#the-h264-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
@@ -1739,6 +1739,44 @@ The decoders give the same subtitles as VLC, with these differences:
 
 The Ogg demuxer also reads OggSpots, which contains a picture for each part of an audio stream. VLC has a decoder for this format. The port gives the PNG or JPEG pictures as a usual video stream. It thus needs a decoder for these pictures only to change them, and not to copy them.
 
+### Dolby Vision colors
+
+FFmpeg needs the library libplacebo and a graphics card to show the correct colors of Dolby Vision. The filter `dolbyvision` is a port of this conversion, and it uses the processor. Its output is HDR10 video: the primaries of BT.2020, the PQ transfer function and the limited range. The profile 5 needs the filter, because its video has green and purple colors without it.
+
+```
+ffmpeg -i in.mp4 -vf dolbyvision,format=yuv420p10 out.yuv
+```
+
+To get SDR video, put `scale=out_transfer=bt709:out_primaries=bt709` after the filter.
+
+Discs of the profile 7 can have a second video with corrections (the enhancement layer). If its corrections are not zero, its name is FEL. The option `enhancement` adds an input for this video. It must have the size of the base video or the half of it. `dovi_split` gets it from the file:
+
+```
+ffmpeg -i in.mkv -c copy -bsf:v dovi_split=mode=el el.mkv
+ffmpeg -i in.mkv -i el.mkv -filter_complex "[0:v][1:v]dolbyvision=enhancement=1,format=yuv420p10" out.yuv
+```
+
+libplacebo also adds this layer (function `sh_dovi_compose_nlq`), but the filter `libplacebo` of FFmpeg 9.1 does not give the layer to it.
+
+These are the properties of the filter:
+
+- If a picture has no metadata, the filter uses the metadata of the picture before it. If the video has no metadata at all, the filter gives an error.
+- If a picture of the enhancement layer has a time that is different by more than 2 ms, the filter does not use it.
+- The filter does not use the data for displays with less brightness (the levels 1, 2 and 8), and it does not add noise to hide steps of the brightness (dithering).
+- FFmpeg gives a picture that has no description of its colors incorrect offsets, which are 4 times too large. The filter corrects them. libplacebo does not.
+
+The test compares the filter with libplacebo for 6 small pictures. The largest difference is 23 of 65535, which is less than half a step of 10-bit video. The software driver for the graphics card causes this difference: a calculation with 64-bit numbers agrees with the port. `avfilter/picture/testdata/dolbyvision.c` is the program that made the pictures with libplacebo. FFmpeg 9.1 cannot decode AV1 without other libraries, thus the test for AV1 compares the metadata only with the data that the test wrote.
+
+This table shows the time for one picture with 1920x1080 pixels, in milliseconds, on an Intel Xeon with AVX-512.
+
+| Metadata | 1 core | 4 cores |
+| --- | ---: | ---: |
+| Profile 5, with regressions for two components | 103 | 33 |
+| Profile 8, with polynomials | 95 | 26 |
+| Profile 7, with an enhancement layer of half the size | 221 | 58 |
+
+The vector version of the regression makes the profile 5 1.9 times faster on one core. Tables with linear interpolation replace the power functions of the PQ curve.
+
 ### Music
 
 The demuxers `midi` and `mus` and the decoder `midi` are ports of VLC. The synthesizer is a port of FluidSynth 2.6.4, which VLC uses. FFmpeg can also play some of these files, but only with separate libraries.
@@ -1923,7 +1961,7 @@ These parts have a different behaviour:
 - The VP9 decoder does not export the quantizers (`-export_side_data venc_params`).
 - The AV1 decoder agrees with dav1d 1.6.0. If a stream is damaged, the number of frames can be different, because dav1d removes different reference frames for different numbers of threads.
 - FFmpeg can also decode AV1 with `libaom` or with the graphics processor. The port has only the decoder `libdav1d`.
-- The HEVC decoder does not add film grain to the pictures, and does not export the messages for film grain, HDR10+, HDR Vivid and Dolby Vision.
+- The HEVC decoder does not add film grain to the pictures, and does not export the messages for film grain, HDR10+ and HDR Vivid.
 - The HEVC decoder ignores the layers above the base layer, such as a second view or an alpha layer. FFmpeg also decodes an alpha layer.
 - For HEVC with 12 bits and a quantizer of 50 or 51, FFmpeg loses coefficients, because two tables are too short. The port uses the correct values.
 - If an HEVC stream has blocks without a loss, the last filter of FFmpeg also changes some of their chroma samples in the formats 4:2:0 and 4:2:2. The port keeps the samples.

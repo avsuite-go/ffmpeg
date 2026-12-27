@@ -19,6 +19,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/internal/dovitest"
 	"github.com/avsuite-go/ffmpeg/internal/reftest"
 	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
@@ -42,18 +45,34 @@ func writeInputs(t *testing.T) {
 		info = append(info, testmedia.Chunk(tag[0], append([]byte(tag[1]), 0))...)
 	}
 	for name, data := range map[string][]byte{
-		"tags.wav":   testmedia.WAVE(8000, 1, testmedia.Audio(8000, 1)[:16000], testmedia.Chunk("LIST", info)),
-		"three.wav":  testmedia.WAVE(8000, 3, testmedia.Noise(48000)),
-		"video.yuv":  testmedia.Video(2), // Each picture has 352x288 pixels.
-		"groups.mov": groups,
-		"bad.wav":    []byte("not a file with sound"),
-		"empty.wav":  nil,
+		"vision.hevc": dolbyVision(t),
+		"tags.wav":    testmedia.WAVE(8000, 1, testmedia.Audio(8000, 1)[:16000], testmedia.Chunk("LIST", info)),
+		"three.wav":   testmedia.WAVE(8000, 3, testmedia.Noise(48000)),
+		"video.yuv":   testmedia.Video(2), // Each picture has 352x288 pixels.
+		"groups.mov":  groups,
+		"bad.wav":     []byte("not a file with sound"),
+		"empty.wav":   nil,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	t.Chdir(dir)
+}
+
+// dolbyVision returns an HEVC stream that has the metadata of Dolby Vision in each picture.
+//
+// Parameters:
+//   - t: the test.
+func dolbyVision(t *testing.T) []byte {
+	t.Helper()
+	data, err := os.ReadFile("../../avcodec/hevc/testdata/main10.hevc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	packets := codectest.Parse(t, avcodec.HEVC, data, len(data))
+	rpus := dovitest.Stream(t, 1, avcodec.DolbyVision{Profile: 7}, len(packets))
+	return bytes.Join(dovitest.AddTo(avcodec.HEVC, packets, rpus), nil)
 }
 
 // writeChapters writes the file chapters.ogg, which has two streams with metadata and two chapters, the file bits.aac,
@@ -168,6 +187,7 @@ FAIL -show_entries stream=index -select_streams g:9 groups.mov
 -show_stream_groups -show_packets immersive.iamf -of json
 -show_stream_groups -show_streams -show_format immersive.mp4
 -show_packets -show_data_hash md5 -select_streams g:0:1 immersive.mp4
+-show_frames vision.hevc -of json
 -sections`), "\n")
 	for _, format := range []string{"default", "compact", "csv", "flat", "ini", "json", "xml"} {
 		tests = append(tests, "-show_format -show_streams -show_packets -show_frames tags.wav -of "+format,
