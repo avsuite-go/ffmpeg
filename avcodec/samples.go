@@ -357,10 +357,10 @@ func OpenDecoder(d *DecoderDescriptor, stream *Parameters, base avutil.Rational,
 	if d.Type == Subtitle {
 		recoding = readRecoding(options)
 	}
-	if d.Type == Video {
+	if stream != nil && d.Type != Subtitle {
 		parameters := *stream
 		parameters.TimeBase = base
-		if s := &parameters; s.Width > 0 && s.Height > 0 && avutil.CheckAspect(s.Width, s.Height, s.SampleAspect) != nil {
+		if s := &parameters; d.Type == Video && s.Width > 0 && s.Height > 0 && avutil.CheckAspect(s.Width, s.Height, s.SampleAspect) != nil {
 			s.SampleAspect = avutil.Rational{Num: 0, Den: 1} // The container gives a shape that is not possible.
 		}
 		stream = &parameters

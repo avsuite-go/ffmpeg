@@ -33,7 +33,14 @@ import (
 )
 
 // Main runs the command with the arguments of the process, and stops the process.
-func Main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
+func Main() { os.Exit(Run(os.Args[1:], os.Stdout, os.Stderr)) }
+
+// Run is the command without its effects on the process. The tests of other modules use it. Refer to run.
+//
+// Parameters:
+//   - arguments: the arguments without the name of the program.
+//   - stdout, stderr: the outputs.
+func Run(arguments []string, stdout, stderr io.Writer) int { return run(arguments, stdout, stderr) }
 
 // These are the exit codes of the command. They are the same as in FFmpeg.
 const (

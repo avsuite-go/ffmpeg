@@ -111,7 +111,7 @@ decoder,aura,core,yes,todo,,libavcodec/cyuv.c,
 decoder,aura2,core,yes,todo,,libavcodec/aura.c,
 decoder,av1,core,yes,todo,,libavcodec/av1dec.c libavcodec/av1_parse.c,cbs_av1 itut_t35
 decoder,av1_amf,gpu,no,todo,,libavcodec/amfdec.c,amf
-decoder,av1_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid CUVIDAV1PICPARAMS
+decoder,av1_cuvid,gpu,no,done,gpu/nvidia/cuvid,libavcodec/cuviddec.c,cuvid CUVIDAV1PICPARAMS
 decoder,av1_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec
 decoder,av1_qsv,gpu,no,todo,,,qsvdec
 decoder,avrn,core,yes,todo,,libavcodec/avrndec.c,
@@ -220,7 +220,7 @@ decoder,h263i,core,yes,done,avcodec/mpegdec,libavcodec/intelh263dec.c,h263_decod
 decoder,h263p,core,yes,done,avcodec/mpegdec,,h263_decoder
 decoder,h264,core,yes,done,avcodec/h264,libavcodec/h264dec.c libavcodec/h264_cabac.c libavcodec/h264_cavlc.c libavcodec/h264_direct.c libavcodec/h264_loopfilter.c libavcodec/h264_mb.c libavcodec/h264_picture.c libavcodec/h264_refs.c libavcodec/h264_slice.c libavcodec/h264data.c libavcodec/h274.c,bswapdsp cabac golomb h264chroma h264dsp h264parse h264pred h264qpel h264_sei videodsp
 decoder,h264_amf,gpu,no,todo,,libavcodec/amfdec.c,amf
-decoder,h264_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid h264_mp4toannexb_bsf
+decoder,h264_cuvid,gpu,no,done,gpu/nvidia/cuvid,libavcodec/cuviddec.c,cuvid h264_mp4toannexb_bsf
 decoder,h264_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec h264_mp4toannexb_bsf h264_parser
 decoder,h264_mmal,gpu,no,todo,,libavcodec/mmaldec.c,mmal
 decoder,h264_oh,gpu,no,todo,,libavcodec/ohcodec.c libavcodec/ohdec.c,ohcodec h264_mp4toannexb_bsf
@@ -233,7 +233,7 @@ decoder,hcom,core,yes,done,avcodec/simpleaudio,libavcodec/hcom.c,
 decoder,hdr,core,yes,todo,,libavcodec/hdrdec.c,
 decoder,hevc,core,yes,done,avcodec/hevc,libavcodec/hevc/cabac.c libavcodec/hevc/data.c libavcodec/hevc/dsp.c libavcodec/hevc/filter.c libavcodec/hevc/hevcdec.c libavcodec/hevc/mvs.c libavcodec/hevc/pred.c libavcodec/hevc/refs.c libavcodec/h274.c,bswapdsp cabac dovi_rpudec golomb hevcparse hevc_sei videodsp
 decoder,hevc_amf,gpu,no,todo,,libavcodec/amfdec.c,amf
-decoder,hevc_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid hevc_mp4toannexb_bsf
+decoder,hevc_cuvid,gpu,no,done,gpu/nvidia/cuvid,libavcodec/cuviddec.c,cuvid hevc_mp4toannexb_bsf
 decoder,hevc_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec hevc_mp4toannexb_bsf hevc_parser
 decoder,hevc_oh,gpu,no,todo,,libavcodec/ohcodec.c libavcodec/ohdec.c,ohcodec hevc_mp4toannexb_bsf
 decoder,hevc_qsv,gpu,no,todo,,libavcodec/qsvdec.c,hevc_mp4toannexb_bsf qsvdec
@@ -311,7 +311,7 @@ decoder,microdvd,core,yes,done,avcodec/textsub,libavcodec/microdvddec.c libavcod
 decoder,mimic,core,yes,todo,,libavcodec/mimic.c,blockdsp bswapdsp hpeldsp idctdsp
 decoder,misc4,core,yes,done,avcodec/simpleaudio,libavcodec/misc4.c,
 decoder,mjpeg,core,yes,done,avcodec/mjpeg,libavcodec/mjpegdec.c libavcodec/mjpegdec_common.c libavcodec/gain_map.c,blockdsp idctdsp jpegtables
-decoder,mjpeg_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid
+decoder,mjpeg_cuvid,gpu,no,done,gpu/nvidia/cuvid,libavcodec/cuviddec.c,cuvid
 decoder,mjpeg_qsv,gpu,no,todo,,libavcodec/qsvdec.c,qsvdec
 decoder,mjpegb,core,yes,done,avcodec/mjpeg,libavcodec/mjpegbdec.c,hpeldsp mjpeg_decoder
 decoder,mlp,core,yes,done,avcodec/mlp,libavcodec/mlpdec.c libavcodec/mlpdsp.c,mlp_parser
@@ -335,17 +335,17 @@ decoder,mp3on4,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_fixed.c,m
 decoder,mp3on4float,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_float.c,mpegaudio mpeg4audio
 decoder,mpc7,core,yes,done,avcodec/musepack,libavcodec/mpc7.c libavcodec/mpc.c,bswapdsp mpegaudiodsp
 decoder,mpc8,core,yes,done,avcodec/musepack,libavcodec/mpc8.c libavcodec/mpc.c,mpegaudiodsp
-decoder,mpeg1_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid
+decoder,mpeg1_cuvid,gpu,no,done,gpu/nvidia/cuvid,libavcodec/cuviddec.c,cuvid
 decoder,mpeg1_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m mpeg1_v4l2_m2m
 decoder,mpeg1video,core,yes,done,avcodec/mpegvideo,libavcodec/mpeg12dec.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,mpegvideodec
-decoder,mpeg2_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid
+decoder,mpeg2_cuvid,gpu,no,done,gpu/nvidia/cuvid,libavcodec/cuviddec.c,cuvid
 decoder,mpeg2_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec
 decoder,mpeg2_mmal,gpu,no,todo,,libavcodec/mmaldec.c,mmal
 decoder,mpeg2_qsv,gpu,no,todo,,libavcodec/qsvdec.c,qsvdec
 decoder,mpeg2_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m mpeg2_v4l2_m2m
 decoder,mpeg2video,core,yes,done,avcodec/mpegvideo,libavcodec/mpeg12dec.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,mpegvideodec
 decoder,mpeg4,core,yes,done,avcodec/mpegdec,libavcodec/mpeg4videodec.c libavcodec/mpeg4videodsp.c libavcodec/xvididct.c,h263_decoder qpeldsp
-decoder,mpeg4_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid
+decoder,mpeg4_cuvid,gpu,no,done,gpu/nvidia/cuvid,libavcodec/cuviddec.c,cuvid
 decoder,mpeg4_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec
 decoder,mpeg4_mmal,gpu,no,todo,,,mmal
 decoder,mpeg4_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m mpeg4_v4l2_m2m
@@ -531,7 +531,7 @@ decoder,vb,core,yes,todo,,libavcodec/vb.c,
 decoder,vble,core,yes,done,avcodec/capture,libavcodec/vble.c,llviddsp
 decoder,vbn,core,yes,todo,,libavcodec/vbndec.c,texturedsp
 decoder,vc1,core,yes,done,avcodec/vc1,libavcodec/vc1dec.c libavcodec/vc1_block.c libavcodec/vc1_loopfilter.c libavcodec/vc1_mc.c libavcodec/vc1_pred.c libavcodec/vc1.c libavcodec/vc1data.c libavcodec/msmpeg4_vc1_data.c libavcodec/wmv2data.c,blockdsp h264qpel intrax8 mpegvideodec qpeldsp vc1dsp
-decoder,vc1_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid
+decoder,vc1_cuvid,gpu,no,done,gpu/nvidia/cuvid,libavcodec/cuviddec.c,cuvid
 decoder,vc1_mmal,gpu,no,todo,,libavcodec/mmaldec.c,mmal
 decoder,vc1_qsv,gpu,no,todo,,libavcodec/qsvdec.c,qsvdec
 decoder,vc1_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m vc1_v4l2_m2m
@@ -551,14 +551,14 @@ decoder,vp6a,core,yes,done,avcodec/vp6,,vp6_decoder
 decoder,vp6f,core,yes,done,avcodec/vp6,,vp6_decoder
 decoder,vp7,core,yes,done,avcodec/vp8,libavcodec/vp8.c libavcodec/vp8data.c libavcodec/vpx_rac.c,h264pred videodsp vp8dsp
 decoder,vp8,core,yes,done,avcodec/vp8,libavcodec/vp8.c libavcodec/vp8data.c libavcodec/vpx_rac.c,h264pred videodsp vp8dsp
-decoder,vp8_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid
+decoder,vp8_cuvid,gpu,no,done,gpu/nvidia/cuvid,libavcodec/cuviddec.c,cuvid
 decoder,vp8_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec
 decoder,vp8_qsv,gpu,no,todo,,libavcodec/qsvdec.c,qsvdec
 decoder,vp8_rkmpp,gpu,no,todo,,libavcodec/rkmppdec.c,rkmpp
 decoder,vp8_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m vp8_v4l2_m2m
 decoder,vp9,core,yes,done,avcodec/vp9,libavcodec/vp9.c libavcodec/vp9data.c libavcodec/vp9dsp.c libavcodec/vp9lpf.c libavcodec/vp9recon.c libavcodec/vp9block.c libavcodec/vp9prob.c libavcodec/vp9mvs.c libavcodec/vpx_rac.c libavcodec/vp9dsp_8bpp.c libavcodec/vp9dsp_10bpp.c libavcodec/vp9dsp_12bpp.c,videodsp vp9_parser cbs_vp9 vp9_superframe_split_bsf
 decoder,vp9_amf,gpu,no,todo,,libavcodec/amfdec.c,amf
-decoder,vp9_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid
+decoder,vp9_cuvid,gpu,no,done,gpu/nvidia/cuvid,libavcodec/cuviddec.c,cuvid
 decoder,vp9_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec
 decoder,vp9_qsv,gpu,no,todo,,,qsvdec
 decoder,vp9_rkmpp,gpu,no,todo,,libavcodec/rkmppdec.c,rkmpp
@@ -2253,7 +2253,7 @@ hwaccel,av1_d3d11va,gpu,no,todo,,libavcodec/dxva2_av1.c,d3d11va DXVA_PicParams_A
 hwaccel,av1_d3d11va2,gpu,no,todo,,,d3d11va DXVA_PicParams_AV1 av1_decoder
 hwaccel,av1_d3d12va,gpu,no,todo,,libavcodec/dxva2_av1.c libavcodec/d3d12va_av1.c,d3d12va DXVA_PicParams_AV1 av1_decoder
 hwaccel,av1_dxva2,gpu,no,todo,,libavcodec/dxva2_av1.c,dxva2 DXVA_PicParams_AV1 av1_decoder
-hwaccel,av1_nvdec,gpu,no,todo,,libavcodec/nvdec_av1.c,nvdec CUVIDAV1PICPARAMS av1_decoder
+hwaccel,av1_nvdec,gpu,no,in_progress,gpu/nvidia/cuvid,libavcodec/nvdec_av1.c,nvdec CUVIDAV1PICPARAMS av1_decoder
 hwaccel,av1_nvdec_cuarray,gpu,no,todo,,libavcodec/nvdec_av1.c,nvdec ffnvcodec_cuarray CUVIDAV1PICPARAMS av1_decoder
 hwaccel,av1_vaapi,gpu,no,todo,,libavcodec/vaapi_av1.c,vaapi VADecPictureParameterBufferAV1_bit_depth_idx av1_decoder
 hwaccel,av1_vdpau,gpu,no,todo,,libavcodec/vdpau_av1.c,vdpau VdpPictureInfoAV1 av1_decoder
@@ -2267,7 +2267,7 @@ hwaccel,h264_d3d11va,gpu,no,todo,,libavcodec/dxva2_h264.c,d3d11va h264_decoder
 hwaccel,h264_d3d11va2,gpu,no,todo,,,d3d11va h264_decoder
 hwaccel,h264_d3d12va,gpu,no,todo,,libavcodec/dxva2_h264.c libavcodec/d3d12va_h264.c,d3d12va h264_decoder
 hwaccel,h264_dxva2,gpu,no,todo,,libavcodec/dxva2_h264.c,dxva2 h264_decoder
-hwaccel,h264_nvdec,gpu,no,todo,,libavcodec/nvdec_h264.c,nvdec h264_decoder
+hwaccel,h264_nvdec,gpu,no,in_progress,gpu/nvidia/cuvid,libavcodec/nvdec_h264.c,nvdec h264_decoder
 hwaccel,h264_nvdec_cuarray,gpu,no,todo,,libavcodec/nvdec_h264.c,nvdec ffnvcodec_cuarray h264_decoder
 hwaccel,h264_vaapi,gpu,no,todo,,libavcodec/vaapi_h264.c,vaapi h264_decoder
 hwaccel,h264_vdpau,gpu,no,todo,,libavcodec/vdpau_h264.c,vdpau h264_decoder
@@ -2277,15 +2277,15 @@ hwaccel,hevc_d3d11va,gpu,no,todo,,libavcodec/dxva2_hevc.c,d3d11va DXVA_PicParams
 hwaccel,hevc_d3d11va2,gpu,no,todo,,,d3d11va DXVA_PicParams_HEVC hevc_decoder
 hwaccel,hevc_d3d12va,gpu,no,todo,,libavcodec/dxva2_hevc.c libavcodec/d3d12va_hevc.c,d3d12va DXVA_PicParams_HEVC hevc_decoder
 hwaccel,hevc_dxva2,gpu,no,todo,,libavcodec/dxva2_hevc.c,dxva2 DXVA_PicParams_HEVC hevc_decoder
-hwaccel,hevc_nvdec,gpu,no,todo,,libavcodec/nvdec_hevc.c,nvdec hevc_decoder
+hwaccel,hevc_nvdec,gpu,no,in_progress,gpu/nvidia/cuvid,libavcodec/nvdec_hevc.c,nvdec hevc_decoder
 hwaccel,hevc_nvdec_cuarray,gpu,no,todo,,libavcodec/nvdec_hevc.c,nvdec ffnvcodec_cuarray hevc_decoder
 hwaccel,hevc_vaapi,gpu,no,todo,,libavcodec/vaapi_hevc.c libavcodec/h265_profile_level.c,vaapi VAPictureParameterBufferHEVC hevc_decoder
 hwaccel,hevc_vdpau,gpu,no,todo,,libavcodec/vdpau_hevc.c libavcodec/h265_profile_level.c,vdpau VdpPictureInfoHEVC hevc_decoder
 hwaccel,hevc_videotoolbox,gpu,no,todo,,,videotoolbox hevc_decoder
 hwaccel,hevc_vulkan,gpu,no,todo,,libavcodec/vulkan_decode.c libavcodec/vulkan_hevc.c,vulkan hevc_decoder
-hwaccel,mjpeg_nvdec,gpu,no,todo,,libavcodec/nvdec_mjpeg.c,nvdec mjpeg_decoder
+hwaccel,mjpeg_nvdec,gpu,no,in_progress,gpu/nvidia/cuvid,libavcodec/nvdec_mjpeg.c,nvdec mjpeg_decoder
 hwaccel,mjpeg_vaapi,gpu,no,todo,,libavcodec/vaapi_mjpeg.c,vaapi mjpeg_decoder
-hwaccel,mpeg1_nvdec,gpu,no,todo,,libavcodec/nvdec_mpeg12.c,nvdec mpeg1video_decoder
+hwaccel,mpeg1_nvdec,gpu,no,in_progress,gpu/nvidia/cuvid,libavcodec/nvdec_mpeg12.c,nvdec mpeg1video_decoder
 hwaccel,mpeg1_nvdec_cuarray,gpu,no,todo,,libavcodec/nvdec_mpeg12.c,nvdec ffnvcodec_cuarray mpeg1video_decoder
 hwaccel,mpeg1_vdpau,gpu,no,todo,,libavcodec/vdpau_mpeg12.c,vdpau mpeg1video_decoder
 hwaccel,mpeg1_videotoolbox,gpu,no,todo,,libavcodec/videotoolbox.c,videotoolbox mpeg1video_decoder
@@ -2293,12 +2293,12 @@ hwaccel,mpeg2_d3d11va,gpu,no,todo,,libavcodec/dxva2_mpeg2.c,d3d11va mpeg2video_d
 hwaccel,mpeg2_d3d11va2,gpu,no,todo,,,d3d11va mpeg2video_decoder
 hwaccel,mpeg2_d3d12va,gpu,no,todo,,libavcodec/dxva2_mpeg2.c libavcodec/d3d12va_mpeg2.c,d3d12va mpeg2video_decoder
 hwaccel,mpeg2_dxva2,gpu,no,todo,,libavcodec/dxva2_mpeg2.c,dxva2 mpeg2video_decoder
-hwaccel,mpeg2_nvdec,gpu,no,todo,,libavcodec/nvdec_mpeg12.c,nvdec mpeg2video_decoder
+hwaccel,mpeg2_nvdec,gpu,no,in_progress,gpu/nvidia/cuvid,libavcodec/nvdec_mpeg12.c,nvdec mpeg2video_decoder
 hwaccel,mpeg2_nvdec_cuarray,gpu,no,todo,,libavcodec/nvdec_mpeg12.c,nvdec ffnvcodec_cuarray mpeg2video_decoder
 hwaccel,mpeg2_vaapi,gpu,no,todo,,libavcodec/vaapi_mpeg2.c,vaapi mpeg2video_decoder
 hwaccel,mpeg2_vdpau,gpu,no,todo,,libavcodec/vdpau_mpeg12.c,vdpau mpeg2video_decoder
 hwaccel,mpeg2_videotoolbox,gpu,no,todo,,libavcodec/videotoolbox.c,videotoolbox mpeg2video_decoder
-hwaccel,mpeg4_nvdec,gpu,no,todo,,libavcodec/nvdec_mpeg4.c,nvdec mpeg4_decoder
+hwaccel,mpeg4_nvdec,gpu,no,in_progress,gpu/nvidia/cuvid,libavcodec/nvdec_mpeg4.c,nvdec mpeg4_decoder
 hwaccel,mpeg4_nvdec_cuarray,gpu,no,todo,,libavcodec/nvdec_mpeg4.c,nvdec ffnvcodec_cuarray mpeg4_decoder
 hwaccel,mpeg4_vaapi,gpu,no,todo,,libavcodec/vaapi_mpeg4.c,vaapi mpeg4_decoder
 hwaccel,mpeg4_vdpau,gpu,no,todo,,libavcodec/vdpau_mpeg4.c,vdpau mpeg4_decoder
@@ -2311,18 +2311,18 @@ hwaccel,vc1_d3d11va,gpu,no,todo,,libavcodec/dxva2_vc1.c,d3d11va vc1_decoder
 hwaccel,vc1_d3d11va2,gpu,no,todo,,,d3d11va vc1_decoder
 hwaccel,vc1_d3d12va,gpu,no,todo,,libavcodec/dxva2_vc1.c libavcodec/d3d12va_vc1.c,d3d12va vc1_decoder
 hwaccel,vc1_dxva2,gpu,no,todo,,libavcodec/dxva2_vc1.c,dxva2 vc1_decoder
-hwaccel,vc1_nvdec,gpu,no,todo,,libavcodec/nvdec_vc1.c,nvdec vc1_decoder
+hwaccel,vc1_nvdec,gpu,no,in_progress,gpu/nvidia/cuvid,libavcodec/nvdec_vc1.c,nvdec vc1_decoder
 hwaccel,vc1_nvdec_cuarray,gpu,no,todo,,libavcodec/nvdec_vc1.c,nvdec ffnvcodec_cuarray vc1_decoder
 hwaccel,vc1_vaapi,gpu,no,todo,,libavcodec/vaapi_vc1.c,vaapi vc1_decoder
 hwaccel,vc1_vdpau,gpu,no,todo,,libavcodec/vdpau_vc1.c,vdpau vc1_decoder
-hwaccel,vp8_nvdec,gpu,no,todo,,libavcodec/nvdec_vp8.c,nvdec vp8_decoder
+hwaccel,vp8_nvdec,gpu,no,in_progress,gpu/nvidia/cuvid,libavcodec/nvdec_vp8.c,nvdec vp8_decoder
 hwaccel,vp8_nvdec_cuarray,gpu,no,todo,,libavcodec/nvdec_vp8.c,nvdec ffnvcodec_cuarray vp8_decoder
 hwaccel,vp8_vaapi,gpu,no,todo,,libavcodec/vaapi_vp8.c,vaapi vp8_decoder
 hwaccel,vp9_d3d11va,gpu,no,todo,,libavcodec/dxva2_vp9.c,d3d11va DXVA_PicParams_VP9 vp9_decoder
 hwaccel,vp9_d3d11va2,gpu,no,todo,,,d3d11va DXVA_PicParams_VP9 vp9_decoder
 hwaccel,vp9_d3d12va,gpu,no,todo,,libavcodec/dxva2_vp9.c libavcodec/d3d12va_vp9.c,d3d12va DXVA_PicParams_VP9 vp9_decoder
 hwaccel,vp9_dxva2,gpu,no,todo,,libavcodec/dxva2_vp9.c,dxva2 DXVA_PicParams_VP9 vp9_decoder
-hwaccel,vp9_nvdec,gpu,no,todo,,libavcodec/nvdec_vp9.c,nvdec vp9_decoder
+hwaccel,vp9_nvdec,gpu,no,in_progress,gpu/nvidia/cuvid,libavcodec/nvdec_vp9.c,nvdec vp9_decoder
 hwaccel,vp9_nvdec_cuarray,gpu,no,todo,,libavcodec/nvdec_vp9.c,nvdec ffnvcodec_cuarray vp9_decoder
 hwaccel,vp9_vaapi,gpu,no,todo,,libavcodec/vaapi_vp9.c,vaapi VADecPictureParameterBufferVP9_bit_depth vp9_decoder
 hwaccel,vp9_vdpau,gpu,no,todo,,libavcodec/vdpau_vp9.c,vdpau VdpPictureInfoVP9 vp9_decoder

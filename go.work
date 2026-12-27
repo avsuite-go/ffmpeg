@@ -4,6 +4,7 @@ use (
 	.
 	./gpl
 	./gpu/browser
+	./gpu/nvidia
 	./sox
 	./sox/dolby
 	./tools
