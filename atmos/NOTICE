@@ -1,0 +1,6 @@
+This module is a port to Go of parts of these projects. The port changes the source files.
+
+truehdd, including the truehd and oamd components
+Copyright 2025-2026 Rainbaby
+truehdd and truehd: https://github.com/truehdd/truehdd
+oamd: https://github.com/truehdd/oamd

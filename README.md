@@ -33,6 +33,8 @@ The project also includes a port of [x264](https://www.videolan.org/developers/x
 
 The project can use an NVIDIA graphics card on Windows to read video. The [NVIDIA page](gpu/nvidia/README.md) tells you how.
 
+The project can also get the sound objects of Dolby Atmos from Dolby TrueHD, with a port of [truehdd](https://github.com/truehdd/truehdd). The [Dolby Atmos page](atmos/README.md) tells you how.
+
 The project also includes a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool. All of its effects are ready for Go programs. The [SoX page](sox/README.md) tells you more.
 
 ## Try it
@@ -151,7 +153,7 @@ Show information about a file, as text or as JSON:
 
 ## Licence
 
-The licence is the same as FFmpeg's: LGPL 2.1 or later. Some optional parts use the GPL. [LICENSING.md](LICENSING.md) tells you what this means for your product.
+The licence is the same as FFmpeg's: LGPL 2.1 or later. Some optional parts use the GPL or the Apache licence. [LICENSING.md](LICENSING.md) tells you what this means for your product.
 
 The gopher is based on the Go gopher by [Renee French](https://reneefrench.blogspot.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [branding](branding/README.md) page has the logo files.
 
