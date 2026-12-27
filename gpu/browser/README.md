@@ -9,7 +9,7 @@ In our first tests, a browser read Full HD video 18 to 44 times as fast as our o
 - A browser with the WebCodecs interface, such as a current version of Chrome, Edge, Firefox or Safari.
 - A page with a safe address (HTTPS or localhost).
 
-Each browser supports different formats. If yours cannot read a video, ffmpeg-go reads it with its own code. HEVC is the format that is most often missing.
+We tested the module only with Chrome. Each browser supports different formats. If yours cannot read a video, ffmpeg-go reads it with its own code. HEVC is the format that is most often missing.
 
 ## Try it
 
