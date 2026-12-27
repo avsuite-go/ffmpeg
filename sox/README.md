@@ -1,12 +1,12 @@
 # SoX for Go
 
-This module is a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool, to the Go language. It adds effects to a sound: filters, echoes, reverb, volume changes, speed and pitch changes, noise reduction, cuts, fades and more. It also changes the sample rate, measures sounds, and draws their frequencies in a picture. It needs no C compiler and no separate programs.
+This module is a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool, to the Go language. It adds effects to a sound: filters, echoes, reverb, volume changes, speed and pitch changes, noise reduction, cuts, fades and more. It also changes the sample rate, measures sounds, and draws their frequencies in a picture. The usual build needs no C compiler and no separate programs.
 
 **This is not the official SoX project.** The SoX project does not make or endorse it.
 
 ## Status
 
-The port has 68 of the 69 effects. They give the same sound as the C version. The [list of effects](PARITY.md) shows which ones are ready. The `sox` command and the file formats come next.
+The port has all 69 effects. They give the same sound as the C version. The [list of effects](PARITY.md) shows which ones are ready. The `sox` command and the file formats come next.
 
 ## Use it in a program
 
@@ -22,6 +22,20 @@ chain, err := effect.NewChain(effect.Signal{Rate: 44100, Channels: 2, Length: ef
 err = chain.Add("bass", "+6")
 err = chain.Add("fade", "0.5")
 err = chain.Run(source, destination)
+```
+
+## Use external plugins
+
+The effect `ladspa` uses audio plugins of other projects. These plugins are C libraries, so the usual build does not include the effect. To add it, install a C compiler and build your program with one more option:
+
+```sh
+CGO_ENABLED=1 go build -tags ffplugins
+```
+
+The effect then finds the plugins that are installed on a Linux or macOS computer:
+
+```go
+err = chain.Add("ladspa", "-r", "amp", "amp_mono", "0.5")
 ```
 
 ## Licence

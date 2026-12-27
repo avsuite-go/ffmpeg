@@ -20,6 +20,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/sox/effect/echo"
 	_ "github.com/avsuite-go/ffmpeg/sox/effect/edit"
 	_ "github.com/avsuite-go/ffmpeg/sox/effect/filter"
+	_ "github.com/avsuite-go/ffmpeg/sox/effect/ladspa"
 	_ "github.com/avsuite-go/ffmpeg/sox/effect/level"
 	_ "github.com/avsuite-go/ffmpeg/sox/effect/modulation"
 	_ "github.com/avsuite-go/ffmpeg/sox/effect/noise"
