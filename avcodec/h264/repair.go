@@ -98,48 +98,47 @@ func (r *repairer) Predict(mb int, v conceal.Vector, reference int) {
 	r.painter.paint(r.slice)
 }
 
-// repair makes the macroblocks that are damaged or absent in the current picture. It does nothing for fields.
-func (d *decoder) repair() {
-	s, p := d.slice, d.current
-	if d.structure != fullFrame || d.sliceCount == 0 || d.settings.skipPixels || !d.settings.repair || !d.status.Damaged() {
-		return
-	}
+// repair makes the macroblocks that are damaged or absent in the current picture.
+func (w *worker) repair() {
+	s, j := w.slice, w.job
+	s.sliceSetup = j.last
 	first := &s.references[0][0]
 	if s.kind == intraSlice {
 		// If this picture starts a new sequence, the last picture of the previous sequence is possibly similar.
 		*first = reference{}
-		if d.beforeKey != nil {
-			*first = reference{picture: d.beforeKey, structure: fullFrame}
+		if j.beforeKey != nil {
+			*first = reference{picture: j.beforeKey, structure: fullFrame}
 		}
 	}
 	r := &repairer{slice: s}
 	previous := first.picture
-	if previous != nil && previous.pictureFormat != p.pictureFormat {
+	if previous != nil && previous.pictureFormat != j.picture.pictureFormat {
 		previous = nil
 	}
 	if previous != nil {
+		previous.ready.waitForAll(j.rows)
 		r.previous = previous.motion
 	}
 	hasNext := s.kind == bidirectionalSlice && s.references[1][0].picture != nil
-	if p.depth > 8 {
-		repairSamples[uint16](d, r, previous, hasNext)
+	if j.picture.depth > 8 {
+		repairSamples[uint16](w, r, previous, hasNext)
 	} else {
-		repairSamples[uint8](d, r, previous, hasNext)
+		repairSamples[uint8](w, r, previous, hasNext)
 	}
 }
 
-// repairSamples is [decoder.repair] for a type of the samples.
+// repairSamples is [worker.repair] for a type of the samples.
 //
 // Parameters:
-//   - d: the decoder.
+//   - w: the worker.
 //   - r: the data of the picture.
 //   - previous: the previous picture, or nil.
 //   - hasNext: the slice uses a subsequent picture.
-func repairSamples[P intra.Sample](d *decoder, r *repairer, previous *picture, hasNext bool) {
-	p := d.current
+func repairSamples[P intra.Sample](w *worker, r *repairer, previous *picture, hasNext bool) {
+	p, kind := w.job.picture, w.job.kind
 	damaged := conceal.Picture[P]{
 		Most: 1<<p.depth - 1, HasNext: hasNext,
-		Intra: p.frame.Picture == avutil.PictureI, Bidirectional: p.frame.Picture == avutil.PictureB,
+		Intra: kind == avutil.PictureI, Bidirectional: kind == avutil.PictureB,
 	}
 	place := p.locate(0, 0, false)
 	for plane, pix := range samplesOf[P](p)[:p.planeCount()] {
@@ -152,5 +151,5 @@ func repairSamples[P intra.Sample](d *decoder, r *repairer, previous *picture, h
 	if previous != nil {
 		damaged.Previous = samplesOf[P](previous)[0]
 	}
-	conceal.Repair(&d.status, r, &damaged)
+	conceal.Repair(&w.status, r, &damaged)
 }

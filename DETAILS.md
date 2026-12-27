@@ -503,6 +503,7 @@ The type `decoder` divides a packet into units and controls the pictures. The ty
 | --- | --- |
 | `decoder.go` | Reads the units, starts and ends pictures, and puts the frames in the order of the output |
 | `header.go`, `references.go`, `marking.go` | Read the header of a slice, make the lists of reference pictures, and change the pictures that the decoder keeps |
+| `work.go` | Decodes the slices of a frame or of a field in a goroutine, and tells the other goroutines which rows are complete |
 | `syntaxblock.go` | Reads a macroblock. The interface `symbols` gives the elements |
 | `arithmetic.go`, `runs.go` | The two implementations of `symbols`: CABAC and CAVLC |
 | `mvpred.go`, `direct.go` | Calculate the motion vectors |
@@ -510,7 +511,9 @@ The type `decoder` divides a packet into units and controls the pictures. The ty
 | `loopfilter.go`, `deblock.go` | Filter the edges of the blocks when all macroblocks near them are complete |
 | `repair.go` | Connects the decoder to `avcodec/conceal` |
 
-`kernels.go` has the table of the functions with vector code. The decoder uses one core.
+`kernels.go` has the table of the functions with vector code.
+
+The option `threads` sets the number of frames or fields that the decoder decodes at the same time. `decoder.go` reads the headers in one goroutine. The type `progress.Queue`, which the HEVC decoder also uses, starts a goroutine for each frame or field. This goroutine waits for the necessary rows of its reference pictures. The number of threads does not change the output of a correct stream. The flag `low_delay` sets one thread.
 
 ### The HEVC decoder
 
@@ -1402,6 +1405,13 @@ This table shows the time to decode video with H.264, from the start of the comm
 
 The vector code calculates the samples between two samples 6 to 10 times faster than the plain code. It filters the edges of the blocks 3 to 7 times faster. After this, the arithmetic decoding uses the most time (approximately 15%).
 
+This table shows the times with more threads, in seconds, on four cores of a 2.1 GHz Intel Xeon. The port used the vector code and the assembly code. The C version selected the number of threads.
+
+| Video | C version | Port, 1 thread | Port, 4 threads |
+| --- | ---: | ---: | ---: |
+| 100 frames of 1280x720, 8.9 MB | 2.08 | 7.85 | 2.68 |
+| 25 frames of 1920x1080, 1.6 MB | 0.46 | 2.04 | 0.58 |
+
 This table shows the same times for VP9, on one core of a 2.3 GHz Intel Xeon.
 
 | Video | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
@@ -1982,7 +1992,8 @@ These parts have a different behaviour:
 - H.264 streams with flexible macroblock order, which FFmpeg cannot decode, can have a different number of delayed frames (`has_b_frames`).
 - The H.264 decoder does not add film grain to the pictures. It does not export the parameters of the grain, the quantizers (`-export_side_data venc_params`) or the motion vectors.
 - The H.264 decoder ignores the messages for HDR10+ and HDR Vivid, and the messages about the use of energy.
-- The H.264 decoder repairs damaged pictures as FFmpeg does with one thread (`-threads 1`). With more threads, FFmpeg can give different samples.
+- The H.264 decoder repairs damaged pictures as FFmpeg does with one thread (`-threads 1`). With more threads, FFmpeg and the port can give different samples, because the repair can use old vectors. The port gives the same samples each time for the same number of threads.
+- If a damaged H.264 stream does not contain a part of a picture, and the decoder cannot repair it, the port uses black or gray samples. FFmpeg uses the samples that are in the memory.
 - FFmpeg uses incorrect sizes when it repairs a damaged H.264 picture with more than 8 bits, or with the formats 4:2:2 and 4:4:4. The port repairs all formats correctly.
 - If an H.264 slice is damaged, the assembly code and the C code of FFmpeg can give different samples, because coefficients stay in the memory. The port agrees with the assembly code or with the C code, but not always with the two. If a damaged slice overlaps the next one, FFmpeg filters some edges two times. The port filters them one time.
 - If a damaged H.264 slice is too short, FFmpeg can read the bytes after it. The port reads zeros.

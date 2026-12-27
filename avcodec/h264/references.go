@@ -56,6 +56,8 @@ type picture struct {
 	bytes   [3][]uint8
 	words   [3][]uint16 // The same samples as planes, for depths of more than 8 bits.
 	motion  *motion
+	ready   completion // Shows which rows the goroutines have decoded.
+	jobs    int        // The number of incomplete jobs that use this picture.
 
 	used         structure // The fields that are references, or waiting.
 	fieldPicture bool
@@ -163,6 +165,7 @@ func (p *picture) share(other *picture) {
 	p.release()
 	p.buffer, p.id = other.buffer.Retain(), other.id
 	p.planes, p.strides, p.bytes, p.words = other.planes, other.strides, other.bytes, other.words
+	p.ready = other.ready
 }
 
 // release gives back the memory for the samples.
@@ -415,7 +418,7 @@ func (b *referenceBuffer) defaultLists(h *header, current *picture) (lists [2][]
 //   - avoidGray: replace pictures without samples, if there is a different picture.
 //
 // The result missing is true if a different picture replaces an absent one.
-func (s *slice) setReferences(b *referenceBuffer, avoidGray bool) (missing bool, err error) {
+func (s *sliceSetup) setReferences(b *referenceBuffer, avoidGray bool) (missing bool, err error) {
 	defaults := b.defaultLists(&s.header, s.picture)
 	var first [2]reference
 	for list := range s.listCount {
@@ -470,7 +473,7 @@ func (s *slice) setReferences(b *referenceBuffer, avoidGray bool) (missing bool,
 // Parameters:
 //   - b: the references.
 //   - list: the list.
-func (s *slice) changeOrder(b *referenceBuffer, list int) error {
+func (s *sliceSetup) changeOrder(b *referenceBuffer, list int) error {
 	references, count := &s.references[list], s.referenceCounts[list]
 	number, limit := s.currentNumber()
 	for index, change := range s.changes[list] {
@@ -527,7 +530,7 @@ func (s *slice) changeOrder(b *referenceBuffer, list int) error {
 //
 // Parameters:
 //   - field: the field for macroblocks from fields in a frame, or -1.
-func (s *slice) setImplicitWeights(field int) {
+func (s *sliceSetup) setImplicitWeights(field int) {
 	w := &s.weights
 	position := s.picture.fieldOrder(s.structure)
 	first, last := 0, s.referenceCounts

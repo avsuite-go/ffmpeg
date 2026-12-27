@@ -25,6 +25,8 @@ package h264
 type directState struct {
 	// parity is the field of the colocated picture that a macroblock from a frame uses.
 	parity int
+	// far tells if the colocated picture is a long-term reference.
+	far bool
 	// fieldOffset is the distance to the row of the colocated macroblock, if the fields have different parities.
 	fieldOffset int
 	// references changes a reference of the colocated picture to a reference of the slice. The first index is the list of the
@@ -64,7 +66,7 @@ func vectorScale(r *reference, current, other int32) int {
 
 // startDirect prepares the direct prediction for a slice. It also stores the references of the slice in the picture for
 // subsequent pictures.
-func (s *slice) startDirect() {
+func (s *sliceSetup) startDirect() {
 	p, d := s.picture, &s.direct
 	parity := 0
 	if s.structure == bottomField {
@@ -88,6 +90,7 @@ func (s *slice) startDirect() {
 	}
 
 	colocated := &s.references[1][0]
+	d.far = colocated.picture.long
 	other := parity
 	switch {
 	case s.structure == fullFrame:
@@ -146,7 +149,7 @@ func absolute(v int64) int64 { return max(v, -v) }
 //   - field: the parity of the current field.
 //   - other: the parity of the colocated field.
 //   - fields: the function uses the references to fields in a frame with macroblocks from fields.
-func (s *slice) mapReferences(to *[48]int, list, field, other int, fields bool) {
+func (s *sliceSetup) mapReferences(to *[48]int, list, field, other int, fields bool) {
 	*to = [48]int{} // A missing reference uses the first picture.
 	picture := s.references[1][0].picture
 	first, last := 0, s.referenceCounts[0]
@@ -200,6 +203,7 @@ const isWhole = type16x16 | typeIntra
 //   - t: the type of the current macroblock.
 func (s *slice) findColocated(t blockType) (colocated, blockType, blockType) {
 	picture := s.references[1][0].picture
+	picture.ready.waitForPair(s.y>>1, s.rows)
 	types := picture.motion.types
 	quarters := t.has(type8x8)
 	quarter := type16x16 | typeDirect
@@ -342,7 +346,7 @@ func (s *slice) predictSpatial(t blockType) blockType {
 	colocatedList := func(half, at int) int {
 		mb := c.mb[half]
 		switch {
-		case c.types[half].has(typeIntra) || picture.long:
+		case c.types[half].has(typeIntra) || s.direct.far:
 			return -1
 		case motion.references[0][mb][at] == 0:
 			return 0

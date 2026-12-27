@@ -232,6 +232,22 @@ func (f *filter) filterRow(row int) {
 	}
 }
 
+// clearAbsent sets the samples of the macroblocks to zero that no slice contains. The memory of a new picture can have the samples
+// of an old picture. Without this function, the picture is different each time that the program runs.
+func (f *filter) clearAbsent() {
+	field := f.fields != fullFrame
+	for y := range f.height {
+		if field && y&1 != boolInt(f.fields == bottomField) {
+			continue
+		}
+		for x, owner := range f.owner[f.at(0, y):][:f.width] {
+			if owner == noOwner {
+				f.picture.clear(x, y, field)
+			}
+		}
+	}
+}
+
 // filterMacroblock filters the edges at the left side, at the top and inside a macroblock.
 //
 // Parameters:

@@ -82,10 +82,9 @@ type decoder struct {
 	isSkipped   bool // The user does not want the picture.
 	time        int64
 
-	packets int       // The number of packets.
-	outputs []output  // In the sequence for the user.
-	jobs    []*job    // The pictures that other goroutines decode. The oldest one is first.
-	idle    []*worker // The workers without a job.
+	packets int      // The number of packets.
+	outputs []output // In the sequence for the user.
+	queue   progress.Queue[worker]
 }
 
 // newDecoder makes a decoder.
@@ -99,6 +98,7 @@ func newDecoder(stream *avcodec.Parameters, options *avutil.Options) (avcodec.De
 		layouts: map[*RawPPS]*layout{}, recovery: recoveryUnknown, afterEnd: true,
 		vision: dovi.NewTracker(stream.SideData, 0),
 	}
+	d.queue = progress.Queue[worker]{Threads: d.settings.threads, New: func() *worker { return new(worker) }}
 	d.syntax.sets.forDecoder = true
 	d.addExtradata(stream.Extradata)
 	if s := d.headers.sets.first(); s != nil {
@@ -550,7 +550,7 @@ func (d *decoder) selectOutputs(mostWaiting, mostKept int, discard bool) {
 
 // startJob decodes the current picture. If the decoder has more than one thread, a different goroutine decodes it.
 func (d *decoder) startJob() {
-	j := &job{layout: d.layout, picture: d.current, slices: d.slices, uses: []*picture{d.current}, done: make(chan struct{})}
+	j := &job{layout: d.layout, picture: d.current, slices: d.slices, uses: []*picture{d.current}}
 	for _, set := range d.buffer.sets {
 		for _, r := range set {
 			j.uses = append(j.uses, r.picture)
@@ -559,31 +559,11 @@ func (d *decoder) startJob() {
 	for _, p := range j.uses {
 		p.jobs++
 	}
-	for len(d.jobs) >= d.settings.threads {
-		d.finishJob()
-	}
-	d.jobs = append(d.jobs, j)
-	w := &worker{}
-	if last := len(d.idle) - 1; last >= 0 {
-		w, d.idle = d.idle[last], d.idle[:last]
-	}
-	j.worker = w
-	if d.settings.threads > 1 {
-		go w.run(j)
-	} else {
-		w.run(j)
-	}
-}
-
-// finishJob waits for the oldest picture that a goroutine decodes.
-func (d *decoder) finishJob() {
-	j := d.jobs[0]
-	d.jobs = d.jobs[1:]
-	<-j.done
-	d.idle = append(d.idle, j.worker)
-	for _, p := range j.uses {
-		p.jobs--
-	}
+	d.current.job = d.queue.Start(func(w *worker) { w.run(j) }, func() {
+		for _, p := range j.uses {
+			p.jobs--
+		}
+	})
 }
 
 // emit gives the selected pictures to the user.
@@ -596,9 +576,7 @@ func (d *decoder) emit(lag int, emit func(*avutil.Frame) error) error {
 	for len(d.outputs) > 0 && d.outputs[0].packet+lag <= d.packets {
 		o := d.outputs[0]
 		d.outputs = d.outputs[1:]
-		for !o.picture.rows.Has(progress.All) {
-			d.finishJob()
-		}
+		d.queue.FinishTo(o.picture.job)
 		o.picture.jobs--
 		if err := d.show(o.picture, o.time, emit); err != nil {
 			return err
