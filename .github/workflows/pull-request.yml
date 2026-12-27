@@ -20,6 +20,7 @@ jobs:
       reference: ${{ steps.affected.outputs.reference }}
       sox-reference: ${{ steps.affected.outputs.sox_reference }}
       x264-reference: ${{ steps.affected.outputs.x264_reference }}
+      browser: ${{ steps.browser.outputs.packages }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,6 +44,15 @@ jobs:
           go run ./tools/cmd/affected "$BASE" > affected.txt
           cat affected.txt
           cat affected.txt >> "$GITHUB_OUTPUT"
+      - name: Find the affected packages for browsers
+        id: browser
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          go build -o "$RUNNER_TEMP/affected" ./tools/cmd/affected
+          GOOS=js GOARCH=wasm "$RUNNER_TEMP/affected" "$BASE" > browser.txt
+          packages=$(sed -n 's/^packages=//p' browser.txt | tr ' ' '\n' | grep '/gpu/browser' | tr '\n' ' ' || true)
+          echo "packages=$packages" | tee -a "$GITHUB_OUTPUT"
 
   test:
     name: Test (${{ matrix.runner }}, ${{ matrix.level }})
@@ -69,11 +79,25 @@ jobs:
           sox-reference: ${{ needs.select.outputs.sox-reference }}
           x264-reference: ${{ needs.select.outputs.x264-reference }}
 
+  browser:
+    name: Test in a browser
+    needs: select
+    if: needs.select.outputs.browser != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          level: simd
+      - uses: ./.github/actions/browser
+        with:
+          packages: ${{ needs.select.outputs.browser }}
+
   # The branch rule for main requires this check. A skipped matrix job does not
   # report its expanded names, so this job reports one result for all jobs.
   passed:
     name: CI passed
-    needs: [select, test]
+    needs: [select, test, browser]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -82,12 +106,11 @@ jobs:
           SELECT: ${{ needs.select.result }}
           TEST: ${{ needs.test.result }}
           PACKAGES: ${{ needs.select.outputs.packages }}
+          BROWSER: ${{ needs.browser.result }}
+          BROWSER_PACKAGES: ${{ needs.select.outputs.browser }}
         run: |
-          echo "select: $SELECT, test: $TEST"
+          echo "select: $SELECT, test: $TEST, browser: $BROWSER"
           test "$SELECT" = success || exit 1
-          # The test job can be skipped only when no package is affected.
-          if test -z "$PACKAGES"; then
-            test "$TEST" = skipped
-          else
-            test "$TEST" = success
-          fi
+          # A job can be skipped only when it has no affected packages.
+          test "$TEST" = "$(test -z "$PACKAGES" && echo skipped || echo success)"
+          test "$BROWSER" = "$(test -z "$BROWSER_PACKAGES" && echo skipped || echo success)"

@@ -262,6 +262,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/fate` | The programs that FFmpeg's test suite runs in addition to the commands |
 | `internal/mpegtest` | MPEG audio for tests |
 | `internal/hardwaretest` | A device in the memory of the program, for the tests of frames in a device |
+| `tools/cmd/browserexec` | Runs a WebAssembly program or test in a browser without a window |
 
 ### Add a component
 
@@ -635,6 +636,7 @@ To add a type of device, make a module in `gpu`:
 2. For a decoder, call `avcodec.RegisterAccelerator`. It replaces the Go decoder if the user asks for the device. It gets the device in `Parameters.Device`, and returns `avutil.ErrUnsupported` for a stream that the device cannot decode.
 3. For an encoder, set the field `Devices` of its descriptor. It gets the pool of the frames in `Parameters.Pool`.
 4. If a codec has a session in the device, give it the method `Close`.
+5. If a device must know when a frame has no more owners, its pool also implements `SurfaceRecycler`.
 
 `internal/hardwaretest` is a small example. Its device is a part of the memory of the program. The tests in `internal/ffmpeg/device_test.go` use it to count the copies. They show that no download occurs between the decoder and the encoder, and that nothing stays open at the end. These tests need no graphics card.
 
@@ -1713,7 +1715,7 @@ These parts give an error:
 
 - Options for components that are not in the port yet.
 - The conversion of images to text, which FFmpeg also does not have.
-- The types of devices, because their modules are not in the port yet. The options and the filters for devices are ready.
+- The types of devices whose modules are not in the port yet. The options and the filters for devices are ready. The type `webcodecs` is only in the port. Refer to [gpu/browser/DETAILS.md](gpu/browser/DETAILS.md).
 - The hash functions MurmurHash3 and RIPEMD in the checksum muxers.
 - The options `-stereo3d`, `-dump_attachment` and `-force_key_frames` of `ffmpeg`.
 - The conversion of channels that have a custom order. The formats can read and write these channel layouts.

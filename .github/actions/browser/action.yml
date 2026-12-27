@@ -1,0 +1,18 @@
+name: Test packages in a browser
+description: Examine Go packages for WebAssembly and test them in Chrome, which the runner has.
+inputs:
+  packages:
+    description: The packages to test, with a space between them.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+      run: |
+        read -ra packages <<< "$PACKAGES"
+        go build -o "$RUNNER_TEMP/browserexec" ./tools/cmd/browserexec
+        export GOOS=js GOARCH=wasm
+        go vet "${packages[@]}"
+        go test -timeout 5m -exec "$RUNNER_TEMP/browserexec" "${packages[@]}"
