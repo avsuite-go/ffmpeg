@@ -12,14 +12,14 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-//go:build ffasm && goexperiment.simd
+//go:build !purego
 
 package h264
 
-import "simd/archsimd"
+import "github.com/avsuite-go/ffmpeg/internal/cpu"
 
 // hasBMI2 tells if the processor can run the assembly code. All processors with AVX2 also have BMI2 and LZCNT.
-var hasBMI2 = archsimd.X86.AVX2()
+var hasBMI2 = cpu.HasAssembly()
 
 // positionsReserve is the number of bytes that positionsBMI2 can read. A block has no more than 126 symbols, and each symbol
 // uses no more than 7 bits.

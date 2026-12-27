@@ -42,3 +42,14 @@ func plainKernels[P intra.Sample]() kernels[P] {
 
 // byteKernels has the functions for samples of 8 bits.
 var byteKernels = kernel.New(plainKernels[uint8]())
+
+// vectorSize is the number of samples that the vector code reads at the same time.
+const vectorSize = 16
+
+// canRead tells if a block has complete vectors in all rows. The last rows of a picture sometimes do not have them.
+//
+// Parameters:
+//   - b: the block.
+//   - width: the number of samples from the start of a row to the end of the last vector.
+//   - height: the number of rows.
+func canRead(b block[uint8], width, height int) bool { return len(b.pix) >= (height-1)*b.stride+width }

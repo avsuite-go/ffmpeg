@@ -12,7 +12,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-//go:build !ffasm || !goexperiment.simd || !amd64
+//go:build purego || !amd64
 
 package h264
 

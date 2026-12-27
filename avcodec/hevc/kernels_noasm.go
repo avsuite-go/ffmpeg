@@ -16,7 +16,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-//go:build goexperiment.simd && (wasm || (!ffasm && (amd64 || arm64)))
+//go:build goexperiment.simd && (wasm || (purego && (amd64 || arm64)))
 
 package hevc
 

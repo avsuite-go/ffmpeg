@@ -14,7 +14,7 @@
 
 // Ported from libavcodec/x86/me_cmp.asm, hpeldsp.asm and qpeldsp.asm in FFmpeg 9.1.
 
-//go:build ffasm && goexperiment.simd
+//go:build !purego
 
 #include "textflag.h"
 

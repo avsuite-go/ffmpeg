@@ -10,8 +10,6 @@
 package dav1d
 
 import (
-	"unsafe"
-
 	"github.com/avsuite-go/ffmpeg/internal/mocomp"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
 	"github.com/avsuite-go/ffmpeg/internal/vec"
@@ -27,24 +25,13 @@ func init() {
 // vectorKernels returns the functions for a CPU with AVX2.
 func vectorKernels[P sample]() kernels[P] {
 	k := plainKernels[P]()
-	k.interpolate, k.prepare = interpolateAVX2[P], prepareAVX2[P]
+	k.interpolate, k.prepare = interpolateInSteps[P], prepareInSteps[P]
 	k.average, k.combine, k.blend, k.findWeights = averageAVX2[P], combineAVX2[P], blendAVX2[P], findWeightsAVX2[P]
 	k.extend, k.filterAlong, k.findDirection = extendAVX2[P], filterAlongAVX2[P], findDirectionAVX2
 	k.wiener, k.findBoxes, k.addBoxes = wienerAVX2[P], findBoxesAVX2[P], addBoxesAVX2[P]
 	k.filterRun, k.findIndexes, k.addNoise = filterRunAVX2[P], findIndexesAVX2[P], addNoiseAVX2[P]
 	k.addTransform = addTransformAVX2[P]
 	return k
-}
-
-// isByte tells if the type of the samples is uint8. The compiler knows the result.
-func isByte[P sample]() bool { return unsafe.Sizeof(P(0)) == 1 }
-
-// sameMemory returns a list with a different type for the same samples.
-//
-// Parameters:
-//   - list: the samples. The size of an element must be the same for the two types.
-func sameMemory[Q, P sample](list []P) []Q {
-	return unsafe.Slice((*Q)(unsafe.Pointer(unsafe.SliceData(list))), len(list))
 }
 
 // loadSamples reads 16 samples.
@@ -152,81 +139,6 @@ func filterWords(dst []int16, stride int, src []int16, from, step, width, height
 			low.ShiftRight(unused).SaturateToInt16ConcatGrouped(high.ShiftRight(unused)).Store(out[x:])
 		}
 	}
-}
-
-// filterSource applies the first filter to a block.
-//
-// Parameters:
-//   - dst, stride, step, height, f: refer to [filterBytes].
-//   - s: the block.
-func filterSource[P sample](dst []int16, stride int, s *interpolation[P], step, height int, f *mocomp.Filter) {
-	if isByte[P]() {
-		bestFilterBytes(dst, stride, sameMemory[uint8](s.src), s.stride, step, s.width, height, f)
-	} else {
-		bestFilterWords(dst, stride, pixels.Signed(sameMemory[uint16](s.src)), s.stride, step, s.width, height, f)
-	}
-}
-
-// canRead tells if vector code can read the samples of a block. It reads a maximum of 24 samples after the end of a row.
-func (s *interpolation[P]) canRead() bool { return len(s.src) >= (s.height+6)*s.stride+s.width+24 }
-
-// interpolateAVX2 is [interpolate] with vectors.
-//
-// Parameters: refer to interpolate.
-func interpolateAVX2[P sample](dst []P, stride int, s *interpolation[P], rows *middle) {
-	if s.across == nil && s.down == nil || !s.canRead() {
-		interpolate(dst, stride, s, rows)
-		return
-	}
-	extra := middleBits(s.most)
-	switch {
-	case s.down == nil:
-		f := mocomp.NewFilter(s.across, 32+1<<(6-extra)>>1, 6)
-		filterSource(rows[:], 128, s, 1, s.height, &f)
-	case s.across == nil:
-		f := mocomp.NewFilter(s.down, 32, 6)
-		filterSource(rows[:], 128, s, s.stride, s.height, &f)
-	default:
-		across, down := mocomp.NewFilter(s.across, 1<<(6-extra)>>1, 6-extra), mocomp.NewFilter(s.down, 32<<extra, 6+extra)
-		filterSource(rows[:], 128, s, 1, s.height+7, &across)
-		bestFilterWords(rows[:], 128, rows[:], 128, 128, s.width, s.height, &down)
-	}
-	bestStoreRows(dst, stride, rows[:], 128, s.width, s.height, s.most)
-	vec.ClearUpperHalves()
-}
-
-// prepareAVX2 is [prepare] with vectors.
-//
-// Parameters: refer to prepare.
-func prepareAVX2[P sample](dst []int16, s *interpolation[P], rows *middle) {
-	if !s.canRead() || len(dst) < s.width*s.height+16 && s.width < 16 {
-		prepare(dst, s, rows)
-		return
-	}
-	extra, bias := middleBits(s.most), middleBias(s.most)
-	shift := 6 - extra
-	round := int32(1)<<shift>>1 - bias<<shift
-	switch {
-	case s.across != nil && s.down != nil:
-		across, down := mocomp.NewFilter(s.across, 1<<shift>>1, shift), mocomp.NewFilter(s.down, 32-bias<<6, 6)
-		filterSource(rows[:], 128, s, 1, s.height+7, &across)
-		bestFilterWords(dst, s.width, rows[:], 128, 128, s.width, s.height, &down)
-	case s.across != nil:
-		f := mocomp.NewFilter(s.across, round, shift)
-		filterSource(dst, s.width, s, 1, s.height, &f)
-	case s.down != nil:
-		f := mocomp.NewFilter(s.down, round, shift)
-		filterSource(dst, s.width, s, s.stride, s.height, &f)
-	default:
-		factor, bias := vec.BroadcastInt16x16(1<<extra), vec.BroadcastInt16x16(int16(bias))
-		for y := range s.height {
-			in, out := s.src[y*s.stride:], dst[y*s.width:]
-			for x := 0; x < s.width; x += 16 {
-				loadSamples(in[x:]).Mul(factor).Sub(bias).Store(out[x:])
-			}
-		}
-	}
-	vec.ClearUpperHalves()
 }
 
 // mixer calculates the sum of two values with weights.
@@ -365,4 +277,21 @@ func blendAVX2[P sample](dst []P, stride int, src []P, weights []uint8, width, h
 		}
 	}
 	vec.ClearUpperHalves()
+}
+
+// endVectors ends a function that uses vectors of 256 bits.
+func endVectors() { vec.ClearUpperHalves() }
+
+// prepareWhole is [prepare] for a block that moves by complete samples.
+//
+// Parameters: refer to prepare.
+func prepareWhole[P sample](dst []int16, s *interpolation[P], _ *middle) {
+	extra := middleBits(s.most)
+	factor, bias := vec.BroadcastInt16x16(1<<extra), vec.BroadcastInt16x16(int16(middleBias(s.most)))
+	for y := range s.height {
+		in, out := s.src[y*s.stride:], dst[y*s.width:]
+		for x := 0; x < s.width; x += 16 {
+			loadSamples(in[x:]).Mul(factor).Sub(bias).Store(out[x:])
+		}
+	}
 }

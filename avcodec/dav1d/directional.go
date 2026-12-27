@@ -360,3 +360,37 @@ func filterAlong[P sample](b *directionalBlock[P]) {
 		}
 	}
 }
+
+// alongTap is a tap of the directional filter. The assembly code uses the positions of the fields.
+type alongTap struct {
+	step             int
+	shift            uint64 // The number of low bits to remove from the difference before it decreases the strength.
+	strength, weight int16
+}
+
+// alongTaps returns the taps of the filter for a block.
+//
+// Parameters:
+//   - list: the memory for the taps.
+func (b *directionalBlock[P]) alongTaps(list *[12]alongTap) []alongTap {
+	count := 0
+	// add puts the two taps at a distance in the list.
+	add := func(step int, weight, strength int32, shift uint) {
+		t := alongTap{step, uint64(shift), int16(strength), int16(weight)}
+		list[count] = t
+		t.step = -step
+		list[count+1] = t
+		count += 2
+	}
+	primaryShift, secondaryShift := b.shiftFor(b.primary), b.shiftFor(b.secondary)
+	for k, weight := range b.tapsAlong() {
+		if b.primary != 0 {
+			add(b.steps[2][k], weight, b.primary, primaryShift)
+		}
+		if b.secondary != 0 {
+			add(b.steps[0][k], int32(2-k), b.secondary, secondaryShift)
+			add(b.steps[4][k], int32(2-k), b.secondary, secondaryShift)
+		}
+	}
+	return list[:count]
+}

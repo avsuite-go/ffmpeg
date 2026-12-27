@@ -668,15 +668,28 @@ The module `gpu/nvidia` is the example for a graphics card.
 
 ## Acceleration levels
 
-| Level | How to select it |
+| Level | When the program has it |
 | --- | --- |
-| Assembly | The build tag `ffasm`, together with `GOEXPERIMENT=simd`. Only for amd64 processors with AVX2 and for arm64 processors |
-| Go vector package | `GOEXPERIMENT=simd`. The Makefile and CI set this variable |
-| Plain Go | Automatic, if the build or the processor does not support the vector code |
+| Assembly | Always, on amd64 and arm64. The build tag `purego` removes it |
+| Go vector package | If the build uses `GOEXPERIMENT=simd`, on amd64, arm64 and WebAssembly. The Makefile and CI set this variable |
+| Plain Go | Always |
 
-Go 1.27 enables its vector package only when `GOEXPERIMENT=simd` is set. If your program imports this library, set the variable in your own build. Without it, the library still operates, but it uses the slower plain Go code.
+The program selects the fastest level for each function when it starts. On amd64, the first two levels need a processor with AVX2. Thus a program operates on all processors, and you do not have to select a level.
 
-With `make ASM=1` or `go build -tags ffasm`, a program also contains assembly code. The MPEG video encoders, the VP9 decoder, the H.264 decoder, the HEVC decoder, the AV1 decoder and the picture scaler use it for some functions. CI tests this level on amd64 and on arm64.
+Go 1.27 enables its vector package only when `GOEXPERIMENT=simd` is set. A module cannot set this variable, thus a usual `go build` or `go install` makes a program without the vector code. If your program imports this library, set the variable in your own build. To set it for all your Go programs, use `go env -w GOEXPERIMENT=simd`.
+
+The MPEG video encoders, the VP9 decoder, the H.264 decoder, the HEVC decoder, the AV1 decoder and the picture scaler have assembly for some functions. The other parts, such as the filters and the sound codecs, have only vector code.
+
+This table shows the processor time to decode a video, in seconds, on a 2.1 GHz Intel Xeon with one thread.
+
+| Build | H.264, 720p, 100 frames | VP9, 1080p, 50 frames |
+| --- | ---: | ---: |
+| `GOEXPERIMENT=simd go build`, or `make` | 4.9 | 0.8 |
+| `GOEXPERIMENT=simd go build -tags purego`, or `make ASM=0` | 6.8 | 1.0 |
+| `go build` | 7.0 | 1.0 |
+| `go build -tags purego` | 12.2 | 4.5 |
+
+CI tests the first three builds on amd64 and on arm64.
 
 No package of this project uses cgo in the usual build, and CI checks this. The build tag `ffplugins`, together with `CGO_ENABLED=1`, adds the parts that load C libraries of other projects. `make PLUGINS=1` sets both. Only the effect `ladspa` of the [SoX port](sox/DETAILS.md#plugins) uses this tag. It is not an acceleration level, and you can use it with each level.
 
@@ -727,15 +740,15 @@ These properties of WebAssembly change the methods in `vec_wasm.go`:
 
 Write assembly only if a benchmark of the full command shows that the vector code is too slow.
 
-1. Put the assembly in `*_asm_amd64.s` and `*_asm_arm64.s`, with the build constraint `ffasm && goexperiment.simd`. Write the name of the FFmpeg file at its start. Make sure that the license of this file is the LGPL. Some files are only for the GPL.
-2. Declare the functions in `*_asm.go`, which the two types of processors share, and write a Go function that examines the sizes. The assembly does not examine them. If a function is only for one type of processor, use `*_asm_amd64.go`.
-3. Add the functions to the tables in a function such as `addAssembly`. The `init` function of the vector code calls it last, thus the assembly becomes the best version. A second file with an empty `addAssembly` is for programs without assembly.
+1. Put the assembly in `*_asm_amd64.s` and `*_asm_arm64.s`, with the build constraint `!purego`. Write the name of the FFmpeg file at its start. Make sure that the license of this file is the LGPL. Some files are only for the GPL.
+2. Declare the functions in `*_asm.go` with the constraint `!purego && (amd64 || arm64)`, which the two types of processors share, and write a Go function that examines the sizes. The assembly does not examine them. If a function is only for one type of processor, use `*_asm_amd64.go`.
+3. Add the functions to the tables in a function such as `addAssembly`. The `init` function of the vector code calls it last, thus the assembly becomes the best version. The file `*_noasm.go` has an empty `addAssembly` for programs without assembly. The file `*_asmonly.go` has the `init` function for programs without vector code. Thus the assembly functions must not use `internal/vec`. Get the support of the processor from `internal/cpu`.
 4. On amd64, end each function with `VZEROUPPER`. The Go code that calls it has SSE instructions.
 5. Put all macros before the first function. If you do not, `go vet` reports errors that are not correct. A `TEXT` line cannot be in a macro.
 6. If a function gets a pointer to a local variable, call the assembly directly and use `//go:noescape`. A call through a variable puts the local variable on the heap. This made the trial for H.264 slower. For the same reason, a function in a table must not have pointers to small local variables as parameters. Use values.
 7. Two packages cannot share the macros of an assembly file. If two packages need the same assembly, put it in one package and export a Go function. For example, `internal/mocomp` has the interpolation for the AV1 decoder and the HEVC decoder.
 8. The assembler of Go does not have all NEON instructions. For example, it does not have `UABD` and `SQRSHRUN`. Write a macro that makes the instruction with `WORD` from the numbers of the registers. `llvm-mc --triple=aarch64 --show-encoding` shows the correct number.
-9. To test the arm64 code on an amd64 computer, build the test with `GOARCH=arm64 go test -tags ffasm -c`, and run it with `qemu-aarch64-static`. Do not use this to measure the speed.
+9. To test the arm64 code on an amd64 computer, build the test with `GOARCH=arm64 go test -c`, and run it with `qemu-aarch64-static`. Do not use this to measure the speed.
 
 `avutil/adler32` is a complete example of vector code. These are the median speeds of three methods for one CIF video frame of 152,064 bytes. The test used Go 1.27.5 on one core of a 2.1 GHz Intel Xeon with AVX-512.
 

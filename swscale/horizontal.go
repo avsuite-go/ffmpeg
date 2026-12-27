@@ -208,3 +208,26 @@ func newRangeChange(full bool, top int64, depth int) *rangeChange {
 //   - v: the value.
 //   - shift: the base-2 logarithm of the divisor.
 func ceilShift[T int | int64](v T, shift int) T { return -(-v >> shift) }
+
+// scaleRemainder calculates the samples at the end of a row.
+//
+// Parameters:
+//   - dst, src, bank, shift: refer to [scaleLine].
+//   - done: the number of samples that are ready.
+func scaleRemainder[S sample](dst []int16, src []S, bank *filterBank, shift, done int) {
+	rest := filterBank{size: bank.size, coefficients: bank.coefficients[done*bank.size:], positions: bank.positions[done:]}
+	scaleLine(dst[done:], src, &rest, shift)
+}
+
+// rowsFrom returns the parts of rows from a position.
+//
+// Parameters:
+//   - lines: the rows.
+//   - x: the position.
+func rowsFrom(lines [][]int16, x int) [][]int16 {
+	rest := make([][]int16, len(lines))
+	for i := range rest {
+		rest[i] = lines[i][x:]
+	}
+	return rest
+}
