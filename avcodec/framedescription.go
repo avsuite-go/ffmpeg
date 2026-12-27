@@ -99,6 +99,11 @@ func (c FrameCaptions) Describe(*avutil.Frame, avutil.DescribeOptions) string {
 }
 
 // Describe implements [avutil.FrameDescriber].
+func (r FrameDolbyVisionRPU) Describe(*avutil.Frame, avutil.DescribeOptions) string {
+	return describeSize(r.Data)
+}
+
+// Describe implements [avutil.FrameDescriber].
 func (e FrameEnhancement) Describe(*avutil.Frame, avutil.DescribeOptions) string {
 	return describeSize(e.Data)
 }

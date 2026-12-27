@@ -1,6 +1,6 @@
 # Licensing
 
-ffmpeg-go is a direct port of FFmpeg, so it has the same licences. Some decoders for subtitles, captions and music are ports of VLC, libbluray and FluidSynth files that have the same licence, LGPL 2.1 or later.
+ffmpeg-go is a direct port of FFmpeg, so it has the same licences. Some decoders for subtitles, captions and music are ports of VLC, libbluray and FluidSynth files that have the same licence, LGPL 2.1 or later. The conversion of Dolby Vision colors is a port of libplacebo files, which also have this licence.
 
 | Part | Licence | Text |
 | --- | --- | --- |
@@ -9,7 +9,6 @@ ffmpeg-go is a direct port of FFmpeg, so it has the same licences. Some decoders
 | `sox` module | GPL 2 or later | [sox/LICENSE](sox/LICENSE) |
 | `sox/dolby` module | GPL 2 only | [sox/dolby/LICENSE](sox/dolby/LICENSE) |
 | `x264` module | GPL 2 or later | [x264/LICENSE](x264/LICENSE) |
-| Gopher images in `branding` | CC BY 4.0 | [branding/README.md](branding/README.md#credit) |
 
 Some files have a different, compatible licence, such as the zlib licence. The top of each such file gives its licence. The AV1 decoder is a port of dav1d and has the BSD 2-clause licence, [avcodec/dav1d/COPYING](avcodec/dav1d/COPYING). The programs for NVIDIA graphics cards in `gpu/nvidia/cudafilter/kernels` have the MIT licence.
 
@@ -33,7 +32,7 @@ This page is a summary and not legal advice. The licence texts have priority.
 ## If you contribute
 
 - Keep the original copyright notice in each file that you port.
-- Add a line with the path of the original file and the version of FFmpeg, SoX, VLC, libbluray, FluidSynth, libsidplayfp, libresidfp or dav1d.
+- Add a line with the path of the original file and the version of FFmpeg, SoX, VLC, libbluray, FluidSynth, libplacebo, libsidplayfp, libresidfp or dav1d.
 - Put a port of a GPL file only in a GPL module.
 
 FFmpeg marks a few files as LGPL but builds them only with `--enable-gpl`. The parity ledger puts these components in the `gpl` module, the same as FFmpeg does.
