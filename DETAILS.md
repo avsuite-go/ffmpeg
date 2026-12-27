@@ -14,7 +14,7 @@ One repository contains several Go modules. The file `go.work` connects them.
 | `sox/dolby` | The SoX effects for Dolby noise reduction | GPL 2 only |
 | `x264` | Go port of x264, which registers as `libx264`. Refer to [x264/DETAILS.md](x264/DETAILS.md) | GPL 2 or later |
 | `wrappers/*` | Connections to external libraries. One module for each library | Depends on the library |
-| `gpu/*` | Hardware acceleration. One module for each GPU interface | LGPL 2.1 or later |
+| `gpu/*` | Hardware acceleration. One module for each GPU interface. Refer to [gpu/nvidia/DETAILS.md](gpu/nvidia/DETAILS.md) for NVIDIA graphics cards | LGPL 2.1 or later |
 | `tools` | Programs for development and CI | LGPL 2.1 or later |
 
 Obey these rules:
@@ -257,7 +257,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/components` | Imports all components, so that a command has them |
 | `internal/ffmpeg` | The code of the `ffmpeg` command. [The command](#the-command) describes its parts |
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands, with the core module only |
-| `gpl/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the modules `gpl` and `x264` |
+| `gpl/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the modules `gpl`, `x264` and `gpu/nvidia` |
+| `gpu/nvidia/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `gpu/nvidia` |
 | `internal/codectest` | Functions that encode and decode in the tests of the audio codecs, and comparisons with lists of results from FFmpeg |
 | `internal/picturetest` | Functions that compare the decoders of pictures with FFmpeg. The pictures are in a ZIP archive |
 | `internal/filtertest` | Functions that compare a filter graph with FFmpeg |
@@ -641,6 +642,10 @@ To add a type of device, make a module in `gpu`:
 2. For a decoder, call `avcodec.RegisterAccelerator`. It replaces the Go decoder if the user asks for the device. It gets the device in `Parameters.Device`, and returns `avutil.ErrUnsupported` for a stream that the device cannot decode.
 3. For an encoder, set the field `Devices` of its descriptor. It gets the pool of the frames in `Parameters.Pool`.
 4. If a codec has a session in the device, give it the method `Close`.
+
+A codec with the field `Devices` is not the default codec if there is one that needs no device. A user gives its name to select it.
+
+The module `gpu/nvidia` is the example for a graphics card.
 
 `internal/hardwaretest` is a small example. Its device is a part of the memory of the program. The tests in `internal/ffmpeg/device_test.go` use it to count the copies. They show that no download occurs between the decoder and the encoder, and that nothing stays open at the end. These tests need no graphics card.
 
@@ -1757,7 +1762,7 @@ These parts give an error:
 
 - Options for components that are not in the port yet.
 - The conversion of images to text, which FFmpeg also does not have.
-- The types of devices, because their modules are not in the port yet. The options and the filters for devices are ready.
+- The types of devices, except `cuda` in the module `gpu/nvidia`. The options and the filters for devices are ready.
 - The hash functions MurmurHash3 and RIPEMD in the checksum muxers.
 - The options `-stereo3d`, `-dump_attachment` and `-force_key_frames` of `ffmpeg`.
 - The conversion of channels that have a custom order. The formats can read and write these channel layouts.

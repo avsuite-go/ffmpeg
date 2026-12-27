@@ -46,6 +46,10 @@ jobs:
           go run ./tools/cmd/affected "$BASE" > affected.txt
           cat affected.txt
           cat affected.txt >> "$GITHUB_OUTPUT"
+      # The tests operate on Linux, and the code for the driver is only for Windows.
+      - name: Examine the graphics card code for Windows
+        if: contains(steps.affected.outputs.packages, 'gpu/nvidia')
+        run: GOOS=windows GOARCH=amd64 go vet ./gpu/nvidia/...
 
   test:
     name: Test (${{ matrix.runner }}, ${{ matrix.level }})
