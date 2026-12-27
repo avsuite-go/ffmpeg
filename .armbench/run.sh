@@ -30,22 +30,23 @@ sudo apt-get install -y -qq dav1d >/dev/null 2>&1
 lscpu | head -30
 cd "$root"
 printf '{"Replace":{"%s":"%s"}}' "$root/internal/ffmpeg/main.go" "$w/main.go" > "$w/overlay.json"; cp .armbench/main_prof.txt "$w/main.go"
-go build ${GOTAGS:-} -overlay "$w/overlay.json" -o "$w/p" ./cmd/ffmpeg || exit 1
+go build -overlay "$w/overlay.json" -o "$w/v" ./cmd/ffmpeg || exit 1
+go build -tags ffasm -overlay "$w/overlay.json" -o "$w/p" ./cmd/ffmpeg || exit 1
 GOEXPERIMENT=nosimd go build -overlay "$w/overlay.json" -o "$w/plain" ./cmd/ffmpeg || exit 1
 cd "$m"; export GOMAXPROCS=1
 t() { # The shortest user and system time of 5 runs, in ms
-  local TIMEFORMAT="%U %S"; for _ in 1 2 3 4 5; do { time taskset -c 2 "$@" >/dev/null 2>"$w/err"; } 2>&1; done | awk '{x=($1+$2)*1000; if(NR==1||x<b)b=x} END{printf "%d",b}'; }
+  local TIMEFORMAT="%U %S"; for _ in 1 2 3 4 5 6 7; do { time taskset -c 2 "$@" </dev/null >/dev/null 2>"$w/err"; } 2>&1; done | awk '{x=($1+$2)*1000; if(NR==1||x<b)b=x} END{printf "%d",b}'; }
 R="-f rawvideo -s 1280x720 -r 25 -pix_fmt yuv420p -i town50.yuv"
 while IFS='|' read -r name args; do
   case $name in
     av1*) i=${args#-i }; d="dav1d --threads 1 -q -i $i --muxer null -o -"; c=$(t $d --cpumask 0); a=$(t $d) ;;
     *) c=$(t $ref -cpuflags 0 -v error -threads 1 $args -threads 1 -f null -); a=$(t $ref -v error -threads 1 $args -threads 1 -f null -) ;;
   esac
-  v=$(t "$w/p" -v error -threads 1 $args -threads 1 -f null -); err=$(head -c 200 "$w/err")
+  v=$(t "$w/v" -v error -threads 1 $args -threads 1 -f null -); s=$(t "$w/p" -v error -threads 1 $args -threads 1 -f null -); err=$(head -c 200 "$w/err")
   n=$(t "$w/plain" -v error -threads 1 $args -threads 1 -f null -)
-  echo "RESULT $name C $c Casm $a port $v plain $n $err"
-  CPUPROF=$w/$name.prof "$w/p" -v error -threads 1 $args -threads 1 -f null - 2>/dev/null
-  go tool pprof -top -nodecount=28 "$w/p" "$w/$name.prof" 2>/dev/null | sed "s/^/PROF $name /"
+  echo "RESULT $name C $c Casm $a vector $v asm $s plain $n $err"
+  CPUPROF=$w/$name.prof "$w/p" -v error -threads 1 $args -threads 1 -f null - </dev/null 2>/dev/null
+  go tool pprof -top -nodecount=45 "$w/p" "$w/$name.prof" 2>/dev/null | sed "s/^/PROF $name /"
 done <<L
 h264_ped|-i ped.h264
 h264_town|-i town.h264
