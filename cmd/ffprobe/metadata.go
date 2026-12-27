@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/dovi"
 	"github.com/avsuite-go/ffmpeg/avformat"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/textformat"
@@ -120,6 +121,8 @@ func (v sideDataView) showOfFrame(data avutil.FrameData, rate avutil.Rational) {
 		w.Integer("size", int64(len(info.Data)))
 	case avcodec.FrameEXIF:
 		w.Integer("size", int64(len(info.Data)))
+	case *dovi.Metadata:
+		v.showDolbyVisionMetadata(info)
 	case avcodec.FrameGainMap:
 		v.showGainMap(info.GainMap)
 	}
