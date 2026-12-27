@@ -149,3 +149,19 @@ Convert the Dolby Atmos sound of a film for a 5.1.4 set of loudspeakers. Use `tr
 ```
 ./ffmpeg-atmos -c:a truehd_atmos -i film.mkv -map 0:a:0 -af atmosrender=5.1.4 film.wav
 ```
+
+## Read Dolby AC-4 sound
+
+Some recordings of television and streaming services have this sound. It needs a different command, because its licence is version 3 of the GPL. Get the source code, and build the command:
+
+```
+git clone https://github.com/avsuite-go/ffmpeg
+cd ffmpeg
+GOEXPERIMENT=simd go build -o ffmpeg-gpl3 ./gpl3/cmd/ffmpeg
+```
+
+Change the sound to AAC, and keep the video:
+
+```
+./ffmpeg-gpl3 -i tv.mp4 -c:v copy -c:a aac out.mp4
+```

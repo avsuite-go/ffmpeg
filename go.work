@@ -4,6 +4,7 @@ use (
 	.
 	./atmos
 	./gpl
+	./gpl3
 	./gpu/browser
 	./gpu/nvidia
 	./sox

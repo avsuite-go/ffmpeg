@@ -58,10 +58,11 @@ ffprobe -show_streams out.mp4
 | [Browser](gpu/browser/README.md) | Reads, writes and resizes video in a web page, with the hardware of the computer |
 | [Dolby Atmos](atmos/README.md) | Reads the sound objects of Dolby Atmos, and plays them on your loudspeakers |
 | [SoX](sox/README.md) | Adds sound effects to Go programs |
+| [Dolby AC-4](EXAMPLES.md#read-dolby-ac-4-sound) | Reads the sound of some television and streaming recordings |
 
 ## Licence
 
-The licence is the same as FFmpeg's: LGPL 2.1 or later. The parts x264 and SoX use the GPL, and the part Dolby Atmos uses the Apache licence. [LICENSING.md](LICENSING.md) tells you what this means for your product.
+The licence is the same as FFmpeg's: LGPL 2.1 or later. The parts x264, SoX and Dolby AC-4 use the GPL, and the part Dolby Atmos uses the Apache licence. [LICENSING.md](LICENSING.md) tells you what this means for your product.
 
 The [brand repository](https://github.com/avsuite-go/brand) has the logo. The gopher is based on the Go gopher by [Renee French](https://reneefrench.blogspot.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
