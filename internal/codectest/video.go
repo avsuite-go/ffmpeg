@@ -105,13 +105,13 @@ func AppendIVF(file []byte, tag string, packets ...[]byte) []byte {
 // The result is the number of packets that the decoder could not decode.
 func DecodeVideo(tb testing.TB, id avcodec.ID, data []byte, emit func(*avutil.Frame) error) (failed int) {
 	tb.Helper()
-	return newClip(tb, id, data).Decode(tb, emit)
+	return RawClip(tb, id, data).Decode(tb, emit)
 }
 
-// newClip returns a stream without a container, or the contents of an IVF file.
+// RawClip returns a stream without a container, or the contents of an IVF file.
 //
 // Parameters: refer to DecodeVideo.
-func newClip(tb testing.TB, id avcodec.ID, data []byte) *Clip {
+func RawClip(tb testing.TB, id avcodec.ID, data []byte) *Clip {
 	tb.Helper()
 	clip := &Clip{Parameters: avcodec.Parameters{Type: avcodec.Video, ID: id}, Packets: Packets(tb, id, data)}
 	if bytes.HasPrefix(data, []byte(ivfSignature)) && len(data) > 16 { // Some codecs do not have the size in the stream.
@@ -128,7 +128,7 @@ func newClip(tb testing.TB, id avcodec.ID, data []byte) *Clip {
 //   - data: the stream.
 func CheckDiscard(tb testing.TB, id avcodec.ID, data []byte) {
 	tb.Helper()
-	newClip(tb, id, data).CheckDiscard(tb)
+	RawClip(tb, id, data).CheckDiscard(tb)
 }
 
 // CheckRecord decodes a stream with the size before each unit and the parameter sets in a record. MP4 files have this form. The frames

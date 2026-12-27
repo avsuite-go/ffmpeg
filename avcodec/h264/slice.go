@@ -20,28 +20,36 @@ package h264
 import (
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"github.com/avsuite-go/ffmpeg/internal/h264tables"
+	"github.com/avsuite-go/ffmpeg/internal/progress"
 )
 
-// slice has the state of the decoder in a slice. The type is the hub of the package: the parts of the decoder add their
-// functions to it.
-type slice struct {
+// sliceSetup has the data of a slice that does not change while the decoder reads its macroblocks. The decoder makes a copy for
+// each slice, because it reads the headers before the macroblocks.
+type sliceSetup struct {
 	header
-	*grid
-	neighbors
-	cache caches
-
 	picture    *picture
 	motion     *motion // The data of the picture.
 	references [2][48]reference
 	quantizers *quantizers
 	direct     directState
 
+	number        uint16 // The number of the slice in the picture.
+	adaptive      bool   // Each pair of macroblocks can be from a frame or from fields.
+	x264Build     int    // The version of the encoder x264, or -1.
+	countsAreZero bool   // The stream uses a rule of the reference decoder for slices with partitions.
+}
+
+// slice has the state of the decoder in a slice. The type is the hub of the package: the parts of the decoder add their
+// functions to it.
+type slice struct {
+	sliceSetup
+	*grid
+	neighbors
+	cache caches
+
 	symbols    symbols
 	arithmetic arithmeticSymbols
 	runs       runSymbols
-
-	number   uint16 // The number of the slice in the picture.
-	adaptive bool   // Each pair of macroblocks can be from a frame or from fields.
 
 	// These fields are for the current macroblock.
 	mb, x, y                                 int
@@ -61,17 +69,15 @@ type slice struct {
 	chromaQP   [2]int
 	lastChange int // The last change of the quantizer.
 
-	x264Build     int  // The version of the encoder x264, or -1.
-	countsAreZero bool // The stream uses a rule of the reference decoder for slices with partitions.
-
 	painter painter
+	rows    *progress.Rows // The complete rows of the current picture or field.
 	// finishRow is called after each row of macroblocks, or pair of rows.
 	finishRow func()
 }
 
 // newSlice makes the state.
 func newSlice() *slice {
-	s := &slice{x264Build: -1}
+	s := &slice{}
 	s.arithmetic.slice, s.runs.slice = s, s
 	for list := range s.cache.references {
 		// The prediction of vectors must not use the positions at the right side of the macroblock.
@@ -82,21 +88,28 @@ func newSlice() *slice {
 	return s
 }
 
-// start prepares the state for the data of a slice. The header and the references must be complete.
-func (s *slice) start() error {
+// position returns the column and the row of the first macroblock. The result ok is false if it is not in the picture.
+//
+// Parameters:
+//   - l: the size of the picture.
+func (s *sliceSetup) position(l *layout) (x, y int, ok bool) {
 	shift := uint(boolInt(s.adaptive || s.structure != fullFrame))
-	s.x, s.y = s.firstBlock%s.width, s.firstBlock/s.width<<shift
-	if s.firstBlock<<shift >= s.width*s.height || s.y >= s.height {
+	x, y = s.firstBlock%l.width, s.firstBlock/l.width<<shift
+	ok = s.firstBlock<<shift < l.width*l.height && y < l.height
+	if s.structure == bottomField {
+		y++
+	}
+	return x, y, ok
+}
+
+// finish completes the setup. The header and the references must be complete.
+//
+// Parameters:
+//   - l: the size of the picture.
+func (s *sliceSetup) finish(l *layout) error {
+	if _, _, ok := s.position(l); !ok {
 		return invalid("position of a slice")
 	}
-	if s.structure == bottomField {
-		s.y++
-	}
-	s.field = s.structure != fullFrame
-	s.previousSkipped, s.nextSkipped = false, false
-	s.lastChange = 0
-	s.qp = s.startQP
-	s.updateChromaQP()
 	if s.pps.WeightedBipred == 2 && s.kind == bidirectionalSlice {
 		s.setImplicitWeights(-1)
 		if s.adaptive {
@@ -106,6 +119,20 @@ func (s *slice) start() error {
 	}
 	s.startDirect()
 	return nil
+}
+
+// start prepares the state for the data of a slice.
+//
+// Parameters:
+//   - setup: the data from the header.
+func (s *slice) start(setup *sliceSetup) {
+	s.sliceSetup = *setup
+	s.x, s.y, _ = s.position(&s.layout)
+	s.field = s.structure != fullFrame
+	s.previousSkipped, s.nextSkipped = false, false
+	s.lastChange = 0
+	s.qp = s.startQP
+	s.updateChromaQP()
 }
 
 // decode reads and paints all macroblocks of the slice.

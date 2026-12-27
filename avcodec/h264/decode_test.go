@@ -15,8 +15,10 @@ package h264_test
 import (
 	_ "embed"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
@@ -49,7 +51,7 @@ func TestRandomMotion(t *testing.T) {
 }
 
 // TestDamaged compares the frames of damaged streams with those of FFmpeg. The program must replace the lost macroblocks in the
-// same way.
+// same way. With one thread, the repair can use the same old vectors as FFmpeg.
 func TestDamaged(t *testing.T) {
 	for _, c := range []struct {
 		name, want  string
@@ -65,10 +67,68 @@ func TestDamaged(t *testing.T) {
 		for at := c.start; at < len(data); at += c.step {
 			data[at] ^= 0x10
 		}
-		if got := codectest.VideoSummary(t, avcodec.H264, data); got != c.want {
+		clip := withThreads(t, data, 1)
+		if got := clip.Summary(t); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
-		t.Run(c.name, func(t *testing.T) { codectest.CompareVideo(t, avcodec.H264, data) })
+		t.Run(c.name, func(t *testing.T) { clip.Compare(t) })
+	}
+}
+
+// withThreads returns a stream for a test with a number of threads.
+//
+// Parameters:
+//   - tb: the test.
+//   - data: the stream.
+//   - threads: the number of threads.
+func withThreads(tb testing.TB, data []byte, threads int) *codectest.Clip {
+	tb.Helper()
+	clip := codectest.RawClip(tb, avcodec.H264, data)
+	clip.Format, clip.File = "h264", data
+	clip.Options = map[string]string{"threads": strconv.Itoa(threads)}
+	return clip
+}
+
+// TestThreads makes sure that the number of threads does not have an effect on the frames.
+func TestThreads(t *testing.T) {
+	streams := map[string][]byte{}
+	files, err := filepath.Glob("testdata/*.h264")
+	if err != nil || len(files) == 0 {
+		t.Fatal("no streams", err)
+	}
+	for _, file := range files {
+		streams[file] = load(t, filepath.Base(file))
+	}
+	for seed := range uint64(8) {
+		streams[fmt.Sprint("random ", seed)] = randomStream(seed, 12)
+	}
+	for name, data := range streams {
+		want := withThreads(t, data, 1).Summary(t)
+		for _, threads := range []int{2, 3, 7} {
+			if got := withThreads(t, data, threads).Summary(t); got != want {
+				t.Errorf("%s, %d threads: got %q, want %q", name, threads, got, want)
+			}
+		}
+	}
+}
+
+// TestDamagedThreads makes sure that each run gives the same frames for a damaged stream. A goroutine must not use rows that the
+// repair changes later.
+func TestDamagedThreads(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 2))
+	for _, name := range []string{"baseline", "cabac", "cavlc", "fields", "fieldscavlc", "high444"} {
+		for range 6 {
+			data := load(t, name+".h264")
+			for range 1 + random.IntN(12) {
+				data[100+random.IntN(len(data)-100)] ^= 1 << random.IntN(8)
+			}
+			want := withThreads(t, data, 4).Summary(t)
+			for range 4 {
+				if got := withThreads(t, data, 4).Summary(t); got != want {
+					t.Errorf("%s: got %q, want %q", name, got, want)
+				}
+			}
+		}
 	}
 }
 

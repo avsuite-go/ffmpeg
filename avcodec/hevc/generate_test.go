@@ -73,7 +73,7 @@ func RandomStream(seed uint64, pictures int) []byte {
 		panic(err)
 	}
 	w := &streamWriter{random: rand.New(rand.NewPCG(seed, 0)), decoder: d.(*decoder)}
-	w.decoder.settings.threads = 1
+	w.decoder.queue.Threads = 1
 	w.tree.painter = readsOnly{}
 	w.format = int(seed % 4)
 	w.depth = []int{8, 10, 12}[w.random.IntN(3)]
@@ -328,7 +328,7 @@ func (w *streamWriter) picture(number int) {
 		w.randomBlocks(kind, address)
 	}
 	d.startJob()
-	d.finishJob()
+	d.queue.FinishAll()
 	d.selectOutputs(2, 5, true)
 	d.outputs = nil
 	w.kept = append(w.kept, keptPicture{order: order})

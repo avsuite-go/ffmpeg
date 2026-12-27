@@ -136,9 +136,10 @@ func (s *Status) OnlyLastRowMissing() bool {
 	return true
 }
 
-// These are the numbers of macroblocks before an error that are possibly also incorrect.
+// These are the numbers of macroblocks before an error that are possibly also incorrect. [Repair] changes them. HiddenErrors is
+// the number for pictures that are not [Status.Partitioned].
 const (
-	hiddenErrors            = 50
+	HiddenErrors            = 50
 	hiddenPartitionedErrors = 100
 )
 
@@ -206,7 +207,7 @@ func (s *Status) compareParts() {
 // Parameters:
 //   - part: the bit of the part.
 func (s *Status) spreadBack(part state) {
-	limit := hiddenErrors
+	limit := HiddenErrors
 	if s.Partitioned {
 		limit = hiddenPartitionedErrors
 	}

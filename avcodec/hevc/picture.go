@@ -80,6 +80,7 @@ type picture struct {
 
 	order int32 // The position in the output sequence.
 	keep  uint8 // The reasons to keep the picture.
+	job   int   // The number of the job that decodes the picture. Refer to [progress.Queue].
 	jobs  int   // The number of incomplete pictures that use this picture. It includes the picture itself, and the output.
 
 	motion []motion         // For each unit of 4x4 samples.

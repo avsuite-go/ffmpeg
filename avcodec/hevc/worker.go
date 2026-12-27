@@ -28,8 +28,6 @@ type job struct {
 	picture *picture
 	slices  []*slice
 	uses    []*picture // The picture and its references.
-	worker  *worker
-	done    chan struct{}
 }
 
 // worker decodes pictures. It keeps its memory for the subsequent picture.
@@ -46,10 +44,7 @@ type worker struct {
 //   - j: the job.
 func (w *worker) run(j *job) {
 	// The other goroutines must not wait for a picture that is damaged.
-	defer func() {
-		j.picture.rows.Report(progress.All)
-		close(j.done)
-	}()
+	defer j.picture.rows.Report(progress.All)
 	t := &w.tree
 	t.layout, t.picture = j.layout, j.picture
 	if t.painter == nil || w.depth != j.layout.depth {

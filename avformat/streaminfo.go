@@ -19,6 +19,7 @@ package avformat
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avcodec/rawvideo"
@@ -177,7 +178,12 @@ func (in *Input) openDecoder(s *Stream) bool {
 	}
 	parameters := r.codec
 	r.info.bitRate = parameters.BitRate
-	decoder, err := avcodec.OpenDecoder(descriptor, &parameters, s.TimeBase, avutil.NewOptions(nil))
+	// With one thread, a decoder does not delay its frames. Thus the number of cores does not change the information.
+	options := avutil.NewOptions(map[string]string{})
+	if slices.Contains(descriptor.Options, "threads") {
+		options.Set("threads", "1")
+	}
+	decoder, err := avcodec.OpenDecoder(descriptor, &parameters, s.TimeBase, options)
 	if err != nil {
 		in.Warn(fmt.Sprintf("Failed to open codec of stream %d: %v", s.Index, err))
 		return false

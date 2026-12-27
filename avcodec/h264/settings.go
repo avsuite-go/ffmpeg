@@ -19,6 +19,7 @@ package h264
 
 import (
 	"math"
+	"runtime"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avutil"
@@ -26,6 +27,7 @@ import (
 
 // settings has the options of the decoder.
 type settings struct {
+	threads     int  // The number of pictures that the decoder decodes at the same time.
 	sized       bool // The stream has the size of each unit before it, and sizeBytes is the number of bytes in the size.
 	sizeBytes   int
 	x264Build   int  // The version of the encoder x264 if the stream does not have it, or -1.
@@ -55,7 +57,8 @@ func readSettings(o *avutil.Options) settings {
 	flags := avcodec.ReadFlags(o)
 	bugs := avutil.Flags(o, "bug", bugAuto, map[string]int{"autodetect": bugAuto, "h264_dp_nnz": bugZeroCounts})
 	noPrediction, noTransform := avcodec.ReadDiscard(o, "skip_pred") >= avcodec.DiscardAll, avcodec.ReadDiscard(o, "skip_idct") >= avcodec.DiscardAll
-	return settings{
+	s := settings{
+		threads:     o.NamedInt("threads", 0, 0, 1<<16, map[string]int{"auto": 0}),
 		sized:       o.Bool("is_avc", false),
 		sizeBytes:   o.Int("nal_length_size", 0, 0, 4),
 		x264Build:   o.Int("x264_build", -1, -1, math.MaxInt32),
@@ -70,6 +73,13 @@ func readSettings(o *avutil.Options) settings {
 		detectBugs:  bugs&bugAuto != 0,
 		zeroCounts:  bugs&bugZeroCounts != 0,
 	}
+	if s.threads == 0 {
+		s.threads = runtime.GOMAXPROCS(0)
+	}
+	if flags&avcodec.FlagLowDelay != 0 {
+		s.threads = 1 // More threads delay the pictures.
+	}
+	return s
 }
 
 // skips tells if the user does not want a picture.

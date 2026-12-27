@@ -24,21 +24,28 @@ import (
 	"slices"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/conceal"
 	"github.com/avsuite-go/ffmpeg/avcodec/nal"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/progress"
 )
 
 func init() {
 	avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{
 		Descriptor: avcodec.Descriptor{
 			Name: "h264", LongName: "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10", ID: avcodec.H264, Type: avcodec.Video,
-			Options: []string{"is_avc", "nal_length_size", "x264_build", "skip_gray", "noref_gray", "skip_frame", "skip_pred", "skip_idct",
+			Options: []string{"threads", "is_avc", "nal_length_size", "x264_build", "skip_gray", "noref_gray", "skip_frame", "skip_pred", "skip_idct",
 				"flags", "bug", "apply_cropping", "enable_er"},
 		},
 		New: newDecoder,
 	})
+}
+
+// output is a frame that waits for the user.
+type output struct {
+	frame  *avutil.Frame
+	job    int // The last job that decodes the frame. Refer to [progress.Queue].
+	packet int // The number of the packet that selected the picture.
 }
 
 // decoder makes pictures from the packets of an H.264 stream.
@@ -67,10 +74,12 @@ type decoder struct {
 	marks          []mark
 	explicitMarks  bool
 	wasInterlaced  bool
-	slice          *slice
-	filter         *filter
-	status         conceal.Status // Shows the damaged macroblocks.
-	beforeKey      *picture       // The last reference before a key picture in the current packet, or nil.
+	layout         layout      // The positions of the macroblocks in the tables.
+	setup          *sliceSetup // The current slice.
+	job            *job        // The slices of the current picture or field, or nil.
+	queue          progress.Queue[worker]
+	unusedSlices   []*sliceJob // The decoder uses their memory again.
+	beforeKey      *picture    // The last reference before a key picture in the current packet, or nil.
 	quantizers     map[*PPS]*quantizers
 	pictures       []*picture // All pictures. The decoder uses their memory again.
 	newest         *picture
@@ -81,7 +90,9 @@ type decoder struct {
 	delay          delayFinder
 	resetPending   bool // The output order starts again at the current picture.
 	output         *picture
-	outputPosition int32 // The position of the last picture for the user.
+	outputs        []output // The pictures for the user that the workers possibly still decode.
+	packets        int      // The number of packets.
+	outputPosition int32    // The position of the last picture for the user.
 	times          avcodec.TimeGuesser
 
 	recovered          recovery // The state of all subsequent pictures.
@@ -99,15 +110,15 @@ type decoder struct {
 func newDecoder(stream *avcodec.Parameters, options *avutil.Options) (avcodec.Decoder, error) {
 	d := &decoder{
 		parameters: *stream, width: stream.Width, height: stream.Height, settings: readSettings(options),
-		slice: newSlice(), delay: newDelayFinder(), quantizers: map[*PPS]*quantizers{},
+		setup: &sliceSetup{}, delay: newDelayFinder(), quantizers: map[*PPS]*quantizers{},
 		messages: newMessages(), wasInterlaced: true, recoveryNumber: -1, outputPosition: math.MinInt32,
 	}
 	d.delay.delay = stream.VideoDelay
 	d.order.previousNumber, d.order.previousHigh, d.order.previousLow = -1, 1<<16, -1
 	d.resetPending = true
 	d.sized, d.sizeBytes = d.settings.sized, d.settings.sizeBytes
-	d.slice.x264Build, d.slice.countsAreZero = d.settings.x264Build, d.settings.zeroCounts
-	d.slice.finishRow = func() { d.filter.finishRow() }
+	d.setup.x264Build, d.setup.countsAreZero = d.settings.x264Build, d.settings.zeroCounts
+	d.queue.Threads, d.queue.New = d.settings.threads, newWorker
 	d.addExtradata(stream.Extradata)
 	return d, nil
 }
@@ -143,8 +154,24 @@ func (d *decoder) addExtradata(data []byte) {
 // Decode implements [avcodec.Decoder].
 func (d *decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error) error {
 	if packet == nil || len(packet.Data) == 0 {
-		return d.flush(emit)
+		for len(d.references.delayed) > 0 {
+			d.showNext(avutil.NoTimestamp)
+		}
+		return d.emit(0, emit)
 	}
+	d.packets++
+	err := d.decodePacket(packet)
+	if other := d.emit(d.settings.threads-1, emit); err == nil {
+		err = other
+	}
+	return err
+}
+
+// decodePacket starts to decode a packet, and selects the picture that the user gets after it.
+//
+// Parameters:
+//   - packet: the packet.
+func (d *decoder) decodePacket(packet *avcodec.Packet) error {
 	if data := packet.SideData.Get(avcodec.SideNewExtradata); len(data) > 0 {
 		d.addExtradata(data)
 	}
@@ -157,10 +184,15 @@ func (d *decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error)
 	d.output, d.beforeKey = nil, nil
 	last, err := d.readUnits(packet)
 	if err != nil {
+		if d.job != nil {
+			d.job.cut = true
+			d.startJob()
+		}
 		return err
 	}
 	if d.current == nil && last == unitEndSequence {
-		return d.showNext(packet.DTS, emit)
+		d.showNext(packet.DTS)
+		return nil
 	}
 	if d.current == nil || !d.hasSlice {
 		if d.settings.skip >= avcodec.DiscardUnreferenced || bytes.HasPrefix(data, []byte("Q264")) {
@@ -168,13 +200,14 @@ func (d *decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error)
 		}
 		return invalid("packet without a picture")
 	}
-	d.filter.finish()
-	d.repair()
+	if d.job != nil {
+		d.job.repair = d.structure == fullFrame && d.settings.repair
+	}
 	d.finishField()
 	if d.output != nil {
-		_, err = d.show(d.output, packet.DTS, emit)
+		d.show(d.output, packet.DTS)
 	}
-	return err
+	return nil
 }
 
 // isConfiguration tells if a packet contains only the parameter sets in the form of the extradata of MP4 files.
@@ -265,7 +298,7 @@ func (d *decoder) readUnits(packet *avcodec.Packet) (last byte, err error) {
 		case unitSlice, unitPartitionA:
 			d.hasSlice = true
 			if kind == unitPartitionA && d.settings.detectBugs {
-				d.slice.countsAreZero = true // All known streams with partitions come from the reference encoder.
+				d.setup.countsAreZero = true // All known streams with partitions come from the reference encoder.
 			}
 			partitions := i + 1
 			for kind == unitPartitionA && partitions < len(list) && isPartition(list[partitions]) {
@@ -277,7 +310,7 @@ func (d *decoder) readUnits(packet *avcodec.Packet) (last byte, err error) {
 			d.messages.add(nal.Payload(unit, 1)[1:], &d.sets)
 			d.hasRecoveryPoint = d.hasRecoveryPoint || d.messages.recovery >= 0
 			if build := d.messages.encoderBuild; build >= 0 {
-				d.slice.x264Build = build
+				d.setup.x264Build = build
 			}
 		case unitSPS, unitPPS:
 			d.sets.add(unit)
@@ -305,14 +338,14 @@ func newUnitReader(payload []byte) (*bitio.Reader, int) {
 	return &r, size
 }
 
-// decodeSlice decodes one slice.
+// decodeSlice reads the header of a slice, and adds the slice to the current job.
 //
 // Parameters:
 //   - payload: the unit without the bytes that prevent an incorrect start code.
 //   - others: the units with the coefficients, if the slice has partitions.
 //   - packet: the packet of the slice.
 func (d *decoder) decodeSlice(payload []byte, others [][]byte, packet *avcodec.Packet) error {
-	s := d.slice
+	s := d.setup
 	kind, isReference := payload[0]&0x1F, payload[0]>>5&3 != 0
 	r, size := newUnitReader(payload)
 	if err := s.read(r, &d.sets, kind, isReference); err != nil {
@@ -372,23 +405,18 @@ func (d *decoder) decodeSlice(payload []byte, others [][]byte, packet *avcodec.P
 	if d.settings.skipPixels {
 		return nil
 	}
-	first := s.y*s.width + s.x
-	err := s.decode(partitions, size)
-	last := s.y*s.width + s.x
-	if err == nil {
-		last--
-	} else {
-		d.filter.skip(last-max(first, s.y*s.width)+1, s.x, s.y)
+	one := &sliceJob{}
+	if last := len(d.unusedSlices) - 1; last >= 0 {
+		one, d.unusedSlices = d.unusedSlices[last], d.unusedSlices[:last]
 	}
-	if d.structure == fullFrame {
-		d.status.AddSlice(first, last, err != nil)
-	}
-	return err
+	*one = sliceJob{*s, partitions, size}
+	d.job.slices = append(d.job.slices, one)
+	return nil
 }
 
 // startSlice prepares the slice after its header.
 func (d *decoder) startSlice() error {
-	s, p := d.slice, d.current
+	s, p := d.setup, d.current
 	s.picture, s.motion = p, p.motion
 	s.adaptive = p.adaptive
 	if s.quantizers = d.quantizers[s.pps]; s.quantizers == nil {
@@ -408,12 +436,11 @@ func (d *decoder) startSlice() error {
 	if d.sliceCount >= noOwner-1 {
 		return invalid("number of slices")
 	}
-	if err := s.start(); err != nil {
+	if err := s.finish(&d.layout); err != nil {
 		return err
 	}
 	d.sliceCount++
 	s.number = uint16(d.sliceCount)
-	d.filter.addSlice(s)
 	if s.kind == intraSlice {
 		p.gray, d.hasSamples = false, true
 	} else {
@@ -505,20 +532,14 @@ func (d *decoder) useSets(pps *PPS) error {
 	d.format, p.PixelFormat, p.SampleAspect = format, format.pixels, s.Display.Aspect
 	if s.HasTiming {
 		units := int64(s.TimeScale)
-		if build := d.slice.x264Build; build >= 0 && build < 44 {
+		if build := d.setup.x264Build; build >= 0 && build < 44 {
 			units *= 2 // Old versions of x264 wrote an incorrect value.
 		}
 		p.FrameRate, _ = avutil.Reduce(units, int64(s.UnitsInTick)*2, 1<<30)
 	}
 	d.firstField, d.wasInterlaced = false, true
-	d.slice.grid = newGrid(format.width, format.height)
+	d.layout = newLayout(format.width, format.height)
 	d.tables = nil
-	d.slice.painter = newPainter(format.depth)
-	d.slice.emptyBits = 0
-	if format.depth == 8 {
-		d.slice.emptyBits = 16
-	}
-	d.filter = newFilter(d.slice.grid, d.slice.painter)
 	return nil
 }
 
@@ -539,11 +560,11 @@ func (d *decoder) visible() avutil.Crop {
 // unusedPicture returns a picture with tables for the motion. The repair of damaged pictures can use old vectors in these
 // tables, thus the order in which the decoder uses the tables again is the same as in FFmpeg.
 func (d *decoder) unusedPicture() *picture {
-	size := d.slice.grid.size()
+	size := d.layout.size()
 	var p *picture
 	var late []vectorTable
 	for _, old := range d.pictures {
-		if old.used != 0 || old == d.beforeKey {
+		if old.used != 0 || old == d.beforeKey || old.jobs != 0 {
 			continue
 		}
 		old.release()
@@ -616,7 +637,6 @@ func (d *decoder) newPicture(h *header, packet *avcodec.Packet) *picture {
 	}
 	p.discard = packet.Discard
 	d.current, d.output = p, nil
-	d.status.Start(d.format.width, d.format.height)
 	return p
 }
 
@@ -664,7 +684,7 @@ func (d *decoder) startField(h *header, packet *avcodec.Packet) error {
 		d.newPicture(h, packet)
 	}
 	p := d.current
-	d.filter.start(p, d.structure)
+	d.job = &job{picture: p, fields: d.structure}
 
 	fields, correct := o.calculate(s, d.structure, h.isReference)
 	if !correct {
@@ -761,9 +781,9 @@ func (d *decoder) fillGap(h *header, packet *avcodec.Packet) {
 			p.order = int32(uint32(previous.order) + 2)
 			p.fieldOrders = [2]int32{p.order, p.order}
 			p.gray = previous.gray
-		} else if d.recovered == 0 {
-			p.fillGray(0)
-			p.gray = true
+		} else {
+			p.fillGray(0) // FFmpeg does this only before the first correct picture. After that, its samples are not defined.
+			p.gray = d.recovered == 0
 		}
 		p.frameNumber = o.previousNumber
 	}
@@ -771,9 +791,7 @@ func (d *decoder) fillGap(h *header, packet *avcodec.Packet) {
 
 // finishField completes the current picture or field.
 func (d *decoder) finishField() {
-	if !d.settings.skipPixels {
-		d.filter.finish()
-	}
+	d.startJob()
 	o := &d.order
 	if !d.droppable {
 		d.markReferences(d.marks, d.explicitMarks)
@@ -781,6 +799,32 @@ func (d *decoder) finishField() {
 	}
 	o.previousOffset, o.previousNumber = o.numberOffset, o.frameNumber
 	d.sliceCount = 0
+}
+
+// startJob decodes the macroblocks of the current picture or field. If the decoder has more than one thread, a different goroutine
+// decodes them.
+func (d *decoder) startJob() {
+	j := d.job
+	d.job = nil
+	if j == nil || len(j.slices) == 0 {
+		return
+	}
+	j.addUse(j.picture)
+	for _, one := range j.slices {
+		j.addReferences(&one.setup)
+	}
+	if j.repair {
+		j.last, j.beforeKey, j.kind = *d.setup, d.beforeKey, j.picture.frame.Picture
+		j.addReferences(&j.last)
+		j.addUse(j.beforeKey)
+	}
+	j.rows = j.picture.ready.start(j.fields)
+	j.picture.ready.job = d.queue.Start(func(w *worker) { w.run(j) }, func() {
+		for _, p := range j.uses {
+			p.jobs--
+		}
+		d.unusedSlices = append(d.unusedSlices, j.slices...)
+	})
 }
 
 // nextDelayed returns the index of the next picture in the output order.
@@ -852,53 +896,56 @@ func (d *decoder) useRecovery(p *picture) bool {
 	return p.recovered != 0 || d.settings.showDamaged
 }
 
-// flush gives all remaining pictures to the user.
-//
-// Parameters:
-//   - emit: refer to [avcodec.Decoder].
-func (d *decoder) flush(emit func(*avutil.Frame) error) error {
-	for len(d.references.delayed) > 0 {
-		if err := d.showNext(avutil.NoTimestamp, emit); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // showNext gives the next picture to the user without a new packet.
 //
 // Parameters:
 //   - time: the decoding time of the packet.
-//   - emit: refer to [avcodec.Decoder].
-func (d *decoder) showNext(time int64, emit func(*avutil.Frame) error) error {
+func (d *decoder) showNext(time int64) {
 	d.current, d.firstField = nil, false
 	for len(d.references.delayed) > 0 {
 		p := d.takeDelayed(d.nextDelayed())
 		p.used &^= waiting
-		if !d.useRecovery(p) {
-			continue
+		if d.useRecovery(p) && d.show(p, time) {
+			return
 		}
-		if shown, err := d.show(p, time, emit); shown || err != nil {
+	}
+}
+
+// emit gives the selected pictures to the user.
+//
+// Parameters:
+//   - lag: the number of the last packets for which the user does not get the pictures yet. Thus the goroutines can continue to
+//     decode them.
+//   - emit: refer to [avcodec.Decoder].
+func (d *decoder) emit(lag int, emit func(*avutil.Frame) error) error {
+	for len(d.outputs) > 0 && d.outputs[0].packet+lag <= d.packets {
+		o := d.outputs[0]
+		d.outputs = d.outputs[1:]
+		d.queue.FinishTo(o.job)
+		err := emit(o.frame)
+		o.frame.Release()
+		if err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// show gives a picture to the user. It returns false if the user does not want the picture.
+// show puts a picture in the list of the pictures for the user. It returns false if the user does not want the picture.
 //
 // Parameters:
 //   - p: the picture.
 //   - time: the decoding time of the packet that completed the output of the picture.
-//   - emit: refer to [avcodec.Decoder].
-func (d *decoder) show(p *picture, time int64, emit func(*avutil.Frame) error) (bool, error) {
+func (d *decoder) show(p *picture, time int64) bool {
 	if d.settings.skipGray && d.hasSamples && p.gray {
-		return false, nil
+		return false
 	}
 	if p.discard {
-		return true, nil
+		return true
 	}
 	if !d.settings.skipPixels && (p.fieldOrders[0] == unknownPosition || p.fieldOrders[1] == unknownPosition) {
+		// This changes the picture between the jobs that use it before and after this time.
+		d.queue.FinishAll()
 		p.repeatField(boolInt(p.fieldOrders[0] == unknownPosition))
 	}
 	f := p.frame
@@ -924,8 +971,8 @@ func (d *decoder) show(p *picture, time int64, emit func(*avutil.Frame) error) (
 	if d.settings.crop {
 		f.ApplyCrop(d.settings.unaligned)
 	}
-	defer f.Release()
-	return true, emit(&f)
+	d.outputs = append(d.outputs, output{&f, p.ready.job, d.packets})
+	return true
 }
 
 // repeatField copies the rows of one field to the other field.

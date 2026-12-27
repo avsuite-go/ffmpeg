@@ -92,6 +92,28 @@ func (p *picture) locate(x, y int, field bool) (t target) {
 	return t
 }
 
+// clear sets the samples of a macroblock to zero.
+//
+// Parameters:
+//   - x, y, field: refer to [picture.locate].
+func (p *picture) clear(x, y int, field bool) {
+	place := p.locate(x, y, field)
+	for plane := range p.planeCount() {
+		width, height := 16, 16
+		if plane > 0 {
+			width, height = place.width, place.height
+		}
+		for row := range height {
+			at := place.at[plane] + row*place.strides[plane]
+			if p.depth == 8 {
+				clear(p.bytes[plane][at:][:width])
+			} else {
+				clear(p.words[plane][at:][:width])
+			}
+		}
+	}
+}
+
 // planeCount returns the number of planes that have information.
 func (f *pictureFormat) planeCount() int {
 	if f.chroma == 0 {
@@ -539,6 +561,14 @@ func (p *samplePainter[P]) fetch(s *slice, part *part, plane, list, number int, 
 	}
 	v := s.cache.vectors[list][part.at]
 	x, y := int(v.x)+4*(16*s.x+part.x), int(v.y)+4*(16*row+part.y)
+	if plane == 0 {
+		// The filters read a maximum of 4 rows below the block, also in the planes of chroma.
+		fields := fullFrame
+		if s.field {
+			fields = r.structure & fullFrame
+		}
+		r.picture.ready.wait(min(max(y>>2+height+4, 1), planeHeight), fields, s.rows)
+	}
 	if plane == 0 || s.picture.chroma == 3 {
 		p.fetchLuma(dst, src, x, y, width, height, planeWidth, planeHeight)
 		return
