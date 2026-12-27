@@ -1,10 +1,10 @@
-# GOEXPERIMENT=simd enables Go's vector package. Without it, the port uses plain Go code.
+# GOEXPERIMENT=simd enables Go's vector package. Without it, the program has only the assembly code and is slower.
 export GOEXPERIMENT ?= simd
 export CGO_ENABLED ?= 0
 comma := ,
-# "make ASM=1" adds the assembly code.
-ifeq ($(ASM),1)
-TAGS := ffasm
+# "make ASM=0" removes the assembly code.
+ifeq ($(ASM),0)
+TAGS := purego
 endif
 # "make PLUGINS=1" adds the effects that use plugins of other projects. It needs a C compiler.
 ifeq ($(PLUGINS),1)

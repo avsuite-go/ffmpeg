@@ -4,7 +4,7 @@
 // The file avcodec/dav1d/COPYING has the licence.
 
 
-//go:build ffasm && goexperiment.simd
+//go:build !purego
 
 #include "textflag.h"
 

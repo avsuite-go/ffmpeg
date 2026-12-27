@@ -14,7 +14,7 @@
 
 // Ported from libavcodec/aarch64/vp9lpf_neon.S in FFmpeg 9.1.
 
-//go:build ffasm && goexperiment.simd
+//go:build !purego
 
 #include "textflag.h"
 

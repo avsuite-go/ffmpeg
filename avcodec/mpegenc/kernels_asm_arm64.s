@@ -14,7 +14,7 @@
 
 // Ported from libavcodec/mpegvideo_enc.c in FFmpeg 9.1.
 
-//go:build ffasm && goexperiment.simd
+//go:build !purego
 
 #include "textflag.h"
 

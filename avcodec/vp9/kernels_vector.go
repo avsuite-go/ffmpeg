@@ -16,7 +16,7 @@
 
 // Ported to Go from libavcodec/vp9dsp_template.c in FFmpeg 9.1.
 
-//go:build goexperiment.simd && (amd64 || arm64)
+//go:build goexperiment.simd && (amd64 || arm64 || wasm)
 
 package vp9
 
@@ -33,17 +33,6 @@ func init() {
 	}, vec.HasAVX2())
 	addAssembly() // This is last, because the assembly code is the fastest.
 }
-
-// vectorSize is the number of samples in the largest vector.
-const vectorSize = 32
-
-// canRead tells if an area has complete vectors in all rows. The last rows of a plane sometimes do not have them.
-//
-// Parameters:
-//   - a: the area.
-//   - width: the number of samples from the start of a row to the end of the last vector.
-//   - height: the number of rows.
-func canRead(a area[uint8], width, height int) bool { return len(a.pix) >= (height-1)*a.stride+width }
 
 // tapPairs has the factors of a filter for two adjacent samples in each vector.
 type tapPairs [4]vec.Int8x32

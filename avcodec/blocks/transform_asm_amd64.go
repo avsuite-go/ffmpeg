@@ -12,11 +12,11 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-//go:build ffasm && goexperiment.simd
+//go:build !purego
 
 package blocks
 
-import "simd/archsimd"
+import "github.com/avsuite-go/ffmpeg/internal/cpu"
 
 // linePairs has the lines that are together in a vector of the assembly code.
 type linePairs [4][2]int
@@ -94,7 +94,7 @@ func inverseDCTAsm(b *Block, factors *[8][4][16]int16)
 
 // addTransforms adds the assembly code to the tables of functions.
 func addTransforms() {
-	hasAVX2 := archsimd.X86.AVX2()
-	Forward.Add("asm", func(b *Block) { forwardDCTAsm(b, forwardFactors) }, hasAVX2)
-	Inverse.Add("asm", func(b *Block) { inverseDCTAsm(b, inverseFactors) }, hasAVX2)
+	ok := cpu.HasAssembly()
+	Forward.Add("asm", func(b *Block) { forwardDCTAsm(b, forwardFactors) }, ok)
+	Inverse.Add("asm", func(b *Block) { inverseDCTAsm(b, inverseFactors) }, ok)
 }

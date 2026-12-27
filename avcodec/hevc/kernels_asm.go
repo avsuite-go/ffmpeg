@@ -16,33 +16,40 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-//go:build ffasm && goexperiment.simd && (amd64 || arm64)
+//go:build !purego && (amd64 || arm64)
 
 package hevc
 
 import (
 	"unsafe"
 
+	"github.com/avsuite-go/ffmpeg/internal/cpu"
 	"github.com/avsuite-go/ffmpeg/internal/mocomp"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
 )
 
 // addAssembly adds the assembly code to the tables of functions.
 func addAssembly() {
-	bytes, words := byteKernels.Best, wordKernels.Best
+	byteOthers, wordOthers = byteKernels.Best, wordKernels.Best
+	bytes, words := byteOthers, wordOthers
 	bytes.interpolate, words.interpolate = interpolateAsm[uint8], interpolateAsm[uint16]
 	bytes.round, words.round = roundAsm[uint8], roundAsm[uint16]
 	bytes.average, words.average = averageAsm[uint8], averageAsm[uint16]
-	byteKernels.Add("asm", bytes, vec.HasAVX2())
-	wordKernels.Add("asm", words, vec.HasAVX2())
+	byteKernels.Add("asm", bytes, cpu.HasAssembly())
+	wordKernels.Add("asm", words, cpu.HasAssembly())
 }
 
-// vectorKernelsOf returns the functions with vector code. The assembly code uses them for sizes that it does not support.
-func vectorKernelsOf[P sample]() *kernels[P] {
-	if k, ok := any(&byteVectors).(*kernels[P]); ok {
+// The functions without assembly. The assembly code uses them for sizes that it does not support.
+var (
+	byteOthers kernels[uint8]
+	wordOthers kernels[uint16]
+)
+
+// othersOf returns the functions without assembly for a type of samples.
+func othersOf[P sample]() *kernels[P] {
+	if k, ok := any(&byteOthers).(*kernels[P]); ok {
 		return k
 	}
-	return any(&wordVectors).(*kernels[P])
+	return any(&wordOthers).(*kernels[P])
 }
 
 // interpolateAsm is an [interpolateFunc] with assembly.
@@ -58,7 +65,7 @@ func interpolateAsm[P sample](dst *predicted, src area[P], width, height int, fi
 		isDone = applyFilters(dst, pix, src.stride, width, height, filterX, filterY, depth, rows)
 	}
 	if !isDone {
-		vectorKernelsOf[P]().interpolate(dst, src, width, height, filterX, filterY, depth, rows)
+		othersOf[P]().interpolate(dst, src, width, height, filterX, filterY, depth, rows)
 	}
 }
 
@@ -96,7 +103,7 @@ var noPrediction predicted
 // Parameters: refer to roundBlock.
 func roundAsm[P sample](dst area[P], src *predicted, width, height int, shift uint, most int32) {
 	if !addPredictions(dst, src, &noPrediction, width, height, shift, most) {
-		vectorKernelsOf[P]().round(dst, src, width, height, shift, most)
+		othersOf[P]().round(dst, src, width, height, shift, most)
 	}
 }
 
@@ -105,7 +112,7 @@ func roundAsm[P sample](dst area[P], src *predicted, width, height int, shift ui
 // Parameters: refer to averageBlocks.
 func averageAsm[P sample](dst area[P], a, b *predicted, width, height int, shift uint, most int32) {
 	if !addPredictions(dst, a, b, width, height, shift, most) {
-		vectorKernelsOf[P]().average(dst, a, b, width, height, shift, most)
+		othersOf[P]().average(dst, a, b, width, height, shift, most)
 	}
 }
 

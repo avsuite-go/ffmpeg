@@ -34,3 +34,14 @@ func plainKernels[P sample, N number32]() kernels[P] {
 
 // byteKernels has the functions for samples of 8 bits.
 var byteKernels = kernel.New(plainKernels[uint8, int32]())
+
+// vectorSize is the number of samples in the largest vector.
+const vectorSize = 32
+
+// canRead tells if an area has complete vectors in all rows. The last rows of a plane sometimes do not have them.
+//
+// Parameters:
+//   - a: the area.
+//   - width: the number of samples from the start of a row to the end of the last vector.
+//   - height: the number of rows.
+func canRead(a area[uint8], width, height int) bool { return len(a.pix) >= (height-1)*a.stride+width }

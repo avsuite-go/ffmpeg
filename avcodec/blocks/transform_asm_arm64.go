@@ -12,11 +12,11 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-//go:build ffasm && goexperiment.simd
+//go:build !purego
 
 package blocks
 
-import "github.com/avsuite-go/ffmpeg/internal/vec"
+import "github.com/avsuite-go/ffmpeg/internal/cpu"
 
 // forwardDCTAsm is [forwardDCT] in assembly.
 //
@@ -36,6 +36,6 @@ func inverseDCTAsm(b *Block)
 
 // addTransforms adds the assembly code to the tables of functions.
 func addTransforms() {
-	Forward.Add("asm", forwardDCTAsm, vec.HasAVX2())
-	Inverse.Add("asm", inverseDCTAsm, vec.HasAVX2())
+	Forward.Add("asm", forwardDCTAsm, cpu.HasAssembly())
+	Inverse.Add("asm", inverseDCTAsm, cpu.HasAssembly())
 }

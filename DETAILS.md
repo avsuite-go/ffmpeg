@@ -14,6 +14,7 @@ One repository contains several Go modules. The file `go.work` connects them.
 | `sox` | Go port of SoX. Refer to [sox/DETAILS.md](sox/DETAILS.md) | GPL 2 or later |
 | `sox/dolby` | The SoX effects for Dolby noise reduction | GPL 2 only |
 | `x264` | Go port of x264, which registers as `libx264`. Refer to [x264/DETAILS.md](x264/DETAILS.md) | GPL 2 or later |
+| `atmos` | The objects of Dolby Atmos. Refer to [atmos/DETAILS.md](atmos/DETAILS.md) | Apache 2.0 |
 | `wrappers/*` | Connections to external libraries. One module for each library | Depends on the library |
 | `gpu/*` | Hardware acceleration. One module for each GPU interface. Refer to [gpu/nvidia/DETAILS.md](gpu/nvidia/DETAILS.md) for NVIDIA graphics cards | LGPL 2.1 or later |
 | `tools` | Programs for development and CI | LGPL 2.1 or later |
@@ -241,6 +242,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avutil/eval` | The expressions in the options of the filters |
 | `avutil/crc` | The cyclic redundancy checks |
 | `internal/pixels` | The parts that picture filters have in common: rows, fields, tables of values, and lists of formats |
+| `internal/scaling` | The options for the size and the colors that the filters for scaling have in common, in the core module and in the modules for devices |
 | `internal/stillimage` | The first picture of a file, for filter options that name an image file |
 | `internal/bitio` | Readers and writers for single bits, tables for variable-length codes, and Golomb codes |
 | `internal/inflate`, `internal/lzw`, `internal/snappy` | Decoders for data that is compressed with Deflate, LZW or Snappy. They write directly to a picture, and they keep the correct part of damaged data as FFmpeg does |
@@ -274,6 +276,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands, with the core module only |
 | `gpl/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the modules `gpl`, `x264` and `gpu/nvidia` |
 | `gpl3/cmd/ffmpeg` | The same command with the module `gpl3` |
+| `atmos/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `atmos` |
 | `gpu/nvidia/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `gpu/nvidia` |
 | `internal/codectest` | Functions that encode and decode in the tests of the audio codecs, and comparisons with lists of results from FFmpeg |
 | `internal/picturetest` | Functions that compare the decoders of pictures with FFmpeg. The pictures are in a ZIP archive |
@@ -470,7 +473,7 @@ To add a transition to the filter `xfade`, write its name in `transitionNames`. 
 
 ### The command
 
-The code is in `internal/ffmpeg`. Three commands use it, and the only difference is the list of modules that they import. `cmd/ffmpeg` has the licence LGPL, `gpl/cmd/ffmpeg` has version 2 or later of the GPL, and `gpl3/cmd/ffmpeg` has version 3 or later. To make a command with other components, import their packages and call `ffmpeg.Main`.
+The code is in `internal/ffmpeg`. Several commands use it, and the only difference is the list of modules that they import. `cmd/ffmpeg` has the licence LGPL, `gpl/cmd/ffmpeg` has the licence GPL, version 2 or later, `gpl3/cmd/ffmpeg` has the licence GPL, version 3 or later, and `atmos/cmd/ffmpeg` has the licence LGPL 3. To make a command with other components, import their packages and call `ffmpeg.Main`.
 
 If a program has an encoder for H.264, the muxers for MP4, MOV, PSP and Matroska select H.264 as the usual codec. If not, they select MPEG-4. This is the same as in FFmpeg. Refer to `PreferredVideoCodec` in `avformat.MuxerDescriptor`.
 
@@ -613,6 +616,8 @@ A `swscale.Context` converts one frame at a time. It keeps its filters and table
 - **Direct conversions** keep the size. Each one implements `step`. `unscaled.go` selects the first one that supports the two formats. For example, `mover` moves components without a calculation, and `fastRGB` changes YUV to RGB with tables.
 - **The scaler** changes the size, and it does all conversions that have no direct method. A reader changes a row of the source to luma, chroma and alpha. The horizontal filter changes the width. A writer then mixes the rows with the vertical filter and writes the output format.
 
+A filter for a graphics card can use the same weights as the scaler. `Options.NewFilters` calculates them.
+
 The scaler divides the output into slices and uses one goroutine for each slice. The number of goroutines does not change the output.
 
 If the color primaries or the transfer function change, `color_map.go` makes one more step. An example is HDR to SDR. The step calculates a table with the output color for 65 values of each of red, green and blue. For all other colors, it uses the four nearest entries. The table depends on the option `intent`:
@@ -670,15 +675,28 @@ The module `gpu/nvidia` is the example for a graphics card.
 
 ## Acceleration levels
 
-| Level | How to select it |
+| Level | When the program has it |
 | --- | --- |
-| Assembly | The build tag `ffasm`, together with `GOEXPERIMENT=simd`. Only for amd64 processors with AVX2 and for arm64 processors |
-| Go vector package | `GOEXPERIMENT=simd`. The Makefile and CI set this variable |
-| Plain Go | Automatic, if the build or the processor does not support the vector code |
+| Assembly | Always, on amd64 and arm64. The build tag `purego` removes it |
+| Go vector package | If the build uses `GOEXPERIMENT=simd`, on amd64, arm64 and WebAssembly. The Makefile and CI set this variable |
+| Plain Go | Always |
 
-Go 1.27 enables its vector package only when `GOEXPERIMENT=simd` is set. If your program imports this library, set the variable in your own build. Without it, the library still operates, but it uses the slower plain Go code.
+The program selects the fastest level for each function when it starts. On amd64, the first two levels need a processor with AVX2. Thus a program operates on all processors, and you do not have to select a level.
 
-With `make ASM=1` or `go build -tags ffasm`, a program also contains assembly code. The MPEG video encoders, the VP9 decoder, the H.264 decoder, the HEVC decoder, the AV1 decoder and the picture scaler use it for some functions. CI tests this level on amd64 and on arm64.
+Go 1.27 enables its vector package only when `GOEXPERIMENT=simd` is set. A module cannot set this variable, thus a usual `go build` or `go install` makes a program without the vector code. If your program imports this library, set the variable in your own build. To set it for all your Go programs, use `go env -w GOEXPERIMENT=simd`.
+
+The MPEG video encoders, the VP9 decoder, the H.264 decoder, the HEVC decoder, the AV1 decoder and the picture scaler have assembly for some functions. The other parts, such as the filters and the sound codecs, have only vector code.
+
+This table shows the processor time to decode a video, in seconds, on a 2.1 GHz Intel Xeon with one thread.
+
+| Build | H.264, 720p, 100 frames | VP9, 1080p, 50 frames |
+| --- | ---: | ---: |
+| `GOEXPERIMENT=simd go build`, or `make` | 4.9 | 0.8 |
+| `GOEXPERIMENT=simd go build -tags purego`, or `make ASM=0` | 6.8 | 1.0 |
+| `go build` | 7.0 | 1.0 |
+| `go build -tags purego` | 12.2 | 4.5 |
+
+CI tests the first three builds on amd64 and on arm64.
 
 No package of this project uses cgo in the usual build, and CI checks this. The build tag `ffplugins`, together with `CGO_ENABLED=1`, adds the parts that load C libraries of other projects. `make PLUGINS=1` sets both. Only the effect `ladspa` of the [SoX port](sox/DETAILS.md#plugins) uses this tag. It is not an acceleration level, and you can use it with each level.
 
@@ -686,8 +704,8 @@ No package of this project uses cgo in the usual build, and CI checks this. The 
 
 1. Write the plain Go function first. Make sure that it agrees with the C version.
 2. Put it in a table from `internal/kernel`.
-3. Write the vector function in a file `*_vector.go` with the build constraint `goexperiment.simd`. If it uses `internal/vec`, the constraint is `goexperiment.simd && (amd64 || arm64)`. Add it to the table from an `init` function.
-4. Use the portable `simd` package if it has the necessary operations. Then one function operates on amd64 and arm64. If it does not, use `internal/vec`, which also operates on both. Do not use `simd/archsimd` in new code, because it is different for each type of processor.
+3. Write the vector function in a file `*_vector.go` with the build constraint `goexperiment.simd`. If it uses `internal/vec`, the constraint is `goexperiment.simd && (amd64 || arm64 || wasm)`. Add it to the table from an `init` function.
+4. Use the portable `simd` package if it has the necessary operations. Then one function operates on all types of processors. If it does not, use `internal/vec`, which operates on amd64, arm64 and WebAssembly. Do not use `simd/archsimd` in new code, because it is different for each type of processor.
 5. Test and measure all versions with the `All` method of the table. For functions on blocks of pixels, `internal/kerneltest` does this.
 
 These rules prevent slow vector code on amd64:
@@ -698,27 +716,46 @@ These rules prevent slow vector code on amd64:
 - Use `pixels.View` to read and write the rows of a block. It examines the size of the block one time. A slice needs a check for each row.
 - If a function with 256-bit vectors returns a number, put the calculation in an inner function with `//go:noinline`. If you do not, the compiler can move vector instructions after `ClearUpperHalves`.
 
-### Vectors for amd64 and arm64
+### Vectors for amd64, arm64 and WebAssembly
 
-`internal/vec` has one set of vector types with 128 and 256 bits. On amd64, they are the types of `simd/archsimd`. On arm64, a type with 256 bits contains two NEON vectors, and the methods have the names and the results of the amd64 methods. Thus the vector functions of the codecs, the filters and the scaler have one source for the two types of processors. The versions have the names `avx` and `avx2` on amd64, and `neon` on arm64. The versions `fma3` are only for amd64, because they round as the x86 assembly code of FFmpeg does.
+`internal/vec` has one set of vector types with 128 and 256 bits. On amd64, they are the types of `simd/archsimd`. On arm64 and WebAssembly, a type with 256 bits contains two vectors with 128 bits, and the methods have the names and the results of the amd64 methods. Thus the vector functions of the codecs, the filters and the scaler have one source for all types of processors. The versions have the names `avx` and `avx2` on amd64, `neon` on arm64 and `wasm` on WebAssembly. The versions `fma3` are only for amd64, because they round as the x86 assembly code of FFmpeg does.
 
-- If a method is not in `vec_arm64.go`, add it there. `vec_test.go` compares the methods that are difficult to make on arm64 with plain calculations.
+- If a method is not in `vec_arm64.go` or `vec_wasm.go`, add it there. `vec_test.go` compares the methods that are difficult to make on these processors with plain calculations.
 - One file of each package that uses `internal/vec` must have a blank import of `simd/archsimd`. The compiler inlines a method only if the package imports the package of the method. Without the import, the vector code is much slower. A test finds packages without it.
-- Two results are different on the two types of processors. `ConvertToInt32` gives the smallest integer on amd64 if a number is too large, and the nearest integer on arm64. If a value is not a number, `Max` and `Min` give one of their two values on amd64, and always the second one on arm64.
+- Two results are different on amd64. `ConvertToInt32` gives the smallest integer on amd64 if a number is too large, and the nearest integer on the other processors. If a value is not a number, `Max` and `Min` give one of their two values on amd64, and always the second one on the other processors.
+
+### WebAssembly
+
+The project builds for `GOOS=js` (browsers and Node.js) and for `GOOS=wasip1` (servers). Set `GOARCH=wasm`. With `GOEXPERIMENT=simd`, the program uses the 128-bit vectors of WebAssembly. All current browsers support them. There is no assembly level.
+
+This table shows the approximate time of the full command in Node.js 22, in seconds, on one core of a 2.1 GHz Intel Xeon. Each time includes 0.8 seconds, in which Node.js reads and compiles the program.
+
+| Command | Vector code | Plain Go |
+| --- | ---: | ---: |
+| Decode 50 frames of VP9, 1080p | 4.5 | 12.6 |
+| Decode 60 frames of H.264, 720p | 2.9 | 3.5 |
+| Encode 40 frames with `mpeg4`, 720p | 2.4 | 3.4 |
+| Change the size of 40 frames, 1280x720 to 1920x1080 | 2.4 | 4.5 |
+
+These properties of WebAssembly change the methods in `vec_wasm.go`:
+
+- A shift has one count for all elements of a vector.
+- Go 1.27 has only one operation that moves elements, `LookupOrZero`. It needs a vector with the positions. Shifts and additions of wider elements are frequently faster.
+- A call puts the vectors in memory. Keep a method small, because the compiler inlines only small functions.
 
 ### Add an assembly function
 
 Write assembly only if a benchmark of the full command shows that the vector code is too slow.
 
-1. Put the assembly in `*_asm_amd64.s` and `*_asm_arm64.s`, with the build constraint `ffasm && goexperiment.simd`. Write the name of the FFmpeg file at its start. Make sure that the license of this file is the LGPL. Some files are only for the GPL.
-2. Declare the functions in `*_asm.go`, which the two types of processors share, and write a Go function that examines the sizes. The assembly does not examine them. If a function is only for one type of processor, use `*_asm_amd64.go`.
-3. Add the functions to the tables in a function such as `addAssembly`. The `init` function of the vector code calls it last, thus the assembly becomes the best version. A second file with an empty `addAssembly` is for programs without assembly.
+1. Put the assembly in `*_asm_amd64.s` and `*_asm_arm64.s`, with the build constraint `!purego`. Write the name of the FFmpeg file at its start. Make sure that the license of this file is the LGPL. Some files are only for the GPL.
+2. Declare the functions in `*_asm.go` with the constraint `!purego && (amd64 || arm64)`, which the two types of processors share, and write a Go function that examines the sizes. The assembly does not examine them. If a function is only for one type of processor, use `*_asm_amd64.go`.
+3. Add the functions to the tables in a function such as `addAssembly`. The `init` function of the vector code calls it last, thus the assembly becomes the best version. The file `*_noasm.go` has an empty `addAssembly` for programs without assembly. The file `*_asmonly.go` has the `init` function for programs without vector code. Thus the assembly functions must not use `internal/vec`. Get the support of the processor from `internal/cpu`.
 4. On amd64, end each function with `VZEROUPPER`. The Go code that calls it has SSE instructions.
 5. Put all macros before the first function. If you do not, `go vet` reports errors that are not correct. A `TEXT` line cannot be in a macro.
 6. If a function gets a pointer to a local variable, call the assembly directly and use `//go:noescape`. A call through a variable puts the local variable on the heap. This made the trial for H.264 slower. For the same reason, a function in a table must not have pointers to small local variables as parameters. Use values.
 7. Two packages cannot share the macros of an assembly file. If two packages need the same assembly, put it in one package and export a Go function. For example, `internal/mocomp` has the interpolation for the AV1 decoder and the HEVC decoder.
 8. The assembler of Go does not have all NEON instructions. For example, it does not have `UABD` and `SQRSHRUN`. Write a macro that makes the instruction with `WORD` from the numbers of the registers. `llvm-mc --triple=aarch64 --show-encoding` shows the correct number.
-9. To test the arm64 code on an amd64 computer, build the test with `GOARCH=arm64 go test -tags ffasm -c`, and run it with `qemu-aarch64-static`. Do not use this to measure the speed.
+9. To test the arm64 code on an amd64 computer, build the test with `GOARCH=arm64 go test -c`, and run it with `qemu-aarch64-static`. Do not use this to measure the speed.
 
 `avutil/adler32` is a complete example of vector code. These are the median speeds of three methods for one CIF video frame of 152,064 bytes. The test used Go 1.27.5 on one core of a 2.1 GHz Intel Xeon with AVX-512.
 

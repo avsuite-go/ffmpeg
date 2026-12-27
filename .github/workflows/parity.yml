@@ -30,7 +30,7 @@ jobs:
           ref: main
       - uses: ./.github/actions/setup
         with:
-          level: simd
+          level: default
       - name: Write the report
         run: |
           go run ./tools/cmd/parity summary > "$RUNNER_TEMP/README.md"

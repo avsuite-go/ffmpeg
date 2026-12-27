@@ -12,13 +12,13 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-//go:build ffasm && goexperiment.simd && (amd64 || arm64)
+//go:build !purego && (amd64 || arm64)
 
 package mpegenc
 
 import (
 	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/ffmpeg/internal/cpu"
 )
 
 // quantizeAllAsm is [quantizeAll] in assembly.
@@ -28,7 +28,7 @@ func quantizeAllAsm(b *block, factors *[64]int32, bias int64, ranks *[64]uint8) 
 
 // addAssembly adds the assembly code to the tables of functions.
 func addAssembly() {
-	ok := vec.HasAVX2()
+	ok := cpu.HasAssembly()
 	for size := range halfSADs {
 		for position := range halfSADs[size] {
 			halfSADs[size][position].Add("asm", blocks.SADAssembly(size, position), ok)

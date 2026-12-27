@@ -15,7 +15,7 @@
 
 // Ported to Go from common/pixel.c and common/mc.c in x264 core 165, commit b35605ac.
 
-//go:build goexperiment.simd && (amd64 || arm64)
+//go:build goexperiment.simd && (amd64 || arm64 || wasm)
 
 package x264
 

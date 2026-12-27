@@ -5,7 +5,7 @@
 
 // The method is from src/arm/64/cdef_tmpl.S in dav1d 1.x.
 
-//go:build ffasm && goexperiment.simd
+//go:build !purego
 
 #include "textflag.h"
 

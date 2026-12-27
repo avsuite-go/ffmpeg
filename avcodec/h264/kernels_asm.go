@@ -12,14 +12,14 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-//go:build ffasm && goexperiment.simd && (amd64 || arm64)
+//go:build !purego && (amd64 || arm64)
 
 package h264
 
 import (
 	"unsafe"
 
-	"github.com/avsuite-go/ffmpeg/internal/vec"
+	"github.com/avsuite-go/ffmpeg/internal/cpu"
 )
 
 // The functions for motion have the same parameters:
@@ -100,6 +100,7 @@ func chromaBetweenColumns(pix *uint8, stride int, l *limits)
 
 // addAssembly adds the assembly code to the table of functions.
 func addAssembly() {
+	weigh := byteKernels.Best.weigh // There is no assembly for it.
 	byteKernels.Add("asm", kernels[uint8]{
 		halfHorizontal: halfHorizontalAsm,
 		halfVertical:   halfVerticalAsm,
@@ -112,8 +113,8 @@ func addAssembly() {
 		addTransform4:  addTransform4x4Asm,
 		addTransform8:  addTransform8x8Asm,
 		addMean:        addMeanBlockAsm,
-		weigh:          weighBlockAVX2,
-	}, vec.HasAVX2())
+		weigh:          weigh,
+	}, cpu.HasAssembly())
 }
 
 // first examines the size of a block and returns the address of its first sample.

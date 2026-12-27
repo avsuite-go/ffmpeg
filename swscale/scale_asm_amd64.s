@@ -15,7 +15,7 @@
 
 // The algorithms come from libswscale/x86/scale_avx2.asm and output.asm in FFmpeg 9.1.
 
-//go:build ffasm && goexperiment.simd
+//go:build !purego
 
 #include "textflag.h"
 

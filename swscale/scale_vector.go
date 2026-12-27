@@ -15,7 +15,7 @@
 
 // The functions in this file replace functions that come from libswscale in FFmpeg 9.1.
 
-//go:build goexperiment.simd && (amd64 || arm64)
+//go:build goexperiment.simd && (amd64 || arm64 || wasm)
 
 package swscale
 
@@ -288,16 +288,6 @@ func storeWords(dst []int16, v vec.Int32x4) {
 	binary.NativeEndian.PutUint64(avutil.Bytes(dst[:4]), v.SaturateToInt16Concat(v).AsUint64x2().GetElem(0))
 }
 
-// scaleRemainder calculates the samples at the end of a row.
-//
-// Parameters:
-//   - dst, src, bank, shift: refer to [scaleLine].
-//   - done: the number of samples that are ready.
-func scaleRemainder[S sample](dst []int16, src []S, bank *filterBank, shift, done int) {
-	rest := filterBank{size: bank.size, coefficients: bank.coefficients[done*bank.size:], positions: bank.positions[done:]}
-	scaleLine(dst[done:], src, &rest, shift)
-}
-
 // mixWordsAVX2 is [mix] with vectors.
 //
 // Parameters: refer to [mix].
@@ -321,19 +311,6 @@ func mixWordsAVX2(dst []int32, lines [][]int16, filter []int16, bias *[8]int32, 
 	}
 	vec.ClearUpperHalves()
 	mixPlain(dst[width:], rowsFrom(lines, width), filter, bias, shift)
-}
-
-// rowsFrom returns the parts of rows from a position.
-//
-// Parameters:
-//   - lines: the rows.
-//   - x: the position.
-func rowsFrom(lines [][]int16, x int) [][]int16 {
-	rest := make([][]int16, len(lines))
-	for i := range rest {
-		rest[i] = lines[i][x:]
-	}
-	return rest
 }
 
 // mixBytesAVX2 is [mixBytesPlain] with vectors.

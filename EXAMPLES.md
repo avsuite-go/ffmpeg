@@ -134,6 +134,22 @@ Change the music of a Commodore 64 game to a sound:
 ./ffmpeg-gpl -song_duration 60 -i game.sid game.flac
 ```
 
+## Commands that need the Dolby Atmos part
+
+Get the source code, and build the command that includes the [Dolby Atmos part](atmos/README.md):
+
+```
+git clone https://github.com/avsuite-go/ffmpeg
+cd ffmpeg
+GOEXPERIMENT=simd go build -o ffmpeg-atmos ./atmos/cmd/ffmpeg
+```
+
+Convert the Dolby Atmos sound of a film for a 5.1.4 set of loudspeakers. Use `truehd_atmos` for a Blu-ray disc, and `eac3_atmos` for Dolby Digital Plus:
+
+```
+./ffmpeg-atmos -c:a truehd_atmos -i film.mkv -map 0:a:0 -af atmosrender=5.1.4 film.wav
+```
+
 ## Read Dolby AC-4 sound
 
 Some recordings of television and streaming services have this sound. It needs a different command, because its licence is version 3 of the GPL. Get the source code, and build the command:

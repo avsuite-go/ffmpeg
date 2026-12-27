@@ -69,7 +69,7 @@ func run(packages []string, out io.Writer) error {
 	if len(packages) == 0 {
 		return errors.New("give one package or more")
 	}
-	list, err := command(append([]string{"list", "-tags", "ffasm", "-export", "-f",
+	list, err := command(append([]string{"list", "-export", "-f",
 		`{{.ImportPath}} {{.Dir}} {{.Export}} {{join .GoFiles ","}} {{join .SFiles " "}}`}, packages...)...)
 	if err != nil {
 		return err

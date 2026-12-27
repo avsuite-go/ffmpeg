@@ -16,7 +16,7 @@
 
 // Ported to Go from libavcodec/hpeldsp.c and libavcodec/qpeldsp.c in FFmpeg 9.1.
 
-//go:build goexperiment.simd && (amd64 || arm64)
+//go:build goexperiment.simd && (amd64 || arm64 || wasm)
 
 package blocks
 
@@ -102,41 +102,6 @@ func lowpassWords(v *[8]vec.Int16x16, round vec.Int16x16) vec.Uint8x16 {
 	sum = sum.Add(v[1].Add(v[6]).Mul(vec.BroadcastInt16x16(3))).Sub(v[0].Add(v[7]))
 	return pixels.LimitToBytes(sum.Add(round).ShiftAllRight(5))
 }
-
-// rowOrder has the positions of the pixels for one pair of factors in [lowpassRowsAVX2]. Each half of a vector makes eight
-// results. The first half contains the pixels from the start of the row, and the second half those from orderShift.
-type rowOrder [4][32]int8
-
-// orderShift is the distance between the pixels in the two halves of a vector.
-const orderShift = 1
-
-// newRowOrder calculates the positions. The filter uses a mirror of the row for the pixels that are not in it.
-//
-// Parameters:
-//   - width: the number of columns, 16 or 8.
-func newRowOrder(width int) (order rowOrder) {
-	mirror := func(x int) int8 {
-		if x < 0 {
-			x = -1 - x
-		} else if x > width {
-			x = 2*width + 1 - x
-		}
-		return int8(x)
-	}
-	for i := range width {
-		shift := int8(0)
-		if i >= 8 {
-			shift = orderShift
-		}
-		for pair := range order {
-			order[pair][2*i], order[pair][2*i+1] = mirror(i-3+2*pair)-shift, mirror(i-2+2*pair)-shift
-		}
-	}
-	return order
-}
-
-// rowOrders has the positions for blocks with 16 and 8 columns.
-var rowOrders = [Sizes]rowOrder{newRowOrder(16), newRowOrder(8)}
 
 // lowpassRowsAVX2 is [lowpassRows] with vectors.
 //
