@@ -63,3 +63,15 @@ jobs:
           reference: "false"
           sox-reference: ${{ runner.os == 'Linux' }} # The script for the C version is only for Linux.
           x264-reference: "false"
+
+  browser:
+    name: Test in a browser
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          level: simd
+      - uses: ./.github/actions/browser
+        with:
+          packages: ./gpu/browser/...

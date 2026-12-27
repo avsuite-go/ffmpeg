@@ -142,10 +142,18 @@ func generate(source, header string) ([]byte, error) {
 		return nil, fmt.Errorf("pixfmt.h does not have these formats: %v", names)
 	}
 
-	text := notice + "// The pixel formats of FFmpeg.\nconst (\n_ PixelFormat = iota // The value of PixelNone.\n" + constants.String() + ")\n\n" +
+	constants.WriteString(browserConstant)
+	rows.WriteString(browserRow)
+	text := notice + "// The pixel formats of FFmpeg, and the format of the port for browsers.\nconst (\n_ PixelFormat = iota // The value of PixelNone.\n" + constants.String() + ")\n\n" +
 		"// pixelDescriptors describes each pixel format.\nvar pixelDescriptors = [...]PixelDescriptor{\n" + rows.String() + "}\n"
 	return format.Source([]byte(text))
 }
+
+// browserConstant and browserRow describe the format of the frames in a browser. FFmpeg does not have this format.
+const (
+	browserConstant = "PixelFormatWEBCODECS // webcodecs\n"
+	browserRow      = "PixelFormatWEBCODECS: {\"webcodecs\", \"\", 0, 0, 0, PixelHardware, [4]PixelComponent{}},\n"
+)
 
 // notice is the start of the generated file.
 const notice = `// pixel format descriptor
