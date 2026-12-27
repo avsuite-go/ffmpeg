@@ -25,12 +25,14 @@ ffmpeg-go converts, streams and examines video and audio. It is a port of [FFmpe
 You can use the project now, but it is not complete. More than two thirds of the parts of FFmpeg are ready, and the [parity report](parity/README.md) shows each one.
 
 - **Correct:** the tests compare the results with those of FFmpeg.
-- **Slower for video:** most video work takes approximately two to three times as long as with FFmpeg.
+- **Slower for video:** most video work takes approximately two to three times as long as with FFmpeg. The [speed dashboard](speed/README.md) compares the two programs.
 - **Not ready:** some rare video formats cannot be read yet. AV1, HEVC and VP9 video can be written only with a graphics card or a web browser.
 
 ## Try it
 
-Install [Go](https://go.dev/dl) 1.27 or later, and then install the commands:
+Download the [nightly release](https://github.com/avsuite-go/ffmpeg/releases/tag/nightly) for Linux, Windows or macOS, and unpack it. It has the newest version that passed all tests. The files with `gpl` in their names can also write H.264 video.
+
+Or install [Go](https://go.dev/dl) 1.27 or later, and then install the commands:
 
 ```
 GOEXPERIMENT=simd go install github.com/avsuite-go/ffmpeg/cmd/ffmpeg@latest

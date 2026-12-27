@@ -1,0 +1,24 @@
+name: Publish a nightly release
+description: 'Replace the files and the tag of the release "nightly". The job needs the permission "contents: write".'
+inputs:
+  directory:
+    description: The directory with the files.
+    default: dist
+  commit:
+    description: The commit that the files come from.
+    required: true
+  notes:
+    description: The first part of the release notes, in Markdown.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        SCRIPT: ${{ github.action_path }}/publish.sh
+        DIRECTORY: ${{ inputs.directory }}
+        COMMIT: ${{ inputs.commit }}
+        NOTES: ${{ inputs.notes }}
+      run: |
+        "$SCRIPT" "$DIRECTORY" "$COMMIT" "$NOTES"
