@@ -39,11 +39,27 @@ type roqCell struct {
 // pixels, and a codebook with groups of four cells. A block is a copy from the last picture, or it comes from a codebook.
 type roq struct {
 	picture.Base
-	current []byte // The three planes of the current picture. They have the same size.
-	last    []byte // The planes of the last picture.
-	count   int    // The number of pictures, but not more than 2.
-	cells   [256]roqCell
-	groups  [256][roqSmall]byte
+	roqPictures
+	count  int // The number of pictures, but not more than 2.
+	cells  [256]roqCell
+	groups [256][roqSmall]byte
+}
+
+// roqPictures has the last two pictures. The decoder and the encoder use it. A block that does not change stays as it is in the picture
+// before the last one, because the two pictures exchange their memory.
+type roqPictures struct {
+	width, height int
+	current       []byte // The three planes of the current picture. They have the same size.
+	last          []byte // The planes of the last picture.
+}
+
+// newRoqPictures returns two pictures in which all values are zero.
+//
+// Parameters:
+//   - width, height: the size.
+func newRoqPictures(width, height int) roqPictures {
+	size := 3 * width * height
+	return roqPictures{width: width, height: height, current: make([]byte, size), last: make([]byte, size)}
 }
 
 // roqCommands reads the commands. Each command has two bits.
@@ -59,11 +75,9 @@ func init() {
 		if stream.Width%16 != 0 || stream.Height%16 != 0 {
 			return nil, picture.Unsupported("size that is not a multiple of 16")
 		}
-		d := &roq{Base: picture.NewBase(stream)}
+		d := &roq{Base: picture.NewBase(stream), roqPictures: newRoqPictures(stream.Width, stream.Height)}
 		d.Stream.PixelFormat = avutil.PixelFormatYUVJ444P
 		d.Stream.Color.Range = avutil.RangeFull
-		size := 3 * stream.Width * stream.Height
-		d.current, d.last = make([]byte, size), make([]byte, size)
 		return d, nil
 	})
 }
@@ -173,7 +187,9 @@ func (d *roq) readBlock(c *roqCommands, x, y, size, vector int) bool {
 	case keep:
 	case move:
 		v := int(c.Byte())
-		d.copyBlock(x, y, 8-v>>4-int(int8(vector>>8)), 8-v&15-int(int8(vector)), size)
+		if d.count >= 2 {
+			d.copyBlock(x, y, 8-v>>4-int(int8(vector>>8)), 8-v&15-int(int8(vector)), size)
+		}
 	case group:
 		for i, cell := range d.groups[c.Byte()] {
 			d.paint(x+i&1*half, y+i>>1*half, half/2, &d.cells[cell])
@@ -190,22 +206,21 @@ func (d *roq) readBlock(c *roqCommands, x, y, size, vector int) bool {
 	return true
 }
 
-// copyBlock copies a block from the last picture.
+// copyBlock copies a block from the last picture. It does nothing if the source is not completely in the picture.
 //
 // Parameters:
 //   - x, y: the position.
 //   - moveX, moveY: the vector.
 //   - size: the number of rows and columns.
-func (d *roq) copyBlock(x, y, moveX, moveY, size int) {
-	width, height := d.Stream.Width, d.Stream.Height
+func (p *roqPictures) copyBlock(x, y, moveX, moveY, size int) {
 	fromX, fromY := x+moveX, y+moveY
-	if fromX < 0 || fromX > width-size || fromY < 0 || fromY > height-size || d.count < 2 {
+	if fromX < 0 || fromX > p.width-size || fromY < 0 || fromY > p.height-size {
 		return
 	}
 	for plane := range 3 {
 		for i := range size {
-			row := (plane*height + i) * width
-			copy(d.current[row+y*width+x:][:size], d.last[row+fromY*width+fromX:])
+			row := (plane*p.height + i) * p.width
+			copy(p.current[row+y*p.width+x:][:size], p.last[row+fromY*p.width+fromX:])
 		}
 	}
 }
@@ -216,15 +231,14 @@ func (d *roq) copyBlock(x, y, moveX, moveY, size int) {
 //   - x, y: the position.
 //   - scale: the number of rows and columns for each pixel of the cell.
 //   - cell: the cell.
-func (d *roq) paint(x, y, scale int, cell *roqCell) {
-	width := d.Stream.Width
-	size := width * d.Stream.Height
+func (p *roqPictures) paint(x, y, scale int, cell *roqCell) {
+	size := p.width * p.height
 	for i := range 2 * scale {
-		at := (y+i)*width + x
+		at := (y+i)*p.width + x
 		luma := cell.luma[i/scale*2:]
-		fill(d.current[at:][:scale], luma[0])
-		fill(d.current[at+scale:][:scale], luma[1])
-		fill(d.current[size+at:][:2*scale], cell.chroma[0])
-		fill(d.current[2*size+at:][:2*scale], cell.chroma[1])
+		fill(p.current[at:][:scale], luma[0])
+		fill(p.current[at+scale:][:scale], luma[1])
+		fill(p.current[size+at:][:2*scale], cell.chroma[0])
+		fill(p.current[2*size+at:][:2*scale], cell.chroma[1])
 	}
 }

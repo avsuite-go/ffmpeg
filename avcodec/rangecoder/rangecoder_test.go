@@ -67,3 +67,32 @@ func TestDecisions(t *testing.T) {
 		t.Fatal("the bytes are different")
 	}
 }
+
+// TestFork writes two versions of each number, and keeps one of them.
+func TestFork(t *testing.T) {
+	random := rand.New(rand.NewPCG(5, 6))
+	var plain, forked, trial, other Encoder
+	plain.Reset(nil)
+	forked.Reset(nil)
+	plainStates, states := NewStates(), NewStates()
+	for range 10000 {
+		v, unused := int32(random.Uint32())>>random.IntN(32), int32(random.Uint32())
+		plain.Number(&plainStates, v, true)
+
+		position := forked.Len()
+		trial.Fork(&forked)
+		other.Fork(&forked)
+		trialStates, otherStates := states, states
+		other.Number(&otherStates, unused, true)
+		trial.Number(&trialStates, v, true)
+		forked.Number(&otherStates, unused, true) // The encoder must forget this number.
+		forked.Join(position, &trial)
+		states = trialStates
+		if plain.Bits() != forked.Bits() {
+			t.Fatalf("the encoder has %d bits, want %d", forked.Bits(), plain.Bits())
+		}
+	}
+	if a, b := plain.Finish(false), forked.Finish(false); string(a) != string(b) {
+		t.Fatal("the bytes are different")
+	}
+}

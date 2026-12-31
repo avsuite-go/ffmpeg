@@ -49,7 +49,7 @@ const (
 // effort tells how much time the search for a match uses.
 type effort struct {
 	good, lazy, nice, chain int
-	compress                func(w *Writer, finish bool)
+	compress                func(w *Writer, mode mode)
 }
 
 // efforts has the values for each compression level.
@@ -65,6 +65,16 @@ var efforts = [10]effort{
 	{32, 128, 258, 1024, (*Writer).compressSlow},
 	{32, 258, 258, 4096, (*Writer).compressSlow},
 }
+
+// mode tells what a writer does after the last byte of the input.
+type mode uint8
+
+// These are the modes.
+const (
+	keep   mode = iota // Keep bytes in the window until there is more input.
+	sync               // Write all bytes, but do not end the stream.
+	finish             // Write all bytes and end the stream.
+)
 
 // Writer compresses one stream after the other. Make it with [NewWriter].
 type Writer struct {
@@ -125,19 +135,45 @@ func (w *Writer) Write(data []byte) {
 	w.input = data
 	w.begin()
 	if w.level == 0 {
-		w.store(false)
+		w.store(keep)
 		return
 	}
-	w.effort.compress(w, false)
+	w.effort.compress(w, keep)
+}
+
+// Sync compresses data and then writes all bytes that wait. Thus a decoder can read all data until now. The next data can use
+// matches in the data before it.
+//
+// Parameters:
+//   - data: the data.
+func (w *Writer) Sync(data []byte) {
+	w.input = data
+	w.begin()
+	if w.level == 0 {
+		w.store(sync)
+	} else {
+		w.effort.compress(w, sync)
+	}
+	w.symbols.writeEmptyBlock()
+	w.put(w.symbols.take())
+	if len(w.out) > 0 {
+		w.flush()
+	}
+}
+
+// Reset starts a new stream without the end of the last one.
+func (w *Writer) Reset() {
+	w.out = w.out[:0]
+	w.reset()
 }
 
 // Finish writes the end of the stream. Then the compressor is ready for a new stream.
 func (w *Writer) Finish() {
 	w.begin()
 	if w.level == 0 {
-		w.store(true)
+		w.store(finish)
 	} else {
-		w.effort.compress(w, true)
+		w.effort.compress(w, finish)
 	}
 	w.put(binary.BigEndian.AppendUint32(nil, w.sum.Sum32()))
 	if len(w.out) > 0 {
@@ -192,18 +228,41 @@ func (w *Writer) flush() {
 	w.out = w.out[:0]
 }
 
+// Packer is a [Writer] that keeps its output in memory.
+type Packer struct {
+	*Writer
+	Out []byte // The output. The methods of the writer add to it.
+}
+
+// NewPacker makes a compressor that keeps its output.
+//
+// Parameters:
+//   - level: refer to [NewWriter].
+//   - room: the size of the memory that the C version has for the output. With the level 0, the output depends on it.
+func NewPacker(level, room int) *Packer {
+	p := new(Packer)
+	p.Writer = NewWriter(level, room, func(part []byte) { p.Out = append(p.Out, part...) })
+	return p
+}
+
+// Append compresses data in one step, adds the result to the output of a caller, and returns it.
+//
+// Parameters:
+//   - dst: the output of the caller.
+//   - data: the data.
+func (p *Packer) Append(dst, data []byte) []byte {
+	p.Out = dst
+	p.input = data
+	p.Finish()
+	return p.Out
+}
+
 // Compress compresses data in one step.
 //
 // Parameters:
 //   - data: the data.
-//   - level: refer to [NewWriter].
-//   - room: the size of the memory that the C version has for the output. With the level 0, the output depends on it.
-func Compress(data []byte, level, room int) (out []byte) {
-	w := NewWriter(level, room, func(part []byte) { out = append(out, part...) })
-	w.input = data
-	w.Finish()
-	return out
-}
+//   - level, room: refer to [NewPacker].
+func Compress(data []byte, level, room int) []byte { return NewPacker(level, room).Append(nil, data) }
 
 // Bound returns the largest size of the output that zlib gives for the size of the data. A program uses it for the size of the
 // memory.
@@ -372,27 +431,32 @@ func (w *Writer) flushBlock(last bool) {
 // refill makes sure that the window has sufficient bytes for a search. The result is false if there is no more work.
 //
 // Parameters:
-//   - finish: there is no more input.
-func (w *Writer) refill(finish bool) bool {
+//   - mode: tells what to do after the last byte.
+func (w *Writer) refill(mode mode) bool {
 	if w.ahead >= leastAhead {
 		return true
 	}
 	w.fill()
-	return w.ahead >= leastAhead || finish && w.ahead > 0
+	return w.ahead >= leastAhead || mode != keep && w.ahead > 0
 }
 
-// end writes the last block.
-func (w *Writer) end() {
+// end writes the block that is not complete.
+//
+// Parameters:
+//   - mode: sync or finish.
+func (w *Writer) end(mode mode) {
 	w.insert = min(w.start, shortestMatch-1)
-	w.flushBlock(true)
+	if mode == finish || len(w.symbols.list) > 0 {
+		w.flushBlock(mode == finish)
+	}
 }
 
 // compressFast uses the first match at each position. This is for the levels 1 to 3.
 //
 // Parameters:
-//   - finish: there is no more input.
-func (w *Writer) compressFast(finish bool) {
-	for w.refill(finish) {
+//   - mode: tells what to do after the last byte.
+func (w *Writer) compressFast(mode mode) {
+	for w.refill(mode) {
 		head := 0
 		if w.ahead >= shortestMatch {
 			head = w.insertAt(w.start)
@@ -424,17 +488,17 @@ func (w *Writer) compressFast(finish bool) {
 			w.flushBlock(false)
 		}
 	}
-	if finish {
-		w.end()
+	if mode != keep {
+		w.end(mode)
 	}
 }
 
 // compressSlow uses a match only if there is no better match at the next position. This is for the levels 4 to 9.
 //
 // Parameters:
-//   - finish: there is no more input.
-func (w *Writer) compressSlow(finish bool) {
-	for w.refill(finish) {
+//   - mode: tells what to do after the last byte.
+func (w *Writer) compressSlow(mode mode) {
+	for w.refill(mode) {
 		head := 0
 		if w.ahead >= shortestMatch {
 			head = w.insertAt(w.start)
@@ -474,11 +538,11 @@ func (w *Writer) compressSlow(finish bool) {
 			w.ahead--
 		}
 	}
-	if finish {
+	if mode != keep {
 		if w.hasLiteral {
 			w.symbols.addLiteral(w.window[w.start-1])
 			w.hasLiteral = false
 		}
-		w.end()
+		w.end(mode)
 	}
 }

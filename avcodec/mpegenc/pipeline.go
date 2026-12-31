@@ -661,11 +661,13 @@ func (e *encoder) setBufferDelay(p *avcodec.Packet) {
 	p.SideData.Set(avcodec.SideCPBProperties, avcodec.PackSideData(avcodec.CodedPicture{Delay: uint64(delay) * 300}))
 }
 
+// statisticsFormat is the format of a line in the statistics.
+const statisticsFormat = "in:%d out:%d type:%d q:%d itex:%d ptex:%d mv:%d misc:%d fcode:%d bcode:%d mc-var:%d var:%d icount:%d hbits:%d;\n"
+
 // writeStatistics makes the line with the results of the picture for the second pass.
 func (e *encoder) writeStatistics() {
 	s := &e.slices[0].statistics
-	e.statisticsLine = fmt.Sprintf("in:%d out:%d type:%d q:%d itex:%d ptex:%d mv:%d misc:%d "+
-		"fcode:%d bcode:%d mc-var:%d var:%d icount:%d hbits:%d;\n",
+	e.statisticsLine = fmt.Sprintf(statisticsFormat,
 		e.current.number, e.current.coded, kindIndex(e.kind), e.current.quality, s.intraBits, s.interBits, s.vectorBits, s.otherBits,
 		e.forwardCode, e.backwardCode, e.differenceSum, e.varianceSum, s.intraCount, e.headerBits)
 }
@@ -903,18 +905,25 @@ func (s *slice) prepareVectors() {
 // findVectors finds the vectors for the macroblocks of the slice.
 func (s *slice) findVectors() {
 	s.motion.diameter = s.options.diameter
-	s.firstLine = true
 	for y := s.startY; y < s.endY; y++ {
-		s.mbY = y
-		for x := range s.mbWidth {
-			s.setPosition(x)
-			if s.kind == avutil.PictureB {
-				s.estimateB()
-			} else {
-				s.estimateInter()
-			}
+		s.findRow(y, y == s.startY)
+	}
+}
+
+// findRow finds the vectors for a row of macroblocks.
+//
+// Parameters:
+//   - y: the row.
+//   - isFirst: the search must not use the vectors of the row above.
+func (s *slice) findRow(y int, isFirst bool) {
+	s.mbY, s.firstLine = y, isFirst
+	for x := range s.mbWidth {
+		s.setPosition(x)
+		if s.kind == avutil.PictureB {
+			s.estimateB()
+		} else {
+			s.estimateInter()
 		}
-		s.firstLine = false
 	}
 }
 

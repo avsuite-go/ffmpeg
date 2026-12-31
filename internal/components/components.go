@@ -15,6 +15,7 @@
 package components
 
 import (
+	_ "github.com/avsuite-go/ffmpeg/avcodec/a64"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/aac"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/ac3"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/adpcm"
@@ -28,6 +29,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/aptx"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/apv"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/ass"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/asv"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/atrac"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/atrac9"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/av1"

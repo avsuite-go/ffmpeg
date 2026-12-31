@@ -208,8 +208,12 @@ func (d *lcl) decompress(data []byte) ([]byte, error) {
 		}
 		return d.buffer[:d.size], nil
 	}
-	if _, err := d.inflate(data, 0, d.size); err != nil {
+	n, err := d.inflate(data, 0, d.size)
+	if err != nil {
 		return nil, err
+	}
+	if isRGB && n < d.size { // The encoder of FFmpeg writes rows without padding.
+		return d.buffer[:max(n, pixels*3)], nil
 	}
 	return complete, nil
 }

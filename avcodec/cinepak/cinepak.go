@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/cinepak.c in FFmpeg 9.1.
 
-// Package cinepak decodes Cinepak video.
+// Package cinepak decodes and encodes Cinepak video.
 package cinepak
 
 import (

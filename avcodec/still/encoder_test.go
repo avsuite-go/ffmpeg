@@ -113,6 +113,9 @@ xwd bgr4_byte 354x202 = de83ea36
 xwd pal8 101x67 = e1ed8d44
 xwd gray 354x202 = 966a9943
 xwd monow 101x67 = c2ad5447
+vbn rgba 352x200 = 59436674
+vbn rgba 100x64 -format dxt1 = f3d84197
+vbn rgb24 100x67 -format raw = 7a843a88
 `
 
 // TestEncoders compares the packets with the checksums and with the C version.

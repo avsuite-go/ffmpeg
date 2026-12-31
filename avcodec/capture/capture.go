@@ -11,6 +11,7 @@
 // Lesser General Public License for more details.
 
 // Package capture decodes the simple lossless codecs of programs that record games, and of programs that edit video.
+// It also encodes ZLIB.
 package capture
 
 import (

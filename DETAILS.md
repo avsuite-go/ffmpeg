@@ -99,8 +99,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/mpegdec` | The decoders for MPEG-4 part 2 and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, and WMV 7 and 8. The interface `format` has the steps that are different for each format |
 | `avcodec/rv34`, `avcodec/rv60` | The decoders for RealVideo 3 and 4, and for RealVideo 6. The package `avcodec/realvideo` has the codes that they have in common. The tests make random streams and compare them with FFmpeg |
 | `avcodec/cavs` | The decoder and the parser for Chinese AVS video (AVS1-P2, Jizhun profile). One filter with a vector version calculates the pixels between two rows and two columns. As in FFmpeg, there is no weighted prediction, and pictures with separate fields use the rules for frames. |
-| `avcodec/dirac` | The decoder and the parser for Dirac and VC-2 (SMPTE ST 2042). It reads the core syntax, the low-delay syntax and the high-quality syntax with 8, 10 or 12 bits. The planes are independent, and the decoder calculates them at the same time. The filters and the wavelet transforms have vector versions. As in FFmpeg, the weights of a reference apply two times to most columns of a block. Pictures with references must have 8 bits |
-| `avcodec/snow` | The decoder for Snow, the wavelet codec of FFmpeg. It reads all chroma formats, lossless pictures, and motion with up to 8 references. The decoder calculates the planes at the same time. The filters and the wavelet transforms have vector versions |
+| `avcodec/dirac` | The decoder and the parser for Dirac and VC-2 (SMPTE ST 2042), and the encoder for VC-2. It reads the core syntax, the low-delay syntax and the high-quality syntax with 8, 10 or 12 bits. The planes are independent, and the decoder calculates them at the same time. The filters and the wavelet transforms have vector versions. As in FFmpeg, the weights of a reference apply two times to most columns of a block. Pictures with references must have 8 bits |
+| `avcodec/snow` | The decoder and the encoder for Snow, the wavelet codec of FFmpeg. The decoder reads all chroma formats, lossless pictures, and motion with up to 8 references. The decoder calculates the planes at the same time. The filters and the wavelet transforms have vector versions |
 | `avcodec/intrax8` | The decoder for the J-pictures of WMV 8 and 9. These are intra pictures with a prediction from the adjacent pixels |
 | `avcodec/vc1` | The decoders for VC-1 and WMV 9, and for the two versions of Windows Media Image, which move and mix pictures. It also has the parser for VC-1. The type `header` has the properties of a picture, and the type `decoder` embeds it. If a picture is damaged, `avcodec/conceal` makes the macroblocks that are absent |
 | `avcodec/mpegtables` | The tables that the encoders and the decoders of the MPEG video family have in common: the variable-length codes, the matrices and the orders of the coefficients |
@@ -116,7 +116,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/ffv1` | The decoder and the encoder for FFV1. They process the slices of a frame at the same time |
 | `avcodec/huffyuv`, `avcodec/utvideo`, `avcodec/magicyuv` | The decoders and the encoders for these lossless codecs. `avcodec/huffyuv` also has the FFmpeg variant, and the decoder for HuffYUV MT. [The picture encoders](#the-picture-encoders) describes the encoders |
 | `avcodec/losslessvideo` | The parts that these three packages have in common: the predictions of a row, tables that find some Huffman codes with one access to memory, and the calculation of the best codes for an encoder |
-| `avcodec/rangecoder` | The range coder of FFV1 |
+| `avcodec/rangecoder` | The range coder of FFV1 and Snow. An encoder can make a copy with `Fork` to examine a decision, and keep the copy with `Join` |
 | `avcodec/lagarith` | The decoder for Lagarith: the range decoder, the predictions and the types of frames |
 | `avcodec/smpte436` | Ancillary data in the form of SMPTE 436M, and the bitstream filters `eia608_to_smpte436m` and `smpte436m_to_eia608` for closed captions |
 | `avcodec/dvbsub` | The parser for DVB subtitles |
@@ -128,15 +128,15 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/timedtext` | The decoders for text subtitles with a layout: EBU STL, Blu-ray text (HDMV TextST), Kate, TTML and USF |
 | `internal/ttml`, `internal/xmltree` | The times in a TTML document, and XML documents in memory |
 | `avcodec/picture` | The parts that decoders and encoders of pictures and of simple video codecs have in common. A decoder gives one function that reads a packet and returns a frame. An encoder implements the interface `Coder`, which makes a packet from a frame |
-| `avcodec/still` | The decoders and encoders for BMP, FITS, HDR, PCX, PIX, QOI, SGI, Sun Raster, Targa, WBMP, XBM, X-Face and XWD pictures. It also has the decoders for DDS, MSP, PGX, Photo CD, PIC, PICT, PSD, PTX, TXD and VBN. The tests make random files and compare them with FFmpeg |
+| `avcodec/still` | The decoders and encoders for BMP, FITS, HDR, PCX, PIX, QOI, SGI, Sun Raster, Targa, VBN, WBMP, XBM, X-Face and XWD pictures. It also has the decoders for DDS, MSP, PGX, Photo CD, PIC, PICT, PSD, PTX and TXD. The tests make random files and compare them with FFmpeg |
 | `avcodec/dpx` | The decoder and the encoder for DPX pictures from film scanners, with all formats that FFmpeg supports |
-| `avcodec/texture` | The decompression of graphics card textures (DXT and RGTC). The decoders for DDS, TXD and VBN use it |
-| `avcodec/dxv` | The decoder for Resolume DXV, which has a second compression for textures: LZF, words with codes, or a finite state entropy decoder with commands for blocks |
+| `avcodec/texture` | The decompression of graphics card textures (DXT and RGTC), and the compression of DXT textures. The codecs for DDS, DXV, TXD and VBN use it |
+| `avcodec/dxv` | The decoder and the encoder for Resolume DXV, which has a second compression for textures: LZF, words with codes, or a finite state entropy decoder with commands for blocks |
 | `avcodec/iff` | The decoder for the IFF files of the Amiga: the pictures ACBM, DEEP, ILBM, PBM, RGB8 and RGBN, and the animations ANIM with the change types 3, 5, 7, 8, D, E, J and L |
-| `avcodec/gamevideo` | The decoders for the videos of old computer games: 4X Movie, Bethesda VID, BFI, Discworld II BMV, C93, Chronomaster DFA, Delphine CIN, DXA, Electronic Arts CMV and TGV, Gremlin GDV, HNM 4, Interplay MVE, Quake II CIN, id RoQ, JV, KMVC, American Laser Games MM, Motion Pixels, PAF, RL2, Tiertex SEQ, 8088flex TMV, IBM UltiMotion, Sierra VMD, Westwood VQA, Wing Commander III and IV, and Psygnosis YOP. Most decoders have one common screen with a palette |
+| `avcodec/gamevideo` | The decoders for the videos of old computer games: 4X Movie, Bethesda VID, BFI, Discworld II BMV, C93, Chronomaster DFA, Delphine CIN, DXA, Electronic Arts CMV and TGV, Gremlin GDV, HNM 4, Interplay MVE, Quake II CIN, id RoQ, JV, KMVC, American Laser Games MM, Motion Pixels, PAF, RL2, Tiertex SEQ, 8088flex TMV, IBM UltiMotion, Sierra VMD, Westwood VQA, Wing Commander III and IV, and Psygnosis YOP. Most decoders have one common screen with a palette. It also has the encoder for RoQ |
 | `avcodec/gamempeg` | The decoders for the game videos that use a part of MPEG-1: Electronic Arts MAD (`eamad`), TGQ (`eatgq`) and TQI (`eatqi`), and Sony PlayStation MDEC (`mdec`) |
 | `avcodec/radvideo` | The video decoders of the RAD Game Tools formats Smacker (`smackvid`) and Bink (`binkvideo`, versions b, f, g, h, i and k) |
-| `avcodec/animation` | The decoders for old animation programs and special devices: Autodesk FLIC, Deluxe Paint Animation, Commodore CDXL, CD+G karaoke discs and the Playdate console |
+| `avcodec/animation` | The decoders for old animation programs and special devices: Autodesk FLIC, Deluxe Paint Animation, Commodore CDXL, CD+G karaoke discs and the Playdate console. It also has the encoder for the Playdate console |
 | `avcodec/cga` | The colors of the first graphics cards for personal computers |
 | `avcodec/pnm` | The decoders and encoders for PBM, PGM, PGMYUV, PPM, PAM, PFM and PHM pictures |
 | `avcodec/png`, `avcodec/gif` | The decoders and the encoders for PNG and APNG, and for GIF. [The picture encoders](#the-picture-encoders) describes the encoders |
@@ -147,18 +147,20 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/jpeg2000` | JPEG 2000 pictures, also with the fast code blocks of part 15 of the standard (HTJ2K). All goroutines decode the code blocks of a picture at the same time. The tests make pictures with random data in the code blocks and compare them with FFmpeg. [The picture encoders](#the-picture-encoders) describes the encoder |
 | `avcodec/jpegls` | The prediction and the codes of JPEG-LS, and the encoder. `avcodec/mjpeg` reads the pictures |
 | `avcodec/pixeldiff` | Comparisons of pixels, with which an encoder selects a prediction or a transform |
-| `avcodec/msrle` | The decoders for Microsoft RLE and Autodesk RLE. BMP pictures also use it |
-| `avcodec/cinepak`, `avcodec/msvideo1` | The decoders for Cinepak and Microsoft Video 1 |
-| `avcodec/quicktime` | The decoders for the simple QuickTime codecs: Animation, Graphics, Video (RPZA) and Planar RGB (8BPS). It also has the encoder for Animation |
-| `avcodec/screen` | The decoders for the simple codecs of programs that record a screen: DOSBox (ZMBV), Camtasia (TSCC), CamStudio, Flash Screen Video 1 and 2, Rsupport, Screenpresso, Mandsoft, Screen Recorder Gold, VMware and WinCAM |
+| `avcodec/msrle` | The decoders for Microsoft RLE and Autodesk RLE, and the encoder for Microsoft RLE. BMP pictures also use it |
+| `avcodec/cinepak`, `avcodec/msvideo1` | The decoders and the encoders for Cinepak and Microsoft Video 1 |
+| `avcodec/asv` | The decoders and the encoders for ASUS V1 and V2, the codecs of old ASUS graphics cards |
+| `avcodec/a64` | The encoders for the pictures of the Commodore 64 |
+| `avcodec/quicktime` | The decoders for the simple QuickTime codecs: Animation, Graphics, Video (RPZA) and Planar RGB (8BPS). It also has the encoders for Animation, Graphics and Video |
+| `avcodec/screen` | The decoders for the simple codecs of programs that record a screen: DOSBox (ZMBV), Camtasia (TSCC), CamStudio, Flash Screen Video 1 and 2, Rsupport, Screenpresso, Mandsoft, Screen Recorder Gold, VMware and WinCAM. It also has the encoders for ZMBV and Flash Screen Video 1 and 2 |
 | `avcodec/speedhq` | The decoder for NewTek SpeedHQ, also with an alpha plane. It decodes the slices at the same time |
 | `avcodec/aic` | The decoder for the Apple Intermediate Codec |
-| `avcodec/capture` | The decoders for simple lossless codecs of programs that record games or edit video: Fraps, Dxtory, LCL (MSZH and ZLIB), ZeroCodec, VBLE, LOCO, YLC, MidiVid Archive and SheerVideo |
-| `avcodec/capturecard` | The decoders for the simple video codecs of old capture cards (Cirrus Logic AccuPak, Auravision, Creative YUV, Miro VideoXL and ATI VCR1) and of Silicon Graphics workstations (RLE and Motion Video Compressor 1 and 2) |
+| `avcodec/capture` | The decoders for simple lossless codecs of programs that record games or edit video: Fraps, Dxtory, LCL (MSZH and ZLIB), ZeroCodec, VBLE, LOCO, YLC, MidiVid Archive and SheerVideo. It also has the encoder for ZLIB |
+| `avcodec/capturecard` | The decoders for the simple video codecs of old capture cards (Cirrus Logic AccuPak, Auravision, Creative YUV, Miro VideoXL and ATI VCR1) and of Silicon Graphics workstations (RLE and Motion Video Compressor 1 and 2). It also has the encoder for AccuPak |
 | `avcodec/packed` | The decoders for raw video with an unusual order of the samples: v210, v210x, r210, r10k, avrp, y41p, yuv4, 012v, bitpacked, AVUI, AVRn, FRWU and Targa Y216. The v210 decoder uses more than one thread. The package also has the encoders for v210, r210, r10k, avrp, y41p, yuv4, bitpacked and AVUI |
 | `avcodec/canopus` | The codecs of Canopus and Grass Valley: HQ and HQA (8 bits), HQX (12 bits, with parallel slices), and the lossless codec. The lists of codes are short texts, and the decoder calculates the quantizers. |
 | `avcodec/indeo` | The codecs of Intel: Indeo 2, 3, 4 and 5. Indeo 4 and 5 have the same structure, and thus one part decodes the bands, tiles and macroblocks of the two. Each codec adds its headers and the sequence of its buffers. |
-| `avcodec/svq1` | The decoder for Sorenson Video 1, the codec of early QuickTime films. It decodes vectors from the codebooks of the codec and adds them to the prediction |
+| `avcodec/svq1` | The decoder and the encoder for Sorenson Video 1, the codec of early QuickTime films. The decoder reads vectors from the codebooks of the codec and adds them to the prediction |
 | `avcodec/svq3` | The decoder for Sorenson Video 3, the codec of later QuickTime films. It is almost the same as an early draft of H.264, and thus it uses the predictions of `avcodec/intra` |
 | `avcodec/exif` | The EXIF metadata of pictures: it reads and writes the directories, and finds the rotation of a picture |
 | `avcodec/pictureparse` | The parsers that find the pictures in a stream of BMP, DPX, CRI, GIF, HDR, JPEG 2000, JPEG XL, PNG, PNM, QOI, RW2, WebP, XBM or XWD files, one after the other |
@@ -717,6 +719,69 @@ Some results are different from FFmpeg:
 - With `-layer_rates`, JPEG 2000 files have a small loss, also with `-pred 1`. This is the same in FFmpeg.
 
 To add an encoder, put its checksums in a list for `codectest.CheckVideoEncoders`. This function also compares the packets with those of FFmpeg. If the encoder has no loss, put its formats in a list for `codectest.CheckLossless`, which decodes the packets.
+
+### The encoders for older formats
+
+These encoders use the same parts as [the picture encoders](#the-picture-encoders). Most of them compare a picture with the last one, thus they use only one thread. The planes or the slices of a picture can use more threads.
+
+| Encoder | Method |
+| --- | --- |
+| `cinepak` | Each block of 4x4 pixels uses one or four vectors from two codebooks. `internal/elbg` finds the best codebooks. The encoder compares some divisions of a picture into strips, which is slow. `-max_strips 1` is the fastest |
+| `svq1` | The encoder finds the motion, and then the best vectors of the constant codebooks for each block. `-motion-est` selects the search |
+| `roqvideo` | Each block of 8x8 pixels uses a vector, one cell or four smaller parts. The encoder calculates new cells for each picture |
+| `a64multi`, `a64multi5` | Four pictures (`-q:v` changes the number) have one set of characters in common. A packet contains these pictures |
+| `msvideo1`, `rpza`, `smc` | Each block of 4x4 pixels has a small number of colors. The options of `rpza` select the permitted errors |
+| `msrle` | Rows with runs of equal pixels. Pixels that do not change need almost no bytes |
+| `zmbv` | Lossless. The encoder finds the motion of blocks of 16x16 pixels, and compresses the differences with Deflate. `-me_range` sets the size of the search |
+| `flashsv`, `flashsv2` | Only the blocks that change are in a packet, with Deflate. `flashsv` is lossless |
+| `zlib`, `pdv` | Lossless. Deflate compresses the full picture |
+| `cljr` | Each sample has a constant size of 5 or 6 bits. `-dither_type` selects the method to decrease the visible errors |
+| `asv1`, `asv2` | A cosine transform and constant tables, without references to other pictures |
+| `dxv`, `vbn` | Textures that a graphics card can read directly. `dxv` also removes equal parts |
+| `vc2` | A wavelet transform, without references to other pictures. Each packet has the size that `-b:v` gives. The encoder finds the best quantizer for each slice |
+| `snow` | A wavelet transform and motion with blocks that overlap. `-motion_est iter` examines each block again after a change of its neighbors. This is slow, but the files are smaller. `-q:v 0 -pred dwt53` has no loss |
+
+These parts of other packages make the encoders smaller:
+
+- `mpegenc.BlockSearch` finds the motion of one block. `svq1` and `snow` use it with their own filters.
+- `mpegenc.PictureRate` is the control of the bit rate for a codec without macroblocks. `snow` uses it.
+- `deflate.Packer` keeps the compressed data in memory. `deflate.Writer.Sync` writes all data, but does not end the stream.
+
+The files of the Snow encoder have the steps in their names: the search (`encodermotion.go`, `refiner.go`), the transform (`decompose.go`) and the codes of the coefficients (`encoderbands.go`).
+
+Some results are different from FFmpeg:
+
+- FFmpeg on x86 uses approximate functions in the motion search of `svq1` and `snow`. The port gives the result of `-flags bitexact`. For `asv1` and `asv2`, it gives the result of `-dct int`.
+- `rpza`: FFmpeg changes red and blue in blocks with four colors, and its files never have the mark for independent pictures. The port writes the correct colors and marks.
+- `smc`: If the width is not a multiple of 4, FFmpeg can compare pixels that are not in the picture. The port does not use them.
+- `asv1`: A very large coefficient gets a wrong value in FFmpeg. The port writes the largest possible coefficient.
+- `roqvideo`: If the number of macroblocks is odd, FFmpeg writes a wrong size into the packet. The port writes the correct size.
+- `a64multi`, `a64multi5`: FFmpeg loses one picture after each group. The port keeps all pictures. If the width is less than 320, the characters of FFmpeg are at wrong positions.
+- `cinepak`: FFmpeg can write a wrong type for the strips of a picture. The port writes the type that agrees with the data.
+- `svq1`: FFmpeg does not limit its decoded pixels to 8 bits. Thus the errors can become larger from picture to picture. The port limits them, as decoders do.
+- `vc2`: The port marks all packets as independent, but FFmpeg does not. For very small pictures with `yuv420p`, FFmpeg writes wrong colors. The decoder of FFmpeg cannot read two of the formats that `-strict strict` permits, but the port can.
+- `vc2`: FFmpeg can stop with an error if the video is interlaced and the second field is larger than the first one. The port writes the packet.
+- `snow`: With an extremely small quantizer, such as `-q:v 0.01`, FFmpeg writes almost empty independent pictures. The port writes all coefficients.
+- `snow`: If the width or the height is not a multiple of 16, or if a gray video uses `-motion_est iter`, FFmpeg reads undefined values. The port uses the nearest pixels of the picture.
+- `snow`: The methods `w53` and `w97` for `-cmp` are not available.
+
+Some small pictures of `msrle` and `zlib` have the same size with and without compression. Then the decoders of FFmpeg and of the port read them incorrectly. This is a property of the formats.
+
+The table has the time in ms for some videos with a size of 1280x720. The size for `svq1` is 640x480, that for `vc2` is 1920x1080 and that for `cinepak` is 320x240. The computer has 4 processor cores.
+
+| Encoder | C, 1 thread | C, 4 threads | Port, 1 thread | Port, 4 threads |
+| --- | --- | --- | --- | --- |
+| `snow` | 699 | 701 | 551 | 488 |
+| `snow` with `-motion_est iter` | 759 | 771 | 1223 | 1129 |
+| `svq1` | 599 | 619 | 648 | 299 |
+| `vc2` | 1004 | 472 | 1042 | 525 |
+| `cinepak` | 3860 | 3858 | 3302 | 3223 |
+| `zmbv` | 14449 | 14555 | 17900 | 16818 |
+| `flashsv2` | 2185 | 2135 | 2425 | 2525 |
+| `zlib` | 485 | 208 | 572 | 247 |
+| `msvideo1` | 710 | 721 | 1344 | 1694 |
+| `rpza` | 193 | 153 | 323 | 325 |
+| `asv2` | 105 | 107 | 193 | 105 |
 
 ### The smaller sound encoders
 

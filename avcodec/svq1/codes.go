@@ -21,6 +21,7 @@ package svq1
 
 import (
 	_ "embed"
+	"slices"
 	"sync"
 
 	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
@@ -79,9 +80,14 @@ type vectorTables struct {
 	stages [levels]*bitio.VLC // The number of stages plus one.
 	means  *bitio.VLC
 	books  [bookLevels][]byte // The numbers have a sign.
+
+	// These tables are for the encoder.
+	stageCodes [levels][]bitio.Code
+	meanCodes  []bitio.Code
+	vectors    [bookLevels]searchBook
 }
 
-// tables has the tables of the decoder.
+// tables has all tables.
 type tables struct {
 	types, vectors *bitio.VLC
 	intra, inter   vectorTables
@@ -100,17 +106,27 @@ var newTables = sync.OnceValue(func() *tables {
 			v.books[level] = b.Next(mostStages * bookSize * width * height)
 		}
 	}
-	readMeans := func(count int) *bitio.VLC {
+	readMeans := func(count int) []bitio.Code {
 		codes := make([]bitio.Code, count)
 		for i := range codes {
 			codes[i] = bitio.Code{Bits: uint32(b.Little16()), Length: int(b.Byte()), Symbol: int32(i)}
 		}
-		return bitio.MustVLC(9, codes)
+		return codes
 	}
-	t.intra.means, t.inter.means = readMeans(256), readMeans(512)
-	for level := range levels {
-		t.intra.stages[level] = bitio.MustVLC(4, mpegtables.List(intraStageCodes[level][:]))
-		t.inter.stages[level] = bitio.MustVLC(3, mpegtables.List(interStageCodes[level][:]))
+	t.intra.meanCodes, t.inter.meanCodes = readMeans(256), readMeans(512)
+	for _, v := range []struct {
+		*vectorTables
+		codes *[levels][8]code
+		bits  int
+	}{{&t.intra, &intraStageCodes, 4}, {&t.inter, &interStageCodes, 3}} {
+		v.means = bitio.MustVLC(9, slices.Clone(v.meanCodes)) // The function changes the sequence of the codes.
+		for level := range levels {
+			codes := mpegtables.List(v.codes[level][:])
+			v.stageCodes[level], v.stages[level] = codes, bitio.MustVLC(v.bits, slices.Clone(codes))
+			if level < bookLevels {
+				v.vectors[level] = newSearchBook(v.books[level], codes)
+			}
+		}
 	}
 	return t
 })

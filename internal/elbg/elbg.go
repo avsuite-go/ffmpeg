@@ -42,6 +42,7 @@ type Codebook struct {
 	errors   []int32 // For each cell, the sum of the squared distances to the entry. The largest number stands for all larger numbers.
 	shares   []int32 // For each cell, the sum of the large errors up to this cell.
 	sizes    []int32 // For each cell, the number of points.
+	sums     []int32 // For each entry, the sum of its values.
 }
 
 // New makes a codebook.
@@ -54,6 +55,18 @@ func New(entries, dimension int, random *lfg.Generator) *Codebook {
 	return &Codebook{
 		Entries: make([]int32, entries*dimension), dimension: dimension, random: random,
 		first: make([]int32, entries), errors: make([]int32, entries), shares: make([]int32, entries), sizes: make([]int32, entries),
+		sums: make([]int32, entries),
+	}
+}
+
+// Resize changes the number of entries.
+//
+// Parameters:
+//   - entries: the number. It must not be larger than the number for [New].
+func (c *Codebook) Resize(entries int) {
+	c.Entries = c.Entries[:entries*c.dimension]
+	for _, list := range [5]*[]int32{&c.first, &c.errors, &c.shares, &c.sizes, &c.sums} {
+		*list = (*list)[:entries]
 	}
 }
 
@@ -105,9 +118,9 @@ func (c *Codebook) start(points, samples []int32, steps int) {
 //   - steps: the largest number of steps.
 func (c *Codebook) improve(points []int32, steps int) {
 	c.points = points
-	last := int64(math.MaxInt64)
+	last, best := int64(math.MaxInt64), 0
 	for {
-		c.divide()
+		best = c.divide(best)
 		c.moveEntries()
 		c.center()
 		if float64(last-c.errorSum) <= 0.1*float64(c.errorSum) || steps <= 1 {
@@ -118,14 +131,19 @@ func (c *Codebook) improve(points []int32, steps int) {
 	}
 }
 
-// divide finds the nearest entry of each point.
-func (c *Codebook) divide() {
+// divide finds the nearest entry of each point, and returns the entry of the last point.
+//
+// Parameters:
+//   - best: the entry with which the search for the first point starts. If two entries have the same distance, the start is important.
+func (c *Codebook) divide(best int) int {
 	c.errorSum = 0
 	clear(c.errors)
 	for i := range c.first {
 		c.first[i] = -1
 	}
-	best := 0
+	for i := range c.sums {
+		c.sums[i] = sumValues(c.vector(c.Entries, i))
+	}
 	for i := range len(c.points) / c.dimension {
 		point := c.vector(c.points, i)
 		// Two adjacent points often have the same entry. Thus the search starts with this entry.
@@ -133,17 +151,47 @@ func (c *Codebook) divide() {
 		if c.dimension == 4 {
 			best, lowest = nearest4([4]int32(point), c.Entries, best, lowest)
 		} else {
-			for j := range c.first {
-				if d := squaredDistance(point, c.vector(c.Entries, j), lowest); d < lowest {
-					best, lowest = j, d
-				}
-			}
+			best, lowest = c.nearest(point, best, lowest)
 		}
 		c.Nearest[i] = int32(best)
 		c.errorSum += int64(lowest)
 		c.errors[best] = addLimited(c.errors[best], lowest)
 		c.next[i], c.first[best] = c.first[best], int32(i)
 	}
+	return best
+}
+
+// nearest finds the nearest entry for a vector.
+//
+// The squared difference of the sums of two vectors is not larger than their squared distance multiplied by the dimension. Thus the
+// sums are sufficient to reject most of the entries.
+//
+// Parameters:
+//   - point: the vector.
+//   - best: the index of the best known entry.
+//   - lowest: the squared distance to this entry.
+func (c *Codebook) nearest(point []int32, best int, lowest int32) (index int, distance int32) {
+	sum, limit := int64(sumValues(point)), int64(lowest)*int64(c.dimension)
+	for i, other := range c.sums {
+		if difference := sum - int64(other); difference*difference >= limit {
+			continue
+		}
+		if d := squaredDistance(point, c.vector(c.Entries, i), lowest); d < lowest {
+			best, lowest, limit = i, d, int64(d)*int64(c.dimension)
+		}
+	}
+	return best, lowest
+}
+
+// sumValues returns the sum of the values of a vector.
+//
+// Parameters:
+//   - v: the vector.
+func sumValues(v []int32) (sum int32) {
+	for _, value := range v {
+		sum += value
+	}
+	return sum
 }
 
 // nearest4 finds the nearest entry for a vector with four values.

@@ -16,7 +16,7 @@
 
 // Ported to Go from libavcodec/dxv.c in FFmpeg 9.1.
 
-// Package dxv decodes the video codec DXV of the program Resolume. A picture is a texture of a graphics card with a second compression.
+// Package dxv decodes and encodes the video codec DXV of the program Resolume. A picture is a texture of a graphics card with a second compression.
 package dxv
 
 import (

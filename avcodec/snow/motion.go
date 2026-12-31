@@ -38,6 +38,7 @@ type block struct {
 	color     [3]uint8 // For blocks without a reference.
 	isIntra   bool
 	level     uint8 // It is 1 for small blocks.
+	isDone    bool  // The encoder cannot improve the block until a neighbor changes.
 }
 
 // middle is the neighbor of the blocks at the edges.

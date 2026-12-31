@@ -11,6 +11,7 @@
 // Lesser General Public License for more details.
 
 // Package screen decodes the simple codecs of programs that record a screen. Almost all of them compress the changes with zlib.
+// It also encodes ZMBV and Flash Screen Video.
 package screen
 
 import (

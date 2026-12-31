@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/bethsoftvideo.c in FFmpeg 9.1.
 
-// Package gamevideo decodes the videos of old computer games. Most of them use a palette.
+// Package gamevideo decodes the videos of old computer games. Most of them use a palette. It also encodes RoQ.
 package gamevideo
 
 import (

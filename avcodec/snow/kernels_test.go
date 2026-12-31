@@ -101,3 +101,99 @@ func TestRowKernels(t *testing.T) {
 		}
 	}
 }
+
+// TestEncoderBlockKernels compares the functions for the blocks of the encoder.
+func TestEncoderBlockKernels(t *testing.T) {
+	const stride = 40
+	r := rand.New(rand.NewPCG(5, 6))
+	weights, size := overlaps()[0], 2*blockSize
+	for range 200 {
+		width, height := 1+r.IntN(blockSize), 1+r.IntN(blockSize)
+		var parts [4]part
+		for i, start := range [4]int{size*blockSize + blockSize, size * blockSize, blockSize, 0} {
+			parts[i] = part{kerneltest.Numbers[uint8](r, stride*lineSize, 8), stride, weights[start:]}
+		}
+		// The function must not change the numbers after the end of a row.
+		kerneltest.CompareLists(t, "mixBlocks", mixBlocks.All(), kerneltest.Numbers[int16](r, blockSize*lineSize, 12),
+			func(run func(dst []int16, stride int, parts *[4]part, size, width, height int), dst []int16) {
+				run(dst, lineSize, &parts, size, width, height)
+			})
+	}
+	for _, size := range []int{1, 8, 15, 16, 32} {
+		src, factors := kerneltest.Numbers[uint8](r, size, 8), make([]uint16, size)
+		base := make([]int16, size)
+		for i := range factors {
+			factors[i], base[i] = uint16(r.IntN(257)), int16(r.IntN(4096))
+		}
+		kerneltest.CompareLists(t, "blend", blend.All(), make([]uint8, size),
+			func(run func(dst, src []uint8, weights []uint16, base []int16), dst []uint8) {
+				run(dst, src, factors, base)
+			})
+	}
+}
+
+// TestEncoderRowKernels compares the functions for the rows of the encoder.
+func TestEncoderRowKernels(t *testing.T) {
+	r := rand.New(rand.NewPCG(7, 8))
+	for size := range 150 {
+		src, words := kerneltest.Numbers[uint8](r, size, 8), kerneltest.Numbers[int16](r, size, 16)
+		prediction := make([]int16, size)
+		for i := range prediction {
+			prediction[i] = int16(r.IntN(255<<fractionBits + 1))
+		}
+		for _, shift := range []int{extraBits, 0, -1} {
+			kerneltest.CompareLists(t, "subtract", subtract.All(), make([]int32, size),
+				func(f func(dst []int32, src []uint8, prediction []int16, shift int), dst []int32) {
+					f(dst, src, prediction, shift)
+				})
+		}
+		kerneltest.CompareLists(t, "addRow", addRow.All(), make([]uint8, size),
+			func(f func(dst []uint8, residual, prediction []int16), dst []uint8) { f(dst, words, prediction) })
+
+		before, after := kerneltest.Numbers[int32](r, size+1, 21), kerneltest.Numbers[int32](r, size, 21)
+		kerneltest.CompareLists(t, "narrow", narrow.All(), make([]int16, size), func(f func(dst []int16, src []int32), dst []int16) { f(dst, after) })
+		for _, a := range analyses {
+			for _, step := range append(a.columns[:len(a.columns):len(a.columns)], a.rows...) {
+				kerneltest.CompareLists(t, "split", split.All(), kerneltest.Numbers[int32](r, size, 21),
+					func(f func(dst, before, after []int32, s *splitting), dst []int32) { f(dst, before, after, &step) })
+			}
+		}
+		for low := size; low <= size+1; low++ {
+			row := kerneltest.Numbers[int32](r, low+size, 32)
+			kerneltest.CompareLists(t, "separate", separate.All(), make([]int32, low+size),
+				func(f func(low, high, src []int32), dst []int32) { f(dst[:low], dst[low:], row) })
+		}
+		for _, step := range []int{0, 32, 100, 201, 300, scaleSteps * largestScale} {
+			for _, isRounded := range []bool{false, true} {
+				q := newQuantizer(step, isRounded)
+				kerneltest.CompareLists(t, "quantize", quantize.All(), make([]int16, size),
+					func(f func(dst []int16, src []int32, q *quantizer), dst []int16) { f(dst, after, &q) })
+			}
+		}
+		for i := range words {
+			words[i] *= int16(r.IntN(2))
+		}
+		kerneltest.CompareLists(t, "markNonzero", markNonzero.All(), make([]uint8, size),
+			func(f func(marks []uint64, row []int16), dst []uint8) {
+				marks := make([]uint64, (size+wordBits-1)/wordBits)
+				f(marks, words)
+				for i := range dst {
+					dst[i] = uint8(marks[i/wordBits] >> (i % wordBits) & 1)
+				}
+			})
+	}
+}
+
+// TestQuantizer compares the multiplication with a division.
+func TestQuantizer(t *testing.T) {
+	r := rand.New(rand.NewPCG(9, 10))
+	var dst [1]int16
+	for range 200000 {
+		q, v := newQuantizer(r.IntN(scaleSteps*largestScale+1), r.IntN(2) == 1), int32(r.IntN(1<<(1+r.IntN(20))))
+		if size := (uint32(v)<<scaleShift + q.bias) / q.divisor; v >= q.limit && size <= 1<<15-1 {
+			if quantizePlain(dst[:], []int32{-v}, &q); uint32(-dst[0]) != size {
+				t.Fatalf("%d / %d is %d, not %d", v, q.divisor, -dst[0], size)
+			}
+		}
+	}
+}

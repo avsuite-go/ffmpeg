@@ -17,7 +17,7 @@
 // Ported to Go from libavcodec/8bps.c, libavcodec/rpza.c, libavcodec/smc.c and libavcodec/qtrle.c in FFmpeg 9.1.
 
 // Package quicktime decodes the simple codecs of the first versions of QuickTime: Animation, Video, Graphics and Planar RGB.
-// It also encodes Animation.
+// It also encodes Animation, Video and Graphics.
 package quicktime
 
 import (

@@ -165,3 +165,20 @@ func (r *Reader) SignedInterleaved() (v int, ok bool) {
 	}
 	return -int(Unzigzag(r.Interleaved())), true
 }
+
+// Interleaved writes the code for [Reader.Interleaved].
+//
+// Parameters:
+//   - v: the number. It must be smaller than the largest number with 32 bits.
+func (w *Writer) Interleaved(v uint32) {
+	// Each bit after the first one gets a zero before it.
+	size := bits.Len32(v+1) - 1
+	spread := uint64(v + 1 - 1<<size)
+	for _, step := range [...]struct {
+		shift uint
+		mask  uint64
+	}{{16, 0x0000FFFF0000FFFF}, {8, 0x00FF00FF00FF00FF}, {4, 0x0F0F0F0F0F0F0F0F}, {2, 0x3333333333333333}, {1, 0x5555555555555555}} {
+		spread = (spread | spread<<step.shift) & step.mask
+	}
+	w.Bits64(2*size+1, spread<<1|1)
+}

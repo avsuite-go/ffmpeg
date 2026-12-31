@@ -14,14 +14,16 @@ These tables show the most important formats. The commands `ffmpeg -formats`, `f
 | | WMV 7 and 8, Flash, RealVideo 1 and 2 | Yes | Yes |
 | | WMV 9 (VC-1), RealVideo 3, 4 and 6, VP8, VP6, VP3, Theora | Yes | No |
 | Editing | ProRes, DNxHD, DNxHR, CineForm, DV | Yes | Yes |
-| | Canopus HQ, Apple Intermediate Codec, VC-2 | Yes | No |
-| | SpeedHQ | Yes | Yes |
-| Open | Dirac, Snow | Yes | No |
+| | Canopus HQ, Apple Intermediate Codec | Yes | No |
+| | SpeedHQ, VC-2 | Yes | Yes |
+| Open | Snow | Yes | Yes |
+| | Dirac | Yes | No |
 | Television in China | AVS | Yes | No |
 | Lossless | FFV1, HuffYUV, Ut Video, MagicYUV, and uncompressed video | Yes | Yes |
 | | Lagarith | Yes | No |
 | Old | QuickTime Animation | Yes | Yes |
-| | Cinepak, Indeo, Sorenson Video, and many screen recorders | Yes | No |
+| | Cinepak, Sorenson Video 1, Microsoft Video 1, ZMBV, Flash Screen Video | Yes | Yes |
+| | Indeo, Sorenson Video 3, and many screen recorders | Yes | No |
 | Games | Bink, Smacker, and the videos of many old computer games and game consoles | Yes | No |
 
 ## Sound

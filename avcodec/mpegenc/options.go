@@ -350,6 +350,9 @@ func usualMPEG4Buffer(rate int64) int {
 // bufferUnit is the unit of the size of a buffer in the standards.
 const bufferUnit = 16384
 
+// errComparison shows that the user selected a method to compare blocks that is not available.
+var errComparison = errors.New("invalid cmp function selection")
+
 // setComparers finds the functions of the methods that the user selected.
 func (e *encoder) setComparers() error {
 	o := &e.options
@@ -359,7 +362,7 @@ func (e *encoder) setComparers() error {
 	}{{&e.compareFull, o.compareFull}, {&e.comparePre, o.comparePre}, {&e.compareSub, o.compareSub}, {&e.compareFinal, o.compareFinal}} {
 		var ok bool
 		if *c.comparer, ok = newComparer(c.method); !ok {
-			return errors.New("invalid cmp function selection")
+			return errComparison
 		}
 	}
 	e.comparePre.chroma = e.compareFull.chroma
@@ -368,10 +371,10 @@ func (e *encoder) setComparers() error {
 
 	var ok bool
 	if e.compareSkip, ok = comparisons[o.compareSkip.method()]; !ok {
-		return errors.New("invalid cmp function selection")
+		return errComparison
 	}
 	if e.compareFields, ok = comparisons[o.compareFields.method()]; o.flags.Has(avcodec.FlagFieldTransform) && (!ok || e.compareFields.single[blocks.Size16] == nil) {
-		return errors.New("invalid cmp function selection")
+		return errComparison
 	}
 	e.compareResult = comparisons[compareSSE]
 	if o.compareFinal == compareNSSE {

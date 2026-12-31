@@ -15,7 +15,8 @@
 
 // Ported to Go from libavcodec/flicvideo.c in FFmpeg 9.1.
 
-// Package animation decodes the files of animation and paint programs for old computers.
+// Package animation decodes the files of animation and paint programs for old computers. It also encodes the
+// video of the Playdate console.
 package animation
 
 import (

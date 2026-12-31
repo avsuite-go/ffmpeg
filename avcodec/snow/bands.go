@@ -221,9 +221,7 @@ func (b *band) read(r *rangecoder.Decoder) {
 //   - offset: the part of the factor that the function adds to the size of each coefficient, in units of 1/8.
 //   - isLowest: the band has the lowest frequencies.
 func (b *band) write(out []int16, scale, offset int32, isLowest bool) {
-	step := min(max(int(scale)+b.scale, 0), scaleSteps*largestScale)
-	factor := scales[step%scaleSteps] << (step / scaleSteps)
-	add := offset * factor >> 3
+	factor, add := b.factor(scale, offset)
 	isLossless := scale == losslessScale
 	list, at := b.list, 0
 	for y := range b.height {
@@ -241,9 +239,24 @@ func (b *band) write(out []int16, scale, offset int32, isLowest bool) {
 		}
 		at++
 	}
-	if !isLowest {
-		return
+	if isLowest {
+		b.restoreLowest(out, scale, offset)
 	}
+}
+
+// factor returns the factor for the coefficients and the number to add to the product. Both have [scaleShift] bits after the point.
+//
+// Parameters: refer to [band.write].
+func (b *band) factor(scale, offset int32) (factor, add int32) {
+	step := min(max(int(scale)+b.scale, 0), scaleSteps*largestScale)
+	factor = scales[step%scaleSteps] << (step / scaleSteps)
+	return factor, offset * factor >> 3
+}
+
+// restoreLowest calculates the coefficients of the lowest band.
+//
+// Parameters: refer to [band.write].
+func (b *band) restoreLowest(out []int16, scale, offset int32) {
 	// The coefficients are differences from a prediction.
 	var above []int16
 	for y := range b.height {
@@ -261,9 +274,10 @@ func (b *band) write(out []int16, scale, offset int32, isLowest bool) {
 		}
 		above = row
 	}
-	if isLossless {
+	if scale == losslessScale {
 		return
 	}
+	factor, add := b.factor(scale, offset)
 	for y := range b.height {
 		row := out[b.start+y*b.stride:][:b.width]
 		for x, v := range row {

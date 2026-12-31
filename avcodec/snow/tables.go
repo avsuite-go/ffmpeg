@@ -31,7 +31,7 @@ const overlapSizes = 4
 
 // overlaps returns the weights of the pixels for blocks that overlap. The tables are squares for the sizes 32, 16, 8 and 4, which are
 // two times the size of a block. The weight decreases with the distance to the middle. At each position, the sum of the weights of the
-// four blocks is 256.
+// four blocks is 64.
 var overlaps = sync.OnceValue(func() (tables [overlapSizes][]uint8) {
 	for i := range tables {
 		size := 32 >> i

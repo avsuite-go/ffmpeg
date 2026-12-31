@@ -227,7 +227,12 @@ func (p *probe) compare(c *comparer, v, part point) int {
 	if part == (point{}) {
 		score = c.functions[p.size](p.slice, block, pixels, stride, p.height)
 	} else {
-		p.moveBlock(m.pixelMode, m.scratch, pixels, stride, p.size, p.height, part)
+		if p.move != nil {
+			part := part.scale(4 >> p.shift)
+			p.move(m.scratch, target.planes[0], target.at[0]+v.x+v.y*stride, stride, p.height, part.x, part.y)
+		} else {
+			p.moveBlock(m.pixelMode, m.scratch, pixels, stride, p.size, p.height, part)
+		}
 		if p.quarter {
 			half := part.add(v.scale(4)).halve()
 			chroma = point{(half.x>>1 | half.x) & 1, (half.y>>1 | half.y) & 1}

@@ -16,7 +16,7 @@
 
 // Ported to Go from libavcodec/snowdec.c and libavcodec/snow.c and libavcodec/snow.h in FFmpeg 9.1.
 
-// Package snow has the decoder for Snow, an experimental video codec that uses wavelets.
+// Package snow has the decoder and the encoder for Snow, an experimental video codec that uses wavelets.
 package snow
 
 import (
@@ -222,12 +222,7 @@ func (d *decoder) drawPlane(f *avutil.Frame, i int) {
 	p.eachBand(d.levels, func(b *band, level, orientation int) {
 		b.write(residual, d.scale, d.offset, level == 0 && orientation == 0)
 	})
-	p.composer.compose(&wavelets[d.wavelet], residual, p.width, p.height, d.levels)
-	if d.scale == losslessScale {
-		for x := range residual {
-			residual[x] <<= fractionBits
-		}
-	}
+	d.compose(p)
 	dst := planeOf(f, i, p)
 	if d.isKey {
 		for y := range p.height {
@@ -235,6 +230,32 @@ func (d *decoder) drawPlane(f *avutil.Frame, i int) {
 		}
 		return
 	}
+	d.setReferences(i)
+	p.predictor.eachPart(d, i, func(a area) {
+		joinBlocks.Best(dst.Pix[a.y*dst.Stride+a.x:], dst.Stride, residual[a.y*p.width+a.x:], p.width, &p.predictor.parts, a.stride, a.width, a.height)
+	})
+}
+
+// compose changes the coefficients of a plane to the difference from the prediction.
+//
+// Parameters:
+//   - p: the plane.
+func (d *decoder) compose(p *plane) {
+	residual := p.residual[:p.width*p.height]
+	p.composer.compose(&wavelets[d.wavelet], residual, p.width, p.height, d.levels)
+	if d.scale == losslessScale {
+		for x := range residual {
+			residual[x] <<= fractionBits
+		}
+	}
+}
+
+// setReferences prepares the prediction of a plane.
+//
+// Parameters:
+//   - i: the index of the plane.
+func (d *decoder) setReferences(i int) {
+	p := &d.planes[i]
 	for j, r := range d.kept[:d.referenceCount] {
 		p.predictor.references[j] = planeOf(r.frame, i, p)
 	}
@@ -242,7 +263,6 @@ func (d *decoder) drawPlane(f *avutil.Frame, i int) {
 	if i > 0 {
 		p.predictor.scale >>= d.chromaShift
 	}
-	p.predictor.predictPlane(d, i, &dst, residual)
 }
 
 // planeOf returns a plane of a picture.

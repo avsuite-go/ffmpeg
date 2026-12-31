@@ -100,3 +100,18 @@ func ReadQuality(o *avutil.Options) int {
 	}
 	return quality
 }
+
+// LambdaScale is the precision of the errors in the comparison of errors and sizes. Refer to [ReadLambda].
+const LambdaScale = 128
+
+// ReadLambda reads the options of [ReadQuality] for an encoder that compares the errors and the sizes of its methods. The result is the
+// weight of one bit. The weight of a squared error of 1 is [LambdaScale]. Thus a small result gives large packets with a good quality.
+//
+// Parameters:
+//   - o: the options of the encoder.
+func ReadLambda(o *avutil.Options) int64 {
+	if quality := ReadQuality(o); quality > 0 {
+		return int64(quality) - 1
+	}
+	return 2 * LambdaScale
+}
