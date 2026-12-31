@@ -61,7 +61,7 @@ The originals for the processor are FFmpeg 9.1 with dav1d 1.6.0 and x264, and Im
 ## Limits of the results
 
 - The results of `picture-lab` are from 2026-12-31. The virtual machine had the same type of processor as the one for the other results, but it was approximately 1.4 times slower. The factor is correct, because both programs ran on the same machine. Do not compare its pictures per second with those of other cases.
-- The results of `decode-h264` are from 2026-12-31 and are the median of 13 runs, because the speed of the virtual machine changed by up to 25% between runs. A different run can give a factor that is up to 0.2 higher or lower.
+- The results of `decode-h264` and `decode-av1` are from 2026-12-31 and are the medians of 13 runs, because the speed of the virtual machine changed by up to 25% between runs. A different run can give a factor that is up to 0.2 higher or lower.
 - The video for the processor is camera video with 8 Mbit/s. Other video can give a different factor.
 - The video for the graphics card is a test pattern with noise.
 - PictureMagic and ImageMagick use different PNG and JPEG libraries, and different compression settings can cause a part of the difference.
