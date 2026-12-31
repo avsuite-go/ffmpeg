@@ -24,6 +24,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avcodec/mpeg4audio"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // usacState is the state of an element that only USAC uses.
@@ -126,7 +127,7 @@ func (d usacDecoder) decode() (int, error) {
 	d.present.certainty = locked
 	if d.targetLevel != 0 && c.loudness != noLoudness {
 		loudness := -57.75 + float32(0.25*float32(c.loudness))
-		gain := float32(math.Pow(10, float64((float32(d.targetLevel)-loudness)/20)))
+		gain := float32(libm.QuickPow(10, float64((float32(d.targetLevel)-loudness)/20)))
 		for _, output := range d.outputs {
 			scaleBand(output.output[:samples], output.output[:samples], gain, 0)
 		}
@@ -425,7 +426,7 @@ var noiseStarts = [2][2]uint16{{160, 20}, {120, 15}}
 // noiseGains contains the size of the noise for each level. The first level has no noise.
 var noiseGains = func() (gains [8]float32) {
 	for level := range gains {
-		gains[level] = float32(math.Pow(2, float64(float32(level-14)/3)))
+		gains[level] = float32(libm.QuickPow(2, float64(float32(level-14)/3)))
 	}
 	return gains
 }()

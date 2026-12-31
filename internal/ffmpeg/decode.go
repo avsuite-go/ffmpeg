@@ -218,6 +218,9 @@ func (d *decoder) emit(frame *avutil.Frame) error {
 		}
 	default:
 		base = d.setVideoTime(frame)
+		if frame.RawBits == 0 && d.codec != nil {
+			frame.RawBits = d.codec.Parameters().BitsPerRawSample
+		}
 	}
 	live := slices.DeleteFunc(slices.Clone(d.receivers), func(r frameReceiver) bool { return !r.live() })
 	if len(live) == 0 {

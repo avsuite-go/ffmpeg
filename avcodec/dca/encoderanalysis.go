@@ -58,7 +58,7 @@ var encoderTable = sync.OnceValue(func() *encoderTables {
 		}
 	}
 	for i := range t.levels {
-		t.levels[i] = int32(math.MaxInt32 * math.Pow(10, levelStep*float64(i)))
+		t.levels[i] = int32(math.MaxInt32 * libm.QuickPow(10, levelStep*float64(i)))
 	}
 	for i := range t.starts {
 		t.starts[i] = uint16(t.search(int32(min(int64(1)<<i-1, math.MaxInt32)), 0, 1024))
@@ -192,8 +192,8 @@ func newEarModel(sampleRate int) *earModel {
 //   - frequency: the frequency in Hz.
 func hearing(frequency float64) float64 {
 	f := frequency / 1000
-	return float64(-3.64*math.Pow(f, -0.8)) + float64(6.8*math.Exp(-0.6*(f-3.4)*(f-3.4))) -
-		float64(6.0*math.Exp(-0.15*(f-8.7)*(f-8.7))) - float64(0.0006*(f*f)*(f*f))
+	return float64(-3.64*libm.QuickPow(f, -0.8)) + float64(6.8*libm.QuickExp(-0.6*(f-3.4)*(f-3.4))) -
+		float64(6.0*libm.QuickExp(-0.15*(f-8.7)*(f-8.7))) - float64(0.0006*(f*f)*(f*f))
 }
 
 // earFilter returns the response of a filter in the inner ear in dB.

@@ -198,12 +198,12 @@ func (g *grayEdge) mean(plane pixels.RowSet) float64 {
 			case g.norm == 1:
 				result += math.Abs(row[x] / 255)
 			default:
-				result += math.Pow(math.Abs(row[x]/255), float64(g.norm))
+				result += libm.QuickPow(math.Abs(row[x]/255), float64(g.norm))
 			}
 		}
 	}
 	if g.norm > 1 {
-		return math.Pow(result, 1/float64(g.norm))
+		return libm.QuickPow(result, 1/float64(g.norm))
 	}
 	return result
 }

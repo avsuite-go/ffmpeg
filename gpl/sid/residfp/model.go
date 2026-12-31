@@ -21,6 +21,7 @@
 package residfp
 
 import (
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"math"
 	"sync"
 )
@@ -261,7 +262,7 @@ func new6581() *chipModel {
 		// This is the model of Enz, Krummenacher and Vittoz for the current through a transistor near its threshold.
 		factor := 1 / (m.highest - m.lowest) * math.MaxInt16 * 1e-6 / circuit6581.capacitor * (2 * thermal * thermal * transistorSize)
 		for i := range m.current {
-			term := math.Log1p(math.Exp(float64(i+math.MinInt16) * (1 / (m.scale * 2 * thermal))))
+			term := math.Log1p(libm.QuickExp(float64(i+math.MinInt16) * (1 / (m.scale * 2 * thermal))))
 			m.current[i] = uint16(float64(factor*term*term*circuit6581.transconductance) + 0.5)
 		}
 	})

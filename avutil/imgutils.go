@@ -321,3 +321,32 @@ func (f *Frame) MakeWritable() error {
 	*f = *dst
 	return nil
 }
+
+// SystematicPalette returns the colors of a pixel format in which the bits of a byte are a color or a gray value. The result ok
+// is false if the format is different.
+//
+// Parameters:
+//   - format: the format.
+func SystematicPalette(format PixelFormat) (palette [256]uint32, ok bool) {
+	const opaque = 0xFF << 24
+	for i := range palette {
+		v := uint32(i)
+		var r, g, b uint32
+		switch format {
+		case PixelFormatRGB8:
+			r, g, b = v>>5*36, v>>2&7*36, v&3*85
+		case PixelFormatBGR8:
+			r, g, b = v&7*36, v>>3&7*36, v>>6*85
+		case PixelFormatRGB4BYTE:
+			r, g, b = v>>3*255, v>>1&3*85, v&1*255
+		case PixelFormatBGR4BYTE:
+			r, g, b = v&1*255, v>>1&3*85, v>>3*255
+		case PixelFormatGRAY8:
+			r, g, b = v, v, v
+		default:
+			return palette, false
+		}
+		palette[i] = opaque + r<<16 + g<<8 + b // As in FFmpeg, the numbers that the formats with 4 bits do not use can overflow.
+	}
+	return palette, true
+}

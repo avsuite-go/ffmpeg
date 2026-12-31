@@ -21,6 +21,7 @@ import (
 	"math"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // matrix3 is a matrix for three colors.
@@ -199,7 +200,7 @@ func pow32(x, y float32) float32 {
 	if x == 0 && y == 0 {
 		return 1
 	}
-	return float32(math.Exp(float64(y) * math.Log(float64(x))))
+	return float32(libm.QuickExp(float64(y) * math.Log(float64(x))))
 }
 
 // blend returns a value between a and b.

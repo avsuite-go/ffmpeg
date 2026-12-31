@@ -62,7 +62,7 @@ func bark(frequency float32) float32 {
 //   - frequency: the frequency in Hz.
 func stereoDemask(frequency float32) float32 {
 	x := min(float64(bark(frequency)), 15.5) / 15.5
-	return float32(math.Pow(10.0, float64(1.25*(1-libm.Cos(math.Pi*x)))-2.5))
+	return float32(libm.QuickPow(10.0, float64(1.25*(1-libm.Cos(math.Pi*x)))-2.5))
 }
 
 // spreading returns the masking at a distance from a frequency. It is s3_func in LAME.
@@ -157,11 +157,11 @@ func newPartitions(s *settings, short bool) (*partitions, *bandMap) {
 		least := math.MaxFloat32
 		for ; at < end; at++ {
 			frequency := float32(float64(float32(s.sampleRate)*float32(at)) / (1000 * float64(size)))
-			level := float32(math.Pow(10, 0.1*float64(s.quietLevel(frequency*1000)-20)))
+			level := float32(libm.QuickPow(10, 0.1*float64(s.quietLevel(frequency*1000)-20)))
 			least = min(least, float64(level*float32(p.lines[i])))
 		}
 		p.quiet[i] = float32(least)
-		p.tonal[i] = float32(math.Pow(10, s.tonalLevel(centers[i], short)/10) * float64(p.lines[i]))
+		p.tonal[i] = float32(libm.QuickPow(10, s.tonalLevel(centers[i], short)/10) * float64(p.lines[i]))
 		p.slope[i] = libm.Pow32(10, s.maskSlope*(float32(p.count-i)/float32(p.count))*0.1)
 	}
 
@@ -173,7 +173,7 @@ func newPartitions(s *settings, short bool) (*partitions, *bandMap) {
 			if v := centers[i]; v >= low {
 				level = float32(levelHigh*(v-low))/(high-low) + float32(levelLow*(high-v))/(high-low)
 			}
-			norm = float32(math.Pow(10, float64(level)/10))
+			norm = float32(libm.QuickPow(10, float64(level)/10))
 		}
 		var row [maxPartitions]float32
 		p.first[i] = -1
@@ -224,7 +224,7 @@ func newEqualLoudness(s *settings) *[longTransform / 2]float32 {
 	frequency, sum := float32(0), float32(0)
 	for i := range w {
 		frequency += each
-		w[i] = float32(1 / math.Pow(10, float64(s.quietLevel(frequency)/10)))
+		w[i] = float32(1 / libm.QuickPow(10, float64(s.quietLevel(frequency)/10)))
 		sum += w[i]
 	}
 	sum = 1 / sum

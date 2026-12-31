@@ -139,7 +139,7 @@ var levelDifferences = [stereoLevels]float64{
 //
 // Parameters:
 //   - level: the level in decibels.
-func amplitude(level float64) float32 { return float32(math.Pow(10, level/20)) }
+func amplitude(level float64) float32 { return float32(libm.QuickPow(10, level/20)) }
 
 // These are the values of the coherence and their arccosines.
 var (
@@ -245,7 +245,7 @@ var fixedStereoTables = sync.OnceValue(func() *stereoTables[int32] {
 	toAngle := func(radians float32, bits int) int32 { return fromFloat64(float64(radians)/math.Pi, bits) }
 	for i, level := range levelDifferences {
 		gain := func(level float64) int32 {
-			return fromFloat[int32](float32(math.Sqrt(2/(1+math.Pow(10, level/10)))), 30)
+			return fromFloat[int32](float32(math.Sqrt(2/(1+libm.QuickPow(10, level/10)))), 30)
 		}
 		right, left := gain(level), gain(-level)
 		column := 0

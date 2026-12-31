@@ -77,3 +77,56 @@ func FuzzRead(f *testing.F) {
 		}
 	})
 }
+
+// testData returns bytes in which the small values occur more frequently, and with some bytes that repeat.
+//
+// Parameters:
+//   - size: the number of bytes.
+func testData(size int) []byte {
+	random := rand.New(rand.NewPCG(3, uint64(size)))
+	data := make([]byte, size)
+	for i := range data {
+		if data[i] = byte(min(random.IntN(256), random.IntN(256))); i >= 300 && random.IntN(9) != 0 {
+			data[i] = data[i-300]
+		}
+	}
+	return data
+}
+
+// TestEncoder compresses data in parts, and gives it to the decoder.
+func TestEncoder(t *testing.T) {
+	var e lzw.Encoder
+	for _, size := range []int{0, 1, 2, 255, 3838, 3839, 3840, 100000} {
+		for _, tiff := range []bool{false, true} {
+			want := testData(size)
+			e.Reset(tiff, nil)
+			e.Write(want[:size/3])
+			e.Write(want[size/3:])
+			packed := e.Finish()
+			if !tiff {
+				packed = blocks(packed)
+			}
+			var d lzw.Decoder
+			if err := d.Reset(8, packed, tiff); err != nil {
+				t.Fatal(err)
+			}
+			got := make([]byte, size+1)
+			if n := d.Read(got); !bytes.Equal(got[:n], want) {
+				t.Errorf("%d bytes, TIFF %v: the decoder gives %d different bytes", size, tiff, n)
+			}
+		}
+	}
+}
+
+// BenchmarkEncoder measures the speed of the encoder.
+func BenchmarkEncoder(b *testing.B) {
+	data := testData(1 << 20)
+	b.SetBytes(int64(len(data)))
+	var e lzw.Encoder
+	var buffer []byte
+	for b.Loop() {
+		e.Reset(false, buffer)
+		e.Write(data)
+		buffer = e.Finish()
+	}
+}

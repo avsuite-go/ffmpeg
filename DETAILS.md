@@ -126,7 +126,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/textsub` | The codecs SubRip, WebVTT, `mov_text` (MP4) and plain text, the encoder for TTML, and the decoders for JACOsub, MicroDVD, MPL2, PJS, RealText, SAMI, SubViewer, SubViewer 1, VPlayer and Spruce STL |
 | `avcodec/timedtext` | The decoders for text subtitles with a layout: EBU STL, Blu-ray text (HDMV TextST), Kate, TTML and USF |
 | `internal/ttml`, `internal/xmltree` | The times in a TTML document, and XML documents in memory |
-| `avcodec/picture` | The parts that decoders of pictures and of simple video codecs have in common. A decoder gives one function that reads a packet and returns a frame |
+| `avcodec/picture` | The parts that decoders and encoders of pictures and of simple video codecs have in common. A decoder gives one function that reads a packet and returns a frame. An encoder implements the interface `Coder`, which makes a packet from a frame |
 | `avcodec/still` | The decoders for BMP, PCX, QOI, SGI, Sun Raster, Targa, WBMP, XBM and XWD pictures. It also has those for DDS, FITS, HDR, MSP, PGX, Photo CD, PIC, PICT, PIX, PSD, PTX, TXD, VBN and X-Face. The tests make random files and compare them with FFmpeg |
 | `avcodec/dpx` | The decoder for DPX pictures from film scanners, with all formats that FFmpeg supports |
 | `avcodec/texture` | The decompression of graphics card textures (DXT and RGTC). The decoders for DDS, TXD and VBN use it |
@@ -138,7 +138,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/animation` | The decoders for old animation programs and special devices: Autodesk FLIC, Deluxe Paint Animation, Commodore CDXL, CD+G karaoke discs and the Playdate console |
 | `avcodec/cga` | The colors of the first graphics cards for personal computers |
 | `avcodec/pnm` | The decoders for PBM, PGM, PGMYUV, PPM, PAM, PFM and PHM pictures |
-| `avcodec/png`, `avcodec/gif` | The decoders for PNG and APNG, and for GIF |
+| `avcodec/png`, `avcodec/gif` | The decoders and the encoders for PNG and APNG, and for GIF. [The picture encoders](#the-picture-encoders) describes the encoders |
 | `avcodec/tiff` | TIFF pictures with all types of compression that FFmpeg supports without LZMA, and DNG pictures from camera sensors. As in FFmpeg, usual TIFF files with tiles or with JPEG data give an empty picture. Unlike FFmpeg, the decoder keeps no tags from the file before, and it decodes Deflate data with 12 bits. The tests make random files and compare them with FFmpeg. |
 | `avcodec/exr` | OpenEXR pictures with all types of compression, with tiles, layers and more than one part. A cosine transform (DWA) has the colors of FFmpeg on x86. Unlike FFmpeg, the decoder accepts PIZ blocks that need very large tables. The tests make random files and compare them with FFmpeg. |
 | `internal/fax` | Decompresses the formats of facsimile machines (ITU-T T.4 and T.6), which TIFF files contain |
@@ -257,7 +257,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/stillimage` | The first picture of a file, for filter options that name an image file |
 | `internal/prefetch` | Requests to load reference samples into the cache of the processor before a video decoder uses them |
 | `internal/bitio` | Readers and writers for single bits, tables for variable-length codes, and Golomb codes |
-| `internal/inflate`, `internal/lzw`, `internal/snappy` | Decoders for data that is compressed with Deflate, LZW or Snappy. They write directly to a picture, and they keep the correct part of damaged data as FFmpeg does |
+| `internal/deflate` | A port of the compressor of zlib 1.3. Its output is identical to that of zlib. Thus, the PNG files are the same as those of FFmpeg |
+| `internal/inflate`, `internal/lzw`, `internal/snappy` | Decoders for data that is compressed with Deflate, LZW or Snappy. They write directly to a picture, and they keep the correct part of damaged data as FFmpeg does. `internal/lzw` also has the encoder for GIF and TIFF files |
 | `internal/half` | Changes 16-bit floating-point numbers to 32-bit numbers |
 | `internal/adpcm` | The ADPCM decoder without the details of the formats, the steps of a sample, and the trellis search of the encoders |
 | `internal/celp` | The parts that the speech codecs have in common: filters, pulses, pitch and line spectral frequencies |
@@ -641,6 +642,20 @@ The option `threads` sets the number of cores, and `slices` sets the number of s
 
 Some formats have no slices, such as WMV 1 and motion JPEG. For motion JPEG, each goroutine keeps the codes of its rows, and the encoder joins them. Thus motion JPEG can use many cores, and the output stays the same. The encoder calculates new Huffman codes for each picture, unless you use `-huffman default` or more than one slice.
 
+### The picture encoders
+
+In these formats, each packet contains one picture. The package `avcodec/picture` has the part that all encoders use. An encoder implements the interface `Coder`, and `RegisterEncoder` connects it to the program. If the pictures are independent, each thread has its own `Coder` and compresses a different frame. The option `threads` sets the number of threads. It does not change the output.
+
+| Encoder | Method |
+| --- | --- |
+| `png` | A filter changes each row, and `internal/deflate` compresses the result. `-pred mixed` selects the best filter for each row |
+| `apng` | Each image contains only the area that changes. The encoder compresses each image with a maximum of six methods at the same time, and keeps the smallest result |
+| `gif` | Each image contains only the area that changes. The pixels in this area that do not change become transparent, because such pixels need fewer bytes |
+
+GIF pictures have a maximum of 256 colors. The filters `palettegen` and `paletteuse` select the best colors for a video. Without them, the encoder uses a constant palette.
+
+To add an encoder, put its checksums in a list for `codectest.CheckVideoEncoders`. This function also compares the packets with those of FFmpeg.
+
 ### The picture scaler
 
 A `swscale.Context` converts one frame at a time. It keeps its filters and tables while the properties of the frames stay the same. There are two methods:
@@ -755,6 +770,7 @@ To change a shared function, change that repository first. After the merge, use 
 These rules prevent slow vector code on amd64:
 
 - If a function uses only 128-bit vectors, call `pixelvec.PrepareSmallVectors` at its start. If it uses 256-bit vectors, call `vec.ClearUpperHalves` at its end. If it uses the package `simd`, call `kernel.FinishVectors` after its last vector operation.
+- Go 1.27 can write the upper halves of the vector registers when it interrupts a calculation that is longer than 10 ms. After that, fused operations are very slow on Intel processors. This also occurs in code without vectors, because `math.FMA` and `math.Exp` use fused operations, and `math.Pow` and `math.Tanh` use `math.Exp`. In loops, use the functions of `internal/libm`, such as `QuickPow` and `QuickExp`, or call `kernel.FinishVectors` first. To find this fault, compare the time of a command on one core with its time when `GODEBUG=asyncpreemptoff=1` is set. The development version of Go saves these registers in a different way, so examine this again with Go 1.28.
 - Use a broadcast of zero, and not an empty vector such as `vec.Uint8x16{}`. Go makes an empty vector with an SSE instruction.
 - Do not put vectors in an array or in a structure after the first 256-bit instruction. Do not copy arrays there.
 - Use `pixelvec.View` to read and write the rows of a block. It examines the size of the block one time. A slice needs a check for each row.
@@ -2081,6 +2097,8 @@ These parts have a different behaviour:
 - In a UTF-16 subtitle file, FFmpeg removes a part of a character that is not ASCII if it comes directly after a line break. The port keeps the character.
 - With `-stream_loop`, FFmpeg cannot go to the start of a text subtitle file, and stops with an error. The port reads the file again.
 - The command does not show the chapters and the ID3 tags of a WAV file.
+- FFmpeg writes incorrect colors of the display in the PNG chunk mDCV. The port writes the correct colors.
+- FFmpeg writes some GIF animations incorrectly, and the port writes them correctly. This applies to these pictures: a picture after one with transparent pixels, a picture after one with a different palette, a picture in which only the last row has pixels at the left or right edge, and a palette that has one color two times. All other GIF files are the same.
 - The command does not find the size of a PNG picture in an audio file, because the decoder for this format is not in the port yet. FLAC files contain the size. For MP3 files, copy only the audio (`-map 0:a`).
 - For a picture file whose decoder is not in the port yet, the command does not find the size and the pixel format. You can copy such pictures (`-c copy`) to other files with the muxers `image2`, `image2pipe`, `gif` and `apng`. The muxers `ico` and `webp` need the size.
 - H.264 streams with flexible macroblock order, which FFmpeg cannot decode, can have a different number of delayed frames (`has_b_frames`).

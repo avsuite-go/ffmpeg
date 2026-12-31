@@ -12,7 +12,7 @@
 
 // Ported to Go from libavcodec/decode.c in FFmpeg 9.1.
 
-// Package picture has the parts that decoders have in common if each packet contains one picture.
+// Package picture has the parts that decoders and encoders have in common if each packet contains one picture.
 //
 // Such a decoder embeds [Base] and implements [Reader]. If it keeps nothing from one packet to the next, a [Function] is
 // sufficient.

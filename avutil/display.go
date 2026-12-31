@@ -17,7 +17,11 @@
 
 package avutil
 
-import "math"
+import (
+	"math"
+
+	"github.com/avsuite-go/ffmpeg/internal/libm"
+)
 
 // Display converts between the values of a picture and the light of a display.
 //
@@ -40,8 +44,8 @@ type curve struct {
 //   - gamma: the exponent.
 func power(gamma float64) curve {
 	return curve{
-		func(v float64) float64 { return math.Pow(max(v, 0), gamma) },
-		func(v float64) float64 { return math.Pow(max(v, 0), 1/gamma) },
+		func(v float64) float64 { return libm.QuickPow(max(v, 0), gamma) },
+		func(v float64) float64 { return libm.QuickPow(max(v, 0), 1/gamma) },
 	}
 }
 
@@ -58,7 +62,7 @@ var srgb = curve{
 		case v < 12.92*0.0031308:
 			return v / 12.92
 		}
-		return math.Pow((v+(a-1))/a, 2.4)
+		return libm.QuickPow((v+(a-1))/a, 2.4)
 	},
 	func(v float64) float64 {
 		const a = 1.055
@@ -68,7 +72,7 @@ var srgb = curve{
 		case v < 0.0031308:
 			return 12.92 * v
 		}
-		return float64(a*math.Pow(v, 1/2.4)) - (a - 1)
+		return float64(a*libm.QuickPow(v, 1/2.4)) - (a - 1)
 	},
 }
 
@@ -84,18 +88,18 @@ const (
 // pq is the curve of SMPTE ST 2084. Its light is not relative to the display.
 var pq = curve{
 	func(v float64) float64 {
-		e := math.Pow(v, 1/pqM)
+		e := libm.QuickPow(v, 1/pqM)
 		if e < pqC1 {
 			return 0
 		}
-		return 10000 * math.Pow((e-pqC1)/(pqC2-float64(pqC3*e)), 1/pqN)
+		return 10000 * libm.QuickPow((e-pqC1)/(pqC2-float64(pqC3*e)), 1/pqN)
 	},
 	func(v float64) float64 {
 		if v < 0 {
 			return 0
 		}
-		l := math.Pow(v/10000, pqN)
-		return math.Pow((pqC1+float64(pqC2*l))/(1+float64(pqC3*l)), pqM)
+		l := libm.QuickPow(v/10000, pqN)
+		return libm.QuickPow((pqC1+float64(pqC2*l))/(1+float64(pqC3*l)), pqM)
 	},
 }
 
@@ -108,7 +112,7 @@ var hlg = curve{
 		case v <= 0.5:
 			return v * v / 3
 		}
-		return (math.Exp((v-hlgC)/hlgA) + hlgB) / 12
+		return (libm.QuickExp((v-hlgC)/hlgA) + hlgB) / 12
 	},
 	func(v float64) float64 {
 		switch {
@@ -156,21 +160,21 @@ func relative(c curve, white, black float64) Display {
 //
 // Parameters: refer to [relative].
 func reference(white, black float64) Display {
-	whiteRoot, blackRoot := math.Pow(white, 1/2.4), math.Pow(black, 1/2.4)
-	a := math.Pow(whiteRoot-blackRoot, 2.4)
+	whiteRoot, blackRoot := libm.QuickPow(white, 1/2.4), libm.QuickPow(black, 1/2.4)
+	a := libm.QuickPow(whiteRoot-blackRoot, 2.4)
 	b := blackRoot / (whiteRoot - blackRoot)
 	return Display{
 		each(func(v float64) float64 {
 			if v < -b {
 				return 0
 			}
-			return a * math.Pow(v+b, 2.4)
+			return a * libm.QuickPow(v+b, 2.4)
 		}),
 		each(func(v float64) float64 {
 			if v < 0 {
 				return 0
 			}
-			return math.Pow(v/a, 1/2.4) - b
+			return libm.QuickPow(v/a, 1/2.4) - b
 		}),
 	}
 }
@@ -185,14 +189,14 @@ func cinema(white, black float64) Display {
 	return Display{
 		func(v *[3]float64) {
 			for i, part := range parts {
-				light := math.Pow(max(v[i], 0), 2.6) * peak / scale
+				light := libm.QuickPow(max(v[i], 0), 2.6) * peak / scale
 				v[i] = float64(light*(float64(part*white)-float64(part*black))) + float64(part*black)
 			}
 		},
 		func(v *[3]float64) {
 			for i, part := range parts {
 				light := (v[i] - float64(part*black)) / (float64(part*white) - float64(part*black))
-				v[i] = math.Pow(max(light, 0)*scale/peak, 1/2.6)
+				v[i] = libm.QuickPow(max(light, 0)*scale/peak, 1/2.6)
 			}
 		},
 	}
@@ -203,14 +207,14 @@ func cinema(white, black float64) Display {
 // Parameters: refer to [relative].
 func broadcast(white, black float64) Display {
 	gamma := max(1.2+float64(0.42*math.Log10(white/1000)), 1)
-	beta := math.Sqrt(3 * math.Pow(black/white, 1/gamma))
+	beta := math.Sqrt(3 * libm.QuickPow(black/white, 1/gamma))
 	luma := func(v *[3]float64) float64 { return float64(0.2627*v[0]) + float64(0.6780*v[1]) + float64(0.0593*v[2]) }
 	return Display{
 		func(v *[3]float64) {
 			for i := range v {
 				v[i] = hlg.toLight(float64((1-beta)*v[i]) + beta)
 			}
-			scale := white * math.Pow(max(luma(v), 0), gamma-1)
+			scale := white * libm.QuickPow(max(luma(v), 0), gamma-1)
 			for i := range v {
 				v[i] *= scale
 			}
@@ -218,7 +222,7 @@ func broadcast(white, black float64) Display {
 		func(v *[3]float64) {
 			scale := 0.0
 			if y := luma(v); y > 0 {
-				scale = math.Pow(y/white, (1-gamma)/gamma) / white
+				scale = libm.QuickPow(y/white, (1-gamma)/gamma) / white
 			}
 			for i := range v {
 				v[i] = (hlg.toValue(v[i]*scale) - beta) / (1 - beta)

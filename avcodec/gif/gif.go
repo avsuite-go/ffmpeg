@@ -17,7 +17,7 @@
 
 // Ported to Go from libavcodec/gifdec.c in FFmpeg 9.1.
 
-// Package gif decodes animated and still GIF files.
+// Package gif reads and writes animated and still GIF files.
 //
 // Each image changes a part of the previous picture, thus the decoder keeps this picture.
 package gif

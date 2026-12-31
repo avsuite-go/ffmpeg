@@ -23,6 +23,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"github.com/avsuite-go/ffmpeg/sox/internal/ctext"
 )
 
@@ -113,7 +114,7 @@ func (d *drawing) pitch() int {
 func (d *drawing) frequency(row int) float64 {
 	if d.logarithmic {
 		low, high := float64(math.Log10(d.low)), float64(math.Log10(d.high))
-		return math.Pow(10, float64(float64(row)*((high-low)/float64(d.rows-1)))+low)
+		return libm.QuickPow(10, float64(float64(row)*((high-low)/float64(d.rows-1)))+low)
 	}
 	return float64(float64(row)*((d.high-d.low)/float64(d.rows-1))) + d.low
 }

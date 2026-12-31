@@ -23,6 +23,7 @@ import (
 	"sync"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // matrix holds the coefficients that convert YUV to RGB, multiplied by 65536: red from V, blue from U, green from U
@@ -303,7 +304,7 @@ func (c *yuvToRGB) pick(u, v int32) (red, green, blue int32) {
 func gammaTable(size int, power, scale float64, round func(float64) float64) []uint16 {
 	table := make([]uint16, size)
 	for i := range table {
-		table[i] = uint16(round(math.Pow(float64(i)/float64(size-1), power) * scale))
+		table[i] = uint16(round(libm.QuickPow(float64(i)/float64(size-1), power) * scale))
 	}
 	return table
 }
