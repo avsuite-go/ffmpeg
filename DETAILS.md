@@ -768,7 +768,7 @@ The program selects the fastest level for each function when it starts. On amd64
 
 Go 1.27 enables its vector package only when `GOEXPERIMENT=simd` is set. A module cannot set this variable, thus a usual `go build` or `go install` makes a program without the vector code. If your program imports this library, set the variable in your own build. To set it for all your Go programs, use `go env -w GOEXPERIMENT=simd`.
 
-The MPEG video encoders, the VP9 decoder, the H.264 decoder, the HEVC decoder, the AV1 decoder and the picture scaler have assembly for some functions. The other parts, such as the filters and the sound codecs, have only vector code.
+The MPEG video encoders, the H.264 encoder, the VP9 decoder, the H.264 decoder, the HEVC decoder, the AV1 decoder and the picture scaler have assembly for some functions. The other parts, such as the filters and the sound codecs, have only vector code.
 
 This table shows the processor time to decode a video, in seconds, on a 2.1 GHz Intel Xeon with one thread.
 

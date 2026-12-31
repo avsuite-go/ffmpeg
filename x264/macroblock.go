@@ -365,7 +365,7 @@ func (h *coder[P]) predictTwo(x, y, width, height int) {
 	x0, y0 := h.clippedVector(0, x, y)
 	x1, y1 := h.clippedVector(1, x, y)
 	size := sizeOf[height][width]
-	var buffer0, buffer1 [16 * 16]P
+	buffer0, buffer1 := &h.pair[0], &h.pair[1]
 	for p := range h.lumaPlanes() {
 		a, strideA := h.k.getLuma(buffer0[:], 16, &mb.pic.references[0][index0][p], x0, y0, 4*width, 4*height, &noWeight)
 		b, strideB := h.k.getLuma(buffer1[:], 16, &mb.pic.references[1][index1][p], x1, y1, 4*width, 4*height, &noWeight)

@@ -17,6 +17,8 @@
 
 package x264
 
+import "unsafe"
+
 import "encoding/binary"
 
 // meanBlocks writes the mean of two blocks.
@@ -150,6 +152,14 @@ func (r *reference[P]) find(x, y int) (first, second []P) {
 	return first, second
 }
 
+// place returns the picture and the position in it for a vector that needs only one picture.
+//
+// Parameters:
+//   - x, y: the vector, in quarters of a pixel. Both components are even.
+func (r *reference[P]) place(x, y int) (pix []P, at int) {
+	return r.planes[y&2+x&2>>1], r.at + y>>2*r.stride + x>>2
+}
+
 // moveLuma writes the prediction of a luma block.
 //
 // Parameters:
@@ -219,8 +229,12 @@ func moveChroma[P sample](blue, red []P, strideD int, src []P, at, strideS, x, y
 func interleave[P sample](dst []P, strideD int, a []P, strideA int, b []P, strideB, width, height int) {
 	for y := range height {
 		d, p, q := dst[y*strideD:][:2*width], a[y*strideA:][:width], b[y*strideB:][:width]
-		for x, v := range p {
-			d[2*x], d[2*x+1] = v, q[x]
+		x := 0
+		if hasVectors && unsafe.Sizeof(P(0)) == 1 {
+			x = interleaveVector(bytesOf(d), bytesOf(p), bytesOf(q))
+		}
+		for ; x < len(p); x++ {
+			d[2*x], d[2*x+1] = p[x], q[x]
 		}
 	}
 }
@@ -234,7 +248,11 @@ func interleave[P sample](dst []P, strideD int, a []P, strideA int, b []P, strid
 func separate[P sample](a []P, strideA int, b []P, strideB int, src []P, strideS, width, height int) {
 	for y := range height {
 		p, q, s := a[y*strideA:][:width], b[y*strideB:][:width], src[y*strideS:][:2*width]
-		for x := range p {
+		x := 0
+		if hasVectors && unsafe.Sizeof(P(0)) == 1 {
+			x = separateVector(bytesOf(p), bytesOf(q), bytesOf(s))
+		}
+		for ; x < len(p); x++ {
 			p[x], q[x] = s[2*x], s[2*x+1]
 		}
 	}

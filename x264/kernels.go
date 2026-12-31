@@ -27,6 +27,9 @@ type kernels[P sample] struct {
 	satd [blockSizes]compareFunc[P] // The sum of the absolute differences after a transform of 4x4 pixels.
 	sa8d [blockSizes]compareFunc[P] // The same after a transform of 8x8 pixels.
 
+	// The same comparisons for more than one position in a picture.
+	sadMany, satdMany [blockSizes]compareManyFunc[P]
+
 	texture         [size8x8 + 1]func(pix []P, stride int) texture
 	sums            [size8x8 + 1]func(pix []P, stride int) (sum, squares uint32)
 	similarityBlock func(a []P, strideA int, b []P, strideB int) similaritySums
@@ -62,6 +65,7 @@ func plainKernels[P sample]() kernels[P] {
 			k.satd[size] = newSATD[P](width, height)
 		}
 	}
+	k.compareMany()
 	k.sa8d[size16x16], k.sa8d[size8x8] = newSA8D[P](16), newSA8D[P](8)
 	for size := range size8x8 + 1 {
 		k.texture[size] = newTexture[P](blockWidths[size], blockHeights[size])

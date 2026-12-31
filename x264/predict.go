@@ -17,6 +17,11 @@
 
 package x264
 
+import (
+	"encoding/binary"
+	"unsafe"
+)
+
 // predictFunc writes the prediction of a block from the samples around it.
 //
 // Parameters:
@@ -38,11 +43,33 @@ const (
 //   - width, height: the size of the block.
 //   - v: the value.
 func fill[P sample](p []P, width, height int, v P) {
+	if unsafe.Sizeof(v) == 1 && width >= 4 {
+		fillBytes(bytesOf(p), width, height, uint8(v))
+		return
+	}
 	for y := range height {
 		row := p[y*outputStride:][:width]
 		for x := range row {
 			row[x] = v
 		}
+	}
+}
+
+// fillBytes is [fill] for samples of 8 bits. It writes 4 or 8 samples at the same time.
+//
+// Parameters:
+//   - p, height, v: refer to fill.
+//   - width: the number of columns, 4, 8 or 16.
+func fillBytes(p []uint8, width, height int, v uint8) {
+	all := uint64(v) * 0x0101010101010101
+	for y := range height {
+		row := p[y*outputStride:][:width]
+		if width == 4 {
+			binary.LittleEndian.PutUint32(row, uint32(all))
+			continue
+		}
+		binary.LittleEndian.PutUint64(row, all)
+		binary.LittleEndian.PutUint64(row[width-8:], all)
 	}
 }
 
@@ -78,7 +105,7 @@ func newVertical[P sample](width, height int) predictFunc[P] {
 	return func(p []P) {
 		top := p[predictTop:][:width]
 		for y := range height {
-			copy(p[predictBlock+y*outputStride:], top)
+			copyRow(p[predictBlock+y*outputStride:], top, width)
 		}
 	}
 }
@@ -138,6 +165,10 @@ func newPlane[P sample](width, height int) predictFunc[P] {
 		}
 		stepX, stepY := slope(width, sumX), slope(height, sumY)
 		start := 16*(int(p[predictLeft+(height-1)*outputStride])+int(p[width])) - (width/2-1)*stepX - (height/2-1)*stepY + 16
+		if hasVectors && unsafe.Sizeof(p[0]) == 1 {
+			planeVector(bytesOf(p[predictBlock:]), width, height, start, stepX, stepY)
+			return
+		}
 		for y := range height {
 			row, v := p[predictBlock+y*outputStride:][:width], start+y*stepY
 			for x := range row {
@@ -194,87 +225,145 @@ func mean2[P sample](a, b P) P { return P((uint32(a) + uint32(b) + 1) >> 1) }
 //   - a, b, c: the samples. The second one has two times the weight.
 func mean3[P sample](a, b, c P) P { return P((uint32(a) + 2*uint32(b) + uint32(c) + 2) >> 2) }
 
-// The predictions with a direction use the neighbors of a block as one line. The line starts at the bottom of the left column,
-// continues to the corner, and ends at the last sample of the row above the block.
+// lineCorner is the index of the corner in a [borderLine].
+const lineCorner = 16
 
-// predictDirection writes the prediction of a 4x4 or 8x8 block along a direction.
+// borderLine has the neighbors of a block as one line. The line starts at the bottom of the left column, continues to the corner, and
+// ends at the last sample of the row above the block. The first and the last sample continue to the ends of the array.
+type borderLine[P sample] [48]P
+
+// extend continues the first and the last sample to the ends of the array.
+//
+// Parameters:
+//   - size: the number of columns and rows of the block.
+func (l *borderLine[P]) extend(size int) {
+	first, last := lineCorner-size, lineCorner+2*size
+	for i := range first {
+		l[i] = l[first]
+	}
+	for i := last + 1; i <= lineCorner+2*8+1; i++ {
+		l[i] = l[last]
+	}
+}
+
+// filter calculates the mean values at the indexes 1 to 32.
+//
+// Parameters:
+//   - two: gets the mean of each sample and the subsequent one.
+//   - three: gets the weighted mean of each sample and the two samples adjacent to it.
+func (l *borderLine[P]) filter(two, three *borderLine[P]) {
+	if hasVectors && unsafe.Sizeof(l[0]) == 1 {
+		filterLineVector((*borderLine[uint8])(unsafe.Pointer(l)), (*borderLine[uint8])(unsafe.Pointer(two)), (*borderLine[uint8])(unsafe.Pointer(three)))
+		return
+	}
+	before, v := l[0], l[1]
+	for i := 1; i <= 32; i++ {
+		after := l[i+1]
+		two[i], three[i] = mean2(v, after), mean3(before, v, after)
+		before, v = v, after
+	}
+}
+
+// copyRow copies one row of a block.
+//
+// Parameters:
+//   - dst, src: the rows.
+//   - size: the number of samples, 4, 8 or 16.
+func copyRow[P sample](dst, src []P, size int) {
+	switch size {
+	case 4:
+		*(*[4]P)(dst) = [4]P(src)
+	case 8:
+		*(*[8]P)(dst) = [8]P(src)
+	case 16:
+		*(*[16]P)(dst) = [16]P(src)
+	}
+}
+
+// predictDirection writes the prediction of a 4x4 or 8x8 block along a direction. Each row of the prediction is a part of a line with
+// mean values.
 //
 // Parameters:
 //   - dst: gets the block. The distance between two rows is outputStride.
-//   - line: the neighbors.
-//   - corner: the index of the corner in the line.
+//   - line: the neighbors. The function continues its ends.
 //   - size: the number of columns and rows.
 //   - mode: the direction.
-func predictDirection[P sample](dst, line []P, corner, size, mode int) {
+func predictDirection[P sample](dst []P, line *borderLine[P], size, mode int) {
+	const corner = lineCorner
+	var two, three borderLine[P]
+	line.extend(size)
+	line.filter(&two, &three)
 	switch mode {
 	case predictDDL:
-		top := line[corner+1:][:2*size]
 		for y := range size {
-			for x := range size {
-				i := x + y
-				dst[y*outputStride+x] = mean3(top[i], top[i+1], top[min(i+2, 2*size-1)])
-			}
+			copyRow(dst[y*outputStride:], three[corner+2+y:], size)
 		}
 	case predictDDR:
 		for y := range size {
-			for x := range size {
-				i := corner + x - y
-				dst[y*outputStride+x] = mean3(line[i-1], line[i], line[i+1])
-			}
-		}
-	case predictVR:
-		for y := range size {
-			for x := range size {
-				i := corner + x - y>>1
-				switch d := 2*x - y; {
-				case d < 0:
-					i = corner + 1 + d
-					dst[y*outputStride+x] = mean3(line[i-1], line[i], line[i+1])
-				case d&1 == 0:
-					dst[y*outputStride+x] = mean2(line[i], line[i+1])
-				default:
-					dst[y*outputStride+x] = mean3(line[i-1], line[i], line[i+1])
-				}
-			}
-		}
-	case predictHD:
-		for y := range size {
-			for x := range size {
-				i := corner - y + x>>1
-				switch d := 2*y - x; {
-				case d < 0:
-					i = corner - 1 - d
-					dst[y*outputStride+x] = mean3(line[i-1], line[i], line[i+1])
-				case d&1 == 0:
-					dst[y*outputStride+x] = mean2(line[i-1], line[i])
-				default:
-					dst[y*outputStride+x] = mean3(line[i-1], line[i], line[i+1])
-				}
-			}
+			copyRow(dst[y*outputStride:], three[corner-y:], size)
 		}
 	case predictVL:
+		for y := 0; y < size; y += 2 {
+			copyRow(dst[y*outputStride:], two[corner+1+y/2:], size)
+			copyRow(dst[(y+1)*outputStride:], three[corner+2+y/2:], size)
+		}
+	case predictVR:
+		// The even and the odd rows each have their own line. Each row starts one sample before the previous row of its type.
+		var steps [32]P
+		stepLines(&steps, &two, &three, mode)
+		even, odd := steps[:16], steps[16:]
+		for y := 0; y < size; y += 2 {
+			copyRow(dst[y*outputStride:], even[4-y/2:], size)
+			copyRow(dst[(y+1)*outputStride:], odd[4-y/2:], size)
+		}
+	case predictHD:
+		var steps [32]P
+		stepLines(&steps, &two, &three, mode)
 		for y := range size {
-			for x := range size {
-				i := corner + 1 + x + y>>1
-				if y&1 == 0 {
-					dst[y*outputStride+x] = mean2(line[i], line[i+1])
-				} else {
-					dst[y*outputStride+x] = mean3(line[i], line[i+1], line[i+2])
-				}
-			}
+			copyRow(dst[y*outputStride:], steps[2*(7-y):], size)
 		}
 	case predictHU:
+		var steps [32]P
+		stepLines(&steps, &two, &three, mode)
 		for y := range size {
-			for x := range size {
-				// The last sample of the column has no sample below it.
-				i := corner - 1 - y - x>>1
-				last := corner - size
-				if x&1 == 0 {
-					dst[y*outputStride+x] = mean2(line[max(i, last)], line[max(i-1, last)])
-				} else {
-					dst[y*outputStride+x] = mean3(line[max(i, last)], line[max(i-1, last)], line[max(i-2, last)])
-				}
-			}
+			copyRow(dst[y*outputStride:], steps[2*y:], size)
+		}
+	}
+}
+
+// stepLines writes the lines for the directions that use the two types of mean values in turn. The result is correct for the two sizes
+// of a block.
+//
+//   - predictVR: there are two lines with 16 samples, for the even and the odd rows. The row above the block starts at index 4. The
+//     mean values of the left column are before it.
+//   - predictHD: the line starts at the bottom of the left column. The row above the block starts at index 16.
+//   - predictHU: the line starts at the top of the left column.
+//
+// Parameters:
+//   - steps: gets the lines.
+//   - two, three: refer to [borderLine.filter].
+//   - mode: the direction.
+func stepLines[P sample](steps *[32]P, two, three *borderLine[P], mode int) {
+	const corner = lineCorner
+	if hasVectors && unsafe.Sizeof(steps[0]) == 1 {
+		stepLinesVector((*[32]uint8)(unsafe.Pointer(steps)), (*borderLine[uint8])(unsafe.Pointer(two)), (*borderLine[uint8])(unsafe.Pointer(three)), mode)
+		return
+	}
+	switch mode {
+	case predictVR:
+		for i := range 4 {
+			steps[3-i], steps[16+3-i] = three[corner-1-2*i], three[corner-2-2*i]
+		}
+		copy(steps[4:], two[corner:][:8])
+		copy(steps[16+4:], three[corner:][:8])
+	case predictHD:
+		for i := range 8 {
+			steps[2*i], steps[2*i+1] = two[corner-8+i], three[corner-7+i]
+		}
+		copy(steps[16:], three[corner+1:][:8])
+	case predictHU:
+		for i := range 12 {
+			steps[2*i], steps[2*i+1] = two[corner-2-i], three[corner-2-i]
 		}
 	}
 }
@@ -285,12 +374,12 @@ func predictDirection[P sample](dst, line []P, corner, size, mode int) {
 //   - mode: the direction.
 func newDirection4[P sample](mode int) predictFunc[P] {
 	return func(p []P) {
-		var line [4 + 1 + 8]P
+		var line borderLine[P]
 		for y := range 4 {
-			line[3-y] = p[predictLeft+y*outputStride]
+			line[lineCorner-1-y] = p[predictLeft+y*outputStride]
 		}
-		copy(line[4:], p[:9])
-		predictDirection(p[predictBlock:], line[:], 4, 4, mode)
+		*(*[9]P)(line[lineCorner:]) = [9]P(p)
+		predictDirection(p[predictBlock:], &line, 4, mode)
 	}
 }
 
@@ -306,38 +395,32 @@ type edges8[P sample] [36]P
 //   - neighbors: the neighbors that are available.
 //   - filters: the neighbors that the function calculates.
 func filterEdges[P sample](p []P, edges *edges8[P], neighbors, filters uint) {
-	top := p[predictTop:]
-	left := func(y int) P { return p[predictLeft+y*outputStride] }
-	if filters&hasLeft != 0 {
-		edges[15] = mean3(top[0], p[0], left(0))
-		edges[14] = mean3(pick(neighbors&hasTopLeft != 0, p[0], left(0)), left(0), left(1))
-		for y := 1; y < 7; y++ {
-			edges[14-y] = mean3(left(y-1), left(y), left(y+1))
+	var line, two, three borderLine[P]
+	*(*[17]P)(line[lineCorner:]) = [17]P(p)
+	for y := range 8 {
+		line[lineCorner-1-y] = p[predictLeft+y*outputStride]
+	}
+	if neighbors&hasTopRight == 0 {
+		for x := range 8 {
+			line[lineCorner+9+x] = line[lineCorner+8]
 		}
-		edges[7] = mean3(left(6), left(7), left(7))
+	}
+	line.extend(8)
+	line.filter(&two, &three)
+	if neighbors&hasTopLeft == 0 {
+		left, top := line[lineCorner-1], line[lineCorner+1]
+		three[lineCorner-1], three[lineCorner+1] = mean3(left, left, line[lineCorner-2]), mean3(top, top, line[lineCorner+2])
+	}
+	if filters&hasLeft != 0 {
+		*(*[9]P)(edges[7:]) = [9]P(three[8:])
 		edges[6] = edges[7]
 	}
 	if filters&hasTop != 0 {
-		edges[16] = mean3(pick(neighbors&hasTopLeft != 0, p[0], top[0]), top[0], top[1])
-		for x := 1; x < 7; x++ {
-			edges[16+x] = mean3(top[x-1], top[x], top[x+1])
+		*(*[8]P)(edges[16:]) = [8]P(three[17:])
+		if filters&hasTopRight != 0 {
+			*(*[8]P)(edges[24:]) = [8]P(three[25:])
+			edges[32] = edges[31]
 		}
-		hasMore := neighbors&hasTopRight != 0
-		edges[23] = mean3(top[6], top[7], pick(hasMore, top[8], top[7]))
-		if filters&hasTopRight == 0 {
-			return
-		}
-		if !hasMore {
-			for x := 24; x <= 32; x++ {
-				edges[x] = top[7]
-			}
-			return
-		}
-		for x := 8; x < 15; x++ {
-			edges[16+x] = mean3(top[x-1], top[x], top[x+1])
-		}
-		edges[31] = mean3(top[14], top[15], top[15])
-		edges[32] = edges[31]
 	}
 }
 
@@ -357,7 +440,7 @@ func predict8x8[P sample](dst []P, edges *edges8[P], mode int) {
 	switch mode {
 	case predictV:
 		for y := range 8 {
-			copy(dst[y*outputStride:], edges[16:24])
+			copyRow(dst[y*outputStride:], edges[16:24], 8)
 		}
 	case predictH:
 		for y := range 8 {
@@ -372,7 +455,9 @@ func predict8x8[P sample](dst []P, edges *edges8[P], mode int) {
 	case predictDC128:
 		fill(dst, 8, 8, P(1<<(depthOf[P]()-1)))
 	default:
-		predictDirection(dst, edges[:32], 15, 8, mode)
+		var line borderLine[P]
+		*(*[25]P)(line[lineCorner-8:]) = [25]P(edges[7:])
+		predictDirection(dst, &line, 8, mode)
 	}
 }
 

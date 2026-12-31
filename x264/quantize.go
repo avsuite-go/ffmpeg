@@ -35,6 +35,16 @@ func quantizeOne(v int32, factor, bias uint32) int32 {
 //   - d: the coefficients. They change to the levels.
 //   - factors, bias: the values for each coefficient. Refer to [quantizeOne].
 func quantize(d []int32, factors, bias []uint32) bool {
+	if hasVectors && len(d)&7 == 0 {
+		return quantizeVector(d, factors, bias)
+	}
+	return quantizePlain(d, factors, bias)
+}
+
+// quantizePlain is [quantize] without vectors.
+//
+// Parameters: refer to quantize.
+func quantizePlain(d []int32, factors, bias []uint32) bool {
 	factors, bias = factors[:len(d)], bias[:len(d)]
 	var all int32
 	for i, v := range d {
@@ -81,6 +91,17 @@ func quantizeMeans(d []int32, factor, bias uint32) bool {
 //   - factors: the factor for each level.
 //   - shift: the number of bits to shift to the left. It is negative for a shift to the right.
 func dequantize(d, factors []int32, shift int) {
+	if hasVectors && len(d)&7 == 0 {
+		dequantizeVector(d, factors, shift)
+		return
+	}
+	dequantizePlain(d, factors, shift)
+}
+
+// dequantizePlain is [dequantize] without vectors.
+//
+// Parameters: refer to dequantize.
+func dequantizePlain(d, factors []int32, shift int) {
 	factors = factors[:len(d)]
 	if shift >= 0 {
 		for i := range d {

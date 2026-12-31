@@ -1,0 +1,569 @@
+// Assembly code for the x264 encoder: the comparison of blocks and their mean
+// Copyright (C) 2003-2025 x264 project
+//
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation; either version 2 of the License, or
+// (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+
+// Ported to Go from common/x86/pixel-a.asm and common/x86/mc-a.asm in x264 core 165, commit b35605ac.
+
+//go:build !purego
+
+#include "textflag.h"
+
+// The factors of the first horizontal step of the transforms: the sums of adjacent samples, and their differences.
+DATA firstStep<>+0(SB)/8, $0x0101010101010101
+DATA firstStep<>+8(SB)/8, $0xFF01FF01FF01FF01
+GLOBL firstStep<>(SB), RODATA|NOPTR, $16
+DATA lowWords<>+0(SB)/4, $0x00000001
+GLOBL lowWords<>(SB), RODATA|NOPTR, $4
+
+// ARGUMENTS puts the addresses of the blocks in SI and DI, the distances between their rows in R8 and R9, three times these distances
+// in R10 and R11, and the number of rows in CX.
+#define ARGUMENTS \
+	MOVQ a+0(FP), SI        \
+	MOVQ strideA+8(FP), R8  \
+	MOVQ b+16(FP), DI       \
+	MOVQ strideB+24(FP), R9 \
+	MOVQ height+32(FP), CX  \
+	LEAQ (R8)(R8*2), R10    \
+	LEAQ (R9)(R9*2), R11
+
+// NEXT moves the addresses by four rows.
+#define NEXT \
+	LEAQ (SI)(R8*4), SI \
+	LEAQ (DI)(R9*4), DI
+
+// ADDLANES returns the sum of the values with 32 bits in Y.
+#define ADDLANES(Y, X, X1) \
+	VEXTRACTI128 $1, Y, X1       \
+	VPADDD       X1, X, X        \
+	VPSHUFD      $0x4E, X, X1    \
+	VPADDD       X1, X, X        \
+	VPSHUFD      $0xB1, X, X1    \
+	VPADDD       X1, X, X        \
+	VMOVD        X, AX           \
+	VZEROUPPER                   \
+	MOVLQZX      AX, AX          \
+	MOVQ         AX, ret+40(FP)  \
+	RET
+
+// MANY gets the parameters of a function for more than one position. SI has the address of the source, R12 has the address of the picture,
+// R8 and R9 have the distances between the rows, and R10 and R11 have three times these distances. BX and DX have the addresses of the
+// positions and of the results.
+#define MANY \
+	MOVQ source+0(FP), SI   \
+	MOVQ strideS+8(FP), R8  \
+	MOVQ pix+16(FP), R12    \
+	MOVQ stride+24(FP), R9  \
+	MOVQ places+40(FP), BX  \
+	MOVQ results+48(FP), DX \
+	MOVQ count+56(FP), R13  \
+	LEAQ (R8)(R8*2), R10    \
+	LEAQ (R9)(R9*2), R11
+
+// NEXTPLACE writes the result in AX and goes to the next position.
+#define NEXTPLACE \
+	MOVQ AX, (DX) \
+	ADDQ $8, BX   \
+	ADDQ $8, DX   \
+	DECQ R13
+
+// func sad16Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
+TEXT ·sad16Asm(SB), NOSPLIT, $0-48
+	ARGUMENTS
+	VPXOR X0, X0, X0
+loop:
+	VMOVDQU (SI), X1
+	VMOVDQU (SI)(R8*1), X2
+	VMOVDQU (SI)(R8*2), X3
+	VMOVDQU (SI)(R10*1), X4
+	VPSADBW (DI), X1, X1
+	VPSADBW (DI)(R9*1), X2, X2
+	VPSADBW (DI)(R9*2), X3, X3
+	VPSADBW (DI)(R11*1), X4, X4
+	VPADDD  X1, X2, X1
+	VPADDD  X3, X4, X3
+	VPADDD  X1, X0, X0
+	VPADDD  X3, X0, X0
+	NEXT
+	SUBQ    $4, CX
+	JNE     loop
+	VPSHUFD $0x4E, X0, X1
+	VPADDD  X1, X0, X0
+	VMOVD   X0, AX
+	MOVQ    AX, ret+40(FP)
+	RET
+
+// func sad8Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
+TEXT ·sad8Asm(SB), NOSPLIT, $0-48
+	ARGUMENTS
+	VPXOR X0, X0, X0
+loop:
+	VMOVQ   (SI), X1
+	VMOVHPS (SI)(R8*1), X1, X1
+	VMOVQ   (SI)(R8*2), X2
+	VMOVHPS (SI)(R10*1), X2, X2
+	VMOVQ   (DI), X3
+	VMOVHPS (DI)(R9*1), X3, X3
+	VMOVQ   (DI)(R9*2), X4
+	VMOVHPS (DI)(R11*1), X4, X4
+	VPSADBW X3, X1, X1
+	VPSADBW X4, X2, X2
+	VPADDD  X1, X0, X0
+	VPADDD  X2, X0, X0
+	NEXT
+	SUBQ    $4, CX
+	JNE     loop
+	VPSHUFD $0x4E, X0, X1
+	VPADDD  X1, X0, X0
+	VMOVD   X0, AX
+	MOVQ    AX, ret+40(FP)
+	RET
+
+// FOUR reads four rows of four samples.
+#define FOUR(address, stride, stride3, X) \
+	VMOVD   (address), X                   \
+	VPINSRD $1, (address)(stride*1), X, X  \
+	VPINSRD $2, (address)(stride*2), X, X  \
+	VPINSRD $3, (address)(stride3*1), X, X
+
+// func sad4Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
+TEXT ·sad4Asm(SB), NOSPLIT, $0-48
+	ARGUMENTS
+	VPXOR X0, X0, X0
+loop:
+	FOUR(SI, R8, R10, X1)
+	FOUR(DI, R9, R11, X2)
+	VPSADBW X2, X1, X1
+	VPADDD  X1, X0, X0
+	NEXT
+	SUBQ    $4, CX
+	JNE     loop
+	VPSHUFD $0x4E, X0, X1
+	VPADDD  X1, X0, X0
+	VMOVD   X0, AX
+	MOVQ    AX, ret+40(FP)
+	RET
+
+// SQUARES adds the squared differences of two groups of 16 values to Y0.
+#define SQUARES(Y1, Y2) \
+	VPSUBW   Y2, Y1, Y1 \
+	VPMADDWD Y1, Y1, Y1 \
+	VPADDD   Y1, Y0, Y0
+
+// func sadMany16Asm(source *uint8, strideS int, pix *uint8, stride, height int, places, results *[mostPlaces]int, count int)
+TEXT ·sadMany16Asm(SB), NOSPLIT, $0-64
+	MANY
+place:
+	MOVQ  (BX), DI
+	ADDQ  R12, DI
+	MOVQ  SI, AX
+	MOVQ  height+32(FP), CX
+	VPXOR X0, X0, X0
+loop:
+	VMOVDQU (DI), X1
+	VMOVDQU (DI)(R9*1), X2
+	VMOVDQU (DI)(R9*2), X3
+	VMOVDQU (DI)(R11*1), X4
+	VPSADBW (AX), X1, X1
+	VPSADBW (AX)(R8*1), X2, X2
+	VPSADBW (AX)(R8*2), X3, X3
+	VPSADBW (AX)(R10*1), X4, X4
+	VPADDD  X1, X2, X1
+	VPADDD  X3, X4, X3
+	VPADDD  X1, X0, X0
+	VPADDD  X3, X0, X0
+	LEAQ    (AX)(R8*4), AX
+	LEAQ    (DI)(R9*4), DI
+	SUBQ    $4, CX
+	JNE     loop
+	VPSHUFD $0x4E, X0, X1
+	VPADDD  X1, X0, X0
+	VMOVD   X0, AX
+	NEXTPLACE
+	JNE     place
+	RET
+
+// func sadMany8Asm(source *uint8, strideS int, pix *uint8, stride, height int, places, results *[mostPlaces]int, count int)
+TEXT ·sadMany8Asm(SB), NOSPLIT, $0-64
+	MANY
+place:
+	MOVQ  (BX), DI
+	ADDQ  R12, DI
+	MOVQ  SI, AX
+	MOVQ  height+32(FP), CX
+	VPXOR X0, X0, X0
+loop:
+	VMOVQ   (AX), X1
+	VMOVHPS (AX)(R8*1), X1, X1
+	VMOVQ   (AX)(R8*2), X2
+	VMOVHPS (AX)(R10*1), X2, X2
+	VMOVQ   (DI), X3
+	VMOVHPS (DI)(R9*1), X3, X3
+	VMOVQ   (DI)(R9*2), X4
+	VMOVHPS (DI)(R11*1), X4, X4
+	VPSADBW X3, X1, X1
+	VPSADBW X4, X2, X2
+	VPADDD  X1, X0, X0
+	VPADDD  X2, X0, X0
+	LEAQ    (AX)(R8*4), AX
+	LEAQ    (DI)(R9*4), DI
+	SUBQ    $4, CX
+	JNE     loop
+	VPSHUFD $0x4E, X0, X1
+	VPADDD  X1, X0, X0
+	VMOVD   X0, AX
+	NEXTPLACE
+	JNE     place
+	RET
+
+// func ssd16Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
+TEXT ·ssd16Asm(SB), NOSPLIT, $0-48
+	ARGUMENTS
+	VPXOR Y0, Y0, Y0
+loop:
+	VPMOVZXBW (SI), Y1
+	VPMOVZXBW (DI), Y2
+	VPMOVZXBW (SI)(R8*1), Y3
+	VPMOVZXBW (DI)(R9*1), Y4
+	SQUARES(Y1, Y2)
+	SQUARES(Y3, Y4)
+	VPMOVZXBW (SI)(R8*2), Y1
+	VPMOVZXBW (DI)(R9*2), Y2
+	VPMOVZXBW (SI)(R10*1), Y3
+	VPMOVZXBW (DI)(R11*1), Y4
+	SQUARES(Y1, Y2)
+	SQUARES(Y3, Y4)
+	NEXT
+	SUBQ $4, CX
+	JNE  loop
+	ADDLANES(Y0, X0, X1)
+
+// func ssd8Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
+TEXT ·ssd8Asm(SB), NOSPLIT, $0-48
+	ARGUMENTS
+	VPXOR Y0, Y0, Y0
+loop:
+	VMOVQ   (SI), X1
+	VMOVHPS (SI)(R8*1), X1, X1
+	VMOVQ   (DI), X2
+	VMOVHPS (DI)(R9*1), X2, X2
+	VMOVQ   (SI)(R8*2), X3
+	VMOVHPS (SI)(R10*1), X3, X3
+	VMOVQ   (DI)(R9*2), X4
+	VMOVHPS (DI)(R11*1), X4, X4
+	VPMOVZXBW X1, Y1
+	VPMOVZXBW X2, Y2
+	VPMOVZXBW X3, Y3
+	VPMOVZXBW X4, Y4
+	SQUARES(Y1, Y2)
+	SQUARES(Y3, Y4)
+	NEXT
+	SUBQ $4, CX
+	JNE  loop
+	ADDLANES(Y0, X0, X1)
+
+// The transforms do the first horizontal step while they read the samples: each vector then has the sums of adjacent samples and their
+// differences. The next steps are vertical. The last horizontal step operates on pairs of values. The sum of |a+b| and |a-b| is two
+// times the larger one of |a| and |b|, thus the code calculates only the larger one. The result is then the half of the sum.
+
+// DIFFERENCE calculates the first step for a row of the two blocks. The result is in A.
+#define DIFFERENCE(rowA, rowB, A, B) \
+	VBROADCASTI128 rowA, A   \
+	VBROADCASTI128 rowB, B   \
+	VPMADDUBSW     Y7, A, A  \
+	VPMADDUBSW     Y7, B, B  \
+	VPSUBW         B, A, A
+
+// DIFFERENCE8 is DIFFERENCE for two rows with 8 samples. One is in the lower half of the vector and the other one in the upper half.
+#define DIFFERENCE8(rowA, lowerA, rowB, lowerB, A, B) \
+	VPBROADCASTQ rowA, A              \
+	VPBROADCASTQ lowerA, B            \
+	VPBLENDD     $0xF0, B, A, A       \
+	VPBROADCASTQ rowB, B              \
+	VPBROADCASTQ lowerB, Y6           \
+	VPBLENDD     $0xF0, Y6, B, B      \
+	VPMADDUBSW   Y7, A, A             \
+	VPMADDUBSW   Y7, B, B             \
+	VPSUBW       B, A, A
+
+// HALF8 is DIFFERENCE for one row with 8 samples. The upper half of the result is zero.
+#define HALF8(rowA, rowB, A, B) \
+	VMOVDDUP   rowA, A      \
+	VMOVDDUP   rowB, B      \
+	VPMADDUBSW X7, A, A     \
+	VPMADDUBSW X7, B, B     \
+	VPSUBW     B, A, A
+
+// JOINED4 is DIFFERENCE for two rows with 4 samples.
+#define JOINED4(rowA, lowerA, rowB, lowerB, A, B) \
+	VMOVD      rowA, A             \
+	VPINSRD    $1, lowerA, A, A    \
+	VMOVD      rowB, B             \
+	VPINSRD    $1, lowerB, B, B    \
+	VMOVDDUP   A, A                \
+	VMOVDDUP   B, B                \
+	VPMADDUBSW X7, A, A            \
+	VPMADDUBSW X7, B, B            \
+	VPSUBW     B, A, A
+
+// LARGER replaces each pair with the larger absolute value. This value is in the lower half of the 32 bits.
+#define LARGER(Y, T) \
+	VPABSW  Y, Y       \
+	VPSRLD  $16, Y, T  \
+	VPMAXUW T, Y, Y
+
+// VERTICAL4 does the vertical steps for the rows in Y0 to Y3, and the last horizontal step. It adds the results to SUM. The upper half
+// of each 32 bits of SUM is not correct.
+#define VERTICAL4(SUM) \
+	VPADDW Y1, Y0, Y4  \
+	VPSUBW Y1, Y0, Y0  \
+	VPADDW Y3, Y2, Y5  \
+	VPSUBW Y3, Y2, Y2  \
+	VPADDW Y5, Y4, Y1  \
+	VPSUBW Y5, Y4, Y4  \
+	VPADDW Y2, Y0, Y3  \
+	VPSUBW Y2, Y0, Y0  \
+	LARGER(Y1, Y5)     \
+	LARGER(Y4, Y5)     \
+	LARGER(Y3, Y5)     \
+	LARGER(Y0, Y5)     \
+	VPADDW Y1, Y4, Y1  \
+	VPADDW Y3, Y0, Y0  \
+	VPADDW Y1, SUM, SUM \
+	VPADDW Y0, SUM, SUM
+
+// FINISH4 returns the sum of the lower halves in Y8. The sum for 16 rows is less than 65536 in each element.
+#define FINISH4 \
+	VPSLLD $16, Y8, Y8 \
+	VPSRLD $16, Y8, Y8 \
+	ADDLANES(Y8, X8, X1)
+
+// func satd16Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
+TEXT ·satd16Asm(SB), NOSPLIT, $0-48
+	ARGUMENTS
+	VMOVDQU firstStep<>(SB), X6
+	VPERMQ  $0x50, Y6, Y7
+	VPXOR   Y8, Y8, Y8
+loop:
+	DIFFERENCE((SI), (DI), Y0, Y4)
+	DIFFERENCE((SI)(R8*1), (DI)(R9*1), Y1, Y4)
+	DIFFERENCE((SI)(R8*2), (DI)(R9*2), Y2, Y4)
+	DIFFERENCE((SI)(R10*1), (DI)(R11*1), Y3, Y4)
+	VERTICAL4(Y8)
+	NEXT
+	SUBQ $4, CX
+	JNE  loop
+	FINISH4
+
+// ROWS8 reads eight rows with 8 samples. AX and BX are the addresses of the fifth row.
+#define ROWS8 \
+	LEAQ (SI)(R8*4), AX \
+	LEAQ (DI)(R9*4), BX \
+	DIFFERENCE8((SI), (AX), (DI), (BX), Y0, Y4) \
+	DIFFERENCE8((SI)(R8*1), (AX)(R8*1), (DI)(R9*1), (BX)(R9*1), Y1, Y4) \
+	DIFFERENCE8((SI)(R8*2), (AX)(R8*2), (DI)(R9*2), (BX)(R9*2), Y2, Y4) \
+	DIFFERENCE8((SI)(R10*1), (AX)(R10*1), (DI)(R11*1), (BX)(R11*1), Y3, Y4)
+
+// func satd8Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
+TEXT ·satd8Asm(SB), NOSPLIT, $0-48
+	ARGUMENTS
+	VBROADCASTI128 firstStep<>(SB), Y7
+	VPXOR          Y8, Y8, Y8
+loop:
+	ROWS8
+	VERTICAL4(Y8)
+	LEAQ (AX)(R8*4), SI
+	LEAQ (BX)(R9*4), DI
+	SUBQ $8, CX
+	JNE  loop
+	FINISH4
+
+// func satd4Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
+TEXT ·satd4Asm(SB), NOSPLIT, $0-48
+	ARGUMENTS
+	VMOVDQU firstStep<>(SB), X7
+	VPXOR   Y8, Y8, Y8
+loop:
+	LEAQ (SI)(R8*4), AX
+	LEAQ (DI)(R9*4), BX
+	JOINED4((SI), (AX), (DI), (BX), X0, X4)
+	JOINED4((SI)(R8*1), (AX)(R8*1), (DI)(R9*1), (BX)(R9*1), X1, X4)
+	JOINED4((SI)(R8*2), (AX)(R8*2), (DI)(R9*2), (BX)(R9*2), X2, X4)
+	JOINED4((SI)(R10*1), (AX)(R10*1), (DI)(R11*1), (BX)(R11*1), X3, X4)
+	VERTICAL4(Y8)
+	LEAQ (AX)(R8*4), SI
+	LEAQ (BX)(R9*4), DI
+	SUBQ $8, CX
+	JNE  loop
+	FINISH4
+
+// func satd8x4Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
+TEXT ·satd8x4Asm(SB), NOSPLIT, $0-48
+	ARGUMENTS
+	VMOVDQU firstStep<>(SB), X7
+	VPXOR   Y8, Y8, Y8
+	HALF8((SI), (DI), X0, X4)
+	HALF8((SI)(R8*1), (DI)(R9*1), X1, X4)
+	HALF8((SI)(R8*2), (DI)(R9*2), X2, X4)
+	HALF8((SI)(R10*1), (DI)(R11*1), X3, X4)
+	VERTICAL4(Y8)
+	FINISH4
+
+// ONE4 is DIFFERENCE for one row with 4 samples.
+#define ONE4(rowA, rowB, A, B) \
+	VMOVD      rowA, A       \
+	VMOVD      rowB, B       \
+	VMOVDDUP   A, A          \
+	VMOVDDUP   B, B          \
+	VPMADDUBSW X7, A, A      \
+	VPMADDUBSW X7, B, B      \
+	VPSUBW     B, A, A
+
+// func satd4x4Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
+TEXT ·satd4x4Asm(SB), NOSPLIT, $0-48
+	ARGUMENTS
+	VMOVDQU firstStep<>(SB), X7
+	VPXOR   Y8, Y8, Y8
+	ONE4((SI), (DI), X0, X4)
+	ONE4((SI)(R8*1), (DI)(R9*1), X1, X4)
+	ONE4((SI)(R8*2), (DI)(R9*2), X2, X4)
+	ONE4((SI)(R10*1), (DI)(R11*1), X3, X4)
+	VERTICAL4(Y8)
+	FINISH4
+
+// BUTTERFLY replaces A and B with their sum and their difference.
+#define BUTTERFLY(A, B, T) \
+	VPSUBW B, A, T \
+	VPADDW B, A, A \
+	VMOVDQA T, B
+
+// LAST8 does the two last horizontal steps of the transform with 8 columns for the rows A and B. It adds the results to Y14 with 32 bits.
+#define LAST8(A, B) \
+	VSHUFPS  $0x88, B, A, Y12    \
+	VSHUFPS  $0xDD, B, A, Y13    \
+	VPADDW   Y13, Y12, A         \
+	VPSUBW   Y13, Y12, B         \
+	LARGER(A, Y12)               \
+	LARGER(B, Y12)               \
+	VPADDW   A, B, A             \
+	VPMADDWD Y15, A, A           \
+	VPADDD   A, Y14, Y14
+
+// TRANSFORM8 does all steps of the transform with 8 rows after the first one.
+#define TRANSFORM8 \
+	BUTTERFLY(Y0, Y4, Y12) \
+	BUTTERFLY(Y1, Y5, Y12) \
+	BUTTERFLY(Y2, Y6, Y12) \
+	BUTTERFLY(Y3, Y8, Y12) \
+	BUTTERFLY(Y0, Y2, Y12) \
+	BUTTERFLY(Y1, Y3, Y12) \
+	BUTTERFLY(Y4, Y6, Y12) \
+	BUTTERFLY(Y5, Y8, Y12) \
+	BUTTERFLY(Y0, Y1, Y12) \
+	BUTTERFLY(Y2, Y3, Y12) \
+	BUTTERFLY(Y4, Y5, Y12) \
+	BUTTERFLY(Y6, Y8, Y12) \
+	LAST8(Y0, Y1)          \
+	LAST8(Y2, Y3)          \
+	LAST8(Y4, Y5)          \
+	LAST8(Y6, Y8)
+
+// func sa8d16Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
+TEXT ·sa8d16Asm(SB), NOSPLIT, $0-48
+	ARGUMENTS
+	VMOVDQU      firstStep<>(SB), X6
+	VPERMQ       $0x50, Y6, Y7
+	VPBROADCASTD lowWords<>(SB), Y15
+	VPXOR        Y14, Y14, Y14
+loop:
+	LEAQ (SI)(R8*4), AX
+	LEAQ (DI)(R9*4), BX
+	DIFFERENCE((SI), (DI), Y0, Y12)
+	DIFFERENCE((SI)(R8*1), (DI)(R9*1), Y1, Y12)
+	DIFFERENCE((SI)(R8*2), (DI)(R9*2), Y2, Y12)
+	DIFFERENCE((SI)(R10*1), (DI)(R11*1), Y3, Y12)
+	DIFFERENCE((AX), (BX), Y4, Y12)
+	DIFFERENCE((AX)(R8*1), (BX)(R9*1), Y5, Y12)
+	DIFFERENCE((AX)(R8*2), (BX)(R9*2), Y6, Y12)
+	DIFFERENCE((AX)(R10*1), (BX)(R11*1), Y8, Y12)
+	TRANSFORM8
+	LEAQ (AX)(R8*4), SI
+	LEAQ (BX)(R9*4), DI
+	SUBQ $8, CX
+	JNE  loop
+	ADDLANES(Y14, X14, X1)
+
+// func sa8d8Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
+TEXT ·sa8d8Asm(SB), NOSPLIT, $0-48
+	ARGUMENTS
+	VMOVDQU      firstStep<>(SB), X7
+	VPBROADCASTD lowWords<>(SB), Y15
+	VPXOR        Y14, Y14, Y14
+	LEAQ (SI)(R8*4), AX
+	LEAQ (DI)(R9*4), BX
+	HALF8((SI), (DI), X0, X12)
+	HALF8((SI)(R8*1), (DI)(R9*1), X1, X12)
+	HALF8((SI)(R8*2), (DI)(R9*2), X2, X12)
+	HALF8((SI)(R10*1), (DI)(R11*1), X3, X12)
+	HALF8((AX), (BX), X4, X12)
+	HALF8((AX)(R8*1), (BX)(R9*1), X5, X12)
+	HALF8((AX)(R8*2), (BX)(R9*2), X6, X12)
+	HALF8((AX)(R10*1), (BX)(R11*1), X8, X12)
+	TRANSFORM8
+	ADDLANES(Y14, X14, X1)
+
+// func meanAsm(dst *uint8, strideD int, a *uint8, strideA int, b *uint8, strideB, width, height int)
+TEXT ·meanAsm(SB), NOSPLIT, $0-64
+	MOVQ dst+0(FP), DX
+	MOVQ strideD+8(FP), R10
+	MOVQ a+16(FP), SI
+	MOVQ strideA+24(FP), R8
+	MOVQ b+32(FP), DI
+	MOVQ strideB+40(FP), R9
+	MOVQ width+48(FP), AX
+	MOVQ height+56(FP), CX
+	CMPQ AX, $8
+	JEQ  row8
+	JLT  row4
+row16:
+	VMOVDQU (SI), X0
+	VPAVGB  (DI), X0, X0
+	VMOVDQU X0, (DX)
+	ADDQ    R8, SI
+	ADDQ    R9, DI
+	ADDQ    R10, DX
+	DECQ    CX
+	JNE     row16
+	RET
+row8:
+	VMOVQ  (SI), X0
+	VMOVQ  (DI), X1
+	VPAVGB X1, X0, X0
+	VMOVQ  X0, (DX)
+	ADDQ   R8, SI
+	ADDQ   R9, DI
+	ADDQ   R10, DX
+	DECQ   CX
+	JNE    row8
+	RET
+row4:
+	VMOVD  (SI), X0
+	VMOVD  (DI), X1
+	VPAVGB X1, X0, X0
+	VMOVD  X0, (DX)
+	ADDQ   R8, SI
+	ADDQ   R9, DI
+	ADDQ   R10, DX
+	DECQ   CX
+	JNE    row4
+	RET

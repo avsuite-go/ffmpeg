@@ -89,6 +89,12 @@ func (a *analysis[P]) store(list int, m *motion[P]) {
 	a.setReference(list, x, y, width, height, m.index)
 }
 
+// newSearch returns the memory for a search of vectors, without data. The program does only one search at the same time.
+func (a *analysis[P]) newSearch() *motion[P] {
+	a.current = motion[P]{}
+	return &a.current
+}
+
 // searchP16x16 finds the vector for a macroblock in a P slice. It can select a skipped macroblock.
 func (a *analysis[P]) searchP16x16() {
 	h, mb, l := a.coder, &a.coder.mb, &a.lists[0]
@@ -97,21 +103,21 @@ func (a *analysis[P]) searchP16x16() {
 	if a.earlyStop && mb.pic.referenceCounts[0] > 1 {
 		threshold = &limit
 	}
-	var m motion[P]
-	a.loadBlock(&m, size16x16, 0, 0)
+	m := a.newSearch()
+	a.loadBlock(m, size16x16, 0, 0)
 	l.whole.cost = math.MaxInt32
 	for i := range mb.pic.referenceCounts[0] {
 		m.referenceCost = a.costOfReference(0, i)
 		limit -= m.referenceCost
-		a.loadReference(&m, 0, i)
+		a.loadReference(m, 0, i)
 		m.predicted = h.predictVector16(0, i)
 		if mb.blindDuplicate == i {
 			m.vector = l.candidates[0][0]
-			h.refineDuplicate(&m, threshold)
+			h.refineDuplicate(m, threshold)
 		} else {
 			var candidates [9]vector
 			count := h.vectorCandidates(0, i, &candidates)
-			h.search(&m, candidates[:count], threshold)
+			h.search(m, candidates[:count], threshold)
 		}
 		mb.vectors16[0][i][mb.at+1], l.candidates[i][0] = m.vector, m.vector
 
@@ -124,7 +130,7 @@ func (a *analysis[P]) searchP16x16() {
 		m.cost += m.referenceCost
 		limit += m.referenceCost
 		if m.cost < l.whole.cost {
-			l.whole = m
+			l.whole = *m
 		}
 	}
 	a.setReference(0, 0, 0, 4, 4, l.whole.index)
@@ -167,27 +173,27 @@ func (a *analysis[P]) searchP8x8Mixed() {
 		l.candidates[i][0] = mb.vectors16[0][i][mb.at+1]
 	}
 	l.cost8x8 = 0
-	var m motion[P]
+	m := a.newSearch()
 	used := 0
 	for part := range 4 {
 		best := &l.parts8x8[part]
-		a.loadBlock(&m, size8x8, part&1*8, part>>1*8)
+		a.loadBlock(m, size8x8, part&1*8, part>>1*8)
 		best.cost = math.MaxInt32
 		for i := 0; i <= most || i == duplicate; {
 			m.referenceCost = a.costOfReference(0, i)
-			a.loadReference(&m, 0, i)
+			a.loadReference(m, 0, i)
 			a.setReference(0, part&1*2, part>>1*2, 2, 2, i)
 			m.predicted = h.predictVector(0, 4*part, 2)
 			if duplicate == i {
 				m.vector = l.candidates[0][part+1]
-				h.refineDuplicate(&m, nil)
+				h.refineDuplicate(m, nil)
 			} else {
-				h.search(&m, l.candidates[i][:part+1], nil)
+				h.search(m, l.candidates[i][:part+1], nil)
 			}
 			m.cost += m.referenceCost
 			l.candidates[i][part+1] = m.vector
 			if m.cost < best.cost {
-				*best = m
+				*best = *m
 			}
 			if i == most && most < duplicate {
 				i = duplicate
@@ -279,7 +285,7 @@ func (a *analysis[P]) searchHalvesP(shape *halves, parts *[2]motion[P], estimate
 	h, mb, l := a.coder, &a.coder.mb, &a.lists[0]
 	mb.partition = shape.partition
 	width, height := blockWidths[shape.size]/4, blockHeights[shape.size]/4
-	var m motion[P]
+	m := a.newSearch()
 	for i := range parts {
 		best := &parts[i]
 		first := i * shape.next
@@ -287,23 +293,23 @@ func (a *analysis[P]) searchHalvesP(shape *halves, parts *[2]motion[P], estimate
 		x, y := first&1*8, first>>1*8
 		r0, r1 := l.parts8x8[first].index, l.parts8x8[second].index
 		indexes := [2]int{min(r0, r1), max(r0, r1)}
-		a.loadBlock(&m, shape.size, x, y)
+		a.loadBlock(m, shape.size, x, y)
 		best.cost = math.MaxInt32
 		for _, index := range indexes[:1+toInt(r0 != r1)] {
 			m.referenceCost = a.costOfReference(0, index)
 			all := &l.candidates[index]
 			candidates := [3]vector{all[0], all[first+1], all[second+1]}
-			a.loadReference(&m, 0, index)
+			a.loadReference(m, 0, index)
 			a.setReference(0, x/4, y/4, width, height, index)
 			m.predicted = h.predictVector(0, 4*first, width)
 			if mb.blindDuplicate == index && indexes[0] == 0 {
-				h.refineDuplicate(&m, nil) // It starts with the vector for the first picture.
+				h.refineDuplicate(m, nil) // It starts with the vector for the first picture.
 			} else {
-				h.search(&m, candidates[:], nil)
+				h.search(m, candidates[:], nil)
 			}
 			m.cost += m.referenceCost
 			if m.cost < best.cost {
-				*best = m
+				*best = *m
 			}
 		}
 		if a.earlyStop && i == 0 && best.cost+estimate > bestCost*(4+toInt(a.exact > 0))/4 {

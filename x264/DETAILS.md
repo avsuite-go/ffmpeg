@@ -34,25 +34,36 @@ Most types are generic for the size of a sample: `uint8` for 8 bits, and `uint16
 | `cabac.go`, `cavlc.go`, `entropy.go`, `arithmeticcoder.go`, `runtables.go` | Write the macroblocks with one of the two codes |
 | `deblock.go`, `filterrow.go` | Filter the decoded pictures, and calculate the samples between the pixels |
 | `sets.go`, `sliceheader.go`, `messages.go`, `units.go`, `avcintra.go` | Write the headers and the messages |
-| `kernels.go`, `kernels_vector.go` | The functions that have a version with vector code |
+| `kernels.go`, `compare.go`, `kernels_vector.go`, `kernels_asm*` | The functions for blocks that have a version with vector code or assembly |
+| `transform_vector.go`, `transform_plain.go` | The vector code for the transforms, the quantizer and the predictions |
 
 ### Threads
 
 The two methods of x264 are available. With frame threads, which are the default, each goroutine encodes a different picture and waits until the necessary rows of its references are ready. With slice threads, the goroutines encode slices of the same picture. The number of threads changes the output, the same as in x264.
 
-### Vector code
+### Vector code and assembly
 
-`kernels_vector.go` has AVX2 code for pictures with 8 bits: the comparison of blocks, the motion compensation, the weights, and the samples between the pixels. `TestKernels` compares it with the plain code. Pictures with 10 bits use only the plain code.
+Pictures with 10 bits use only the plain code. For pictures with 8 bits, there are three groups of functions:
+
+- `kernels_vector.go` has vector code for the comparison of blocks, the motion compensation, the weights, and the samples between the pixels. The encoder calls these functions through a table.
+- `kernels_asm_amd64.s` has assembly for the comparison of blocks and for the mean of two blocks. It replaces the vector code in the table on amd64. The functions with `Many` in their names compare a block with a maximum of eight positions in one call. The motion search uses them for all neighbors of a vector.
+- `transform_vector.go` has vector code for the transforms, the quantizer, the predictions along a direction, and the pairs of chroma samples. The encoder calls these functions directly, and not through a table. A call through a table puts the coefficients on the heap.
+
+The functions that measure one block, such as `texture`, compare the block with samples that have the value zero. Thus they use the same assembly.
+
+The predictions along a direction first calculate the mean values of all neighbors as one line. Each row of the prediction is then a part of this line.
+
+`TestKernels`, `TestTransforms` and `TestPredictions` compare the functions with the plain code.
 
 ## Speed
 
-The table shows the time in seconds to encode 60 frames of 640x360 pixels with one thread, on a 2.3 GHz Intel Xeon. The values for `veryfast` and `medium` are the median of three runs. The values for `slower` are from one run.
+The table shows the time in seconds to encode 60 frames of 640x360 pixels with one thread, on a 2.1 GHz Intel Xeon. The values for `veryfast` and `medium` are the median of three runs. The values for `slower` are from one run.
 
-| Preset | x264 with assembly code | x264 without assembly code | Port, vector code | Port, plain Go |
+| Preset | x264 with assembly code | x264 without assembly code | Port, vector code and assembly | Port, plain Go |
 | --- | ---: | ---: | ---: | ---: |
-| `veryfast` | 0.25 | 1.03 | 0.94 | 1.90 |
-| `medium` | 0.80 | 3.45 | 2.87 | 5.86 |
-| `slower` | 2.89 | 11.2 | 9.44 | 21.8 |
+| `veryfast` | 0.35 | 1.46 | 0.83 | 2.54 |
+| `medium` | 0.90 | 4.50 | 2.11 | 6.53 |
+| `slower` | 3.73 | 15.2 | 9.21 | 33.5 |
 
 ## Comparison with the C version
 

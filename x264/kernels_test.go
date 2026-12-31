@@ -53,9 +53,31 @@ func kernelCases() map[string]kernelCall {
 			}
 		}
 		add("sad", func(k *kernels[uint8]) compareFunc[uint8] { return k.sad[size] })
+		cases["sad many "+name] = func(k *kernels[uint8], _ *planes[uint8], a, b []uint8) int {
+			places, results := [mostPlaces]int{testOrigin, 300, 7, 1000, 129, 128, 5, testOrigin + 1}, [mostPlaces]int{}
+			sum := 0
+			for _, count := range []int{1, 6, mostPlaces} {
+				k.sadMany[size](b[testOrigin:], a, testStride, &places, &results, count)
+				for _, v := range results {
+					sum = sum*7 + v
+				}
+			}
+			return sum
+		}
 		add("ssd", func(k *kernels[uint8]) compareFunc[uint8] { return k.ssd[size] })
 		add("satd", func(k *kernels[uint8]) compareFunc[uint8] { return k.satd[size] })
 		add("sa8d", func(k *kernels[uint8]) compareFunc[uint8] { return k.sa8d[size] })
+	}
+	for size := range size8x8 + 1 {
+		name := fmt.Sprintf(" %dx%d", blockWidths[size], blockHeights[size])
+		cases["texture"+name] = func(k *kernels[uint8], _ *planes[uint8], a, _ []uint8) int {
+			t := k.texture[size](a[testOrigin:], testStride)
+			return int(t.sum4)<<32 | int(t.sum8)
+		}
+		cases["sums"+name] = func(k *kernels[uint8], _ *planes[uint8], a, _ []uint8) int {
+			sum, squares := k.sums[size](a[testOrigin:], testStride)
+			return int(sum)<<32 | int(squares)
+		}
 	}
 	for _, width := range []int{2, 4, 8, 12, 16, 20} {
 		name := fmt.Sprint(" ", width)
@@ -159,13 +181,14 @@ func BenchmarkKernels(b *testing.B) {
 	}
 	cases := kernelCases()
 	for _, name := range []string{
-		"sad 16x16", "sad 8x8", "sad 4x4", "ssd 8x8", "satd 16x16", "satd 8x8", "satd 8x4", "satd 4x4", "sa8d 16x16", "sa8d 8x8",
+		"sad 16x16", "sad 8x8", "sad 4x4", "sad many 16x16", "sad many 8x8", "ssd 8x8", "satd 16x16", "satd 8x8", "satd 8x4", "satd 4x4", "sa8d 16x16", "sa8d 8x8", "texture 16x16", "texture 8x8", "sums 16x16",
 		"mean 16", "mean 8", "mean 4", "copy 16", "copy 8", "weigh 16{true 90 7 100}", "weighted mean 16 20", "chroma 8 [7 7]", "chroma 4 [7 7]", "half planes 72", "shrink 40",
 	} {
 		for version, k := range byteKernels.All() {
+			call := cases[name]
 			b.Run(name+"/"+version, func(b *testing.B) {
 				for b.Loop() {
-					cases[name](&k, &out, p, q)
+					call(&k, &out, p, q)
 				}
 			})
 		}

@@ -17,12 +17,46 @@
 
 package x264
 
+import "unsafe"
+
 // compareFunc compares two blocks.
 //
 // Parameters:
 //   - a, strideA: the first block and the distance between its rows.
 //   - b, strideB: the second block and the distance between its rows.
 type compareFunc[P sample] func(a []P, strideA int, b []P, strideB int) int
+
+// mostPlaces is the largest number of positions for a [compareManyFunc].
+const mostPlaces = 8
+
+// compareManyFunc compares one block of the source with blocks of a picture. The distance between the rows of the source is sourceStride.
+//
+// Parameters:
+//   - source: the block of the source.
+//   - pix, stride: the picture and the distance between its rows.
+//   - places: the positions of the blocks in the picture.
+//   - results: gets the differences.
+//   - count: the number of positions.
+type compareManyFunc[P sample] func(source, pix []P, stride int, places, results *[mostPlaces]int, count int)
+
+// compareManyWith makes a function for more than one position from a function for one position.
+//
+// Parameters:
+//   - compare: the function for one position.
+func compareManyWith[P sample](compare compareFunc[P]) compareManyFunc[P] {
+	return func(source, pix []P, stride int, places, results *[mostPlaces]int, count int) {
+		for i, at := range places[:count] {
+			results[i] = compare(source, sourceStride, pix[at:], stride)
+		}
+	}
+}
+
+// compareMany makes the functions for more than one position from the other comparisons in the table.
+func (k *kernels[P]) compareMany() {
+	for size := range blockSizes {
+		k.sadMany[size], k.satdMany[size] = compareManyWith(k.sad[size]), compareManyWith(k.satd[size])
+	}
+}
 
 // newSAD makes a function for the sum of the absolute differences.
 //
@@ -186,6 +220,23 @@ func newSA8D[P sample](size int) compareFunc[P] {
 	}
 }
 
+// halfOf makes a function that returns the half of a result.
+//
+// Parameters:
+//   - compare: the function for the result.
+func halfOf[P sample](compare compareFunc[P]) compareFunc[P] {
+	return func(a []P, strideA int, b []P, strideB int) int { return (compare(a, strideA, b, strideB) + 1) >> 1 }
+}
+
+// zeroSamples is a row of samples with the value zero.
+var zeroSamples [16]uint16
+
+// zeroRow returns 16 samples with the value zero. A comparison with this row, and with the distance 0 between two rows, measures one
+// block alone. The sum of the absolute differences is then the sum of the samples.
+func zeroRow[P sample]() []P {
+	return unsafe.Slice((*P)(unsafe.Pointer(&zeroSamples)), len(zeroSamples))
+}
+
 // texture has the sums of the absolute coefficients of a block, without the mean value.
 type texture struct {
 	sum4 uint32 // The sum for the transform of 4x4 blocks.
@@ -240,6 +291,46 @@ func newTexture[P sample](width, height int) func(pix []P, stride int) texture {
 	}
 }
 
+// textureWith is [newTexture] with fast comparisons.
+//
+// Parameters:
+//   - width, height: the size of the block.
+//   - sad, satd: the comparisons for this size.
+//   - square: the size of the blocks for sa8d.
+//   - sa8d: the comparison after a transform of 8x8 samples. Its result is the half of the sum of the absolute coefficients.
+func textureWith[P sample](width, height int, sad, satd compareFunc[P], square int, sa8d compareFunc[P]) func(pix []P, stride int) texture {
+	return func(pix []P, stride int) texture {
+		zero := zeroRow[P]()
+		mean, sum4, sum8 := sad(pix, stride, zero, 0), 2*satd(pix, stride, zero, 0), 0
+		for y := 0; y < height; y += square {
+			for x := 0; x < width; x += square {
+				sum8 += 2 * sa8d(pix[y*stride+x:], stride, zero, 0)
+			}
+		}
+		return texture{uint32(sum4-mean) >> 1, uint32(sum8-mean) >> 2}
+	}
+}
+
+// useComparisons makes the functions that measure one block from the comparisons in the table.
+//
+// Parameters:
+//   - sa8d16, sa8d8: refer to [textureWith]. They are for blocks of 16x16 and 8x8 samples.
+func (k *kernels[P]) useComparisons(sa8d16, sa8d8 compareFunc[P]) {
+	for size := range size8x8 + 1 {
+		width, height, sad, ssd := blockWidths[size], blockHeights[size], k.sad[size], k.ssd[size]
+		if size == size16x16 {
+			k.texture[size] = textureWith(width, height, sad, k.satd[size], 16, sa8d16)
+		} else {
+			k.texture[size] = textureWith(width, height, sad, k.satd[size], 8, sa8d8)
+		}
+		k.sums[size] = func(pix []P, stride int) (sum, squares uint32) {
+			zero := zeroRow[P]()
+			return uint32(sad(pix, stride, zero, 0)), uint32(ssd(pix, stride, zero, 0))
+		}
+	}
+	k.sa8d[size16x16], k.sa8d[size8x8] = halfOf(sa8d16), halfOf(sa8d8)
+}
+
 // newSums makes a function for the sum and the sum of the squares of a block.
 //
 // Parameters:
@@ -263,21 +354,17 @@ func newSums[P sample](width, height int) func(pix []P, stride int) (sum, square
 //   - source, output: the blocks. The second chroma plane is a half row after the first one.
 //   - height: the number of rows, 8 or 16.
 //   - squares: gets the sum of the squares for each plane.
-func chromaVariance[P sample](source, output []P, height int, squares *[2]int) int {
-	result := 0
-	shift := pick(height == 16, 7, 6)
+func (k *kernels[P]) chromaVariance(source, output []P, height int, squares *[2]int) int {
+	result, size, shift := 0, size8x8, 6
+	if height == 16 {
+		size, shift = size8x16, 7
+	}
+	zero := zeroRow[P]()
 	for plane := range 2 {
-		sum, square := 0, 0
-		for y := range height {
-			s, o := source[y*sourceStride+plane*sourceStride/2:][:8], output[y*outputStride+plane*outputStride/2:][:8]
-			for x, v := range s {
-				d := int(v) - int(o[x])
-				sum += d
-				square += d * d
-			}
-		}
-		squares[plane] = square
-		result += square - sum*sum>>shift
+		s, o := source[plane*sourceStride/2:], output[plane*outputStride/2:]
+		sum := k.sad[size](s, sourceStride, zero, 0) - k.sad[size](o, outputStride, zero, 0)
+		squares[plane] = k.ssd[size](s, sourceStride, o, outputStride)
+		result += squares[plane] - sum*sum>>shift
 	}
 	return result
 }
