@@ -79,11 +79,12 @@ func (a *arithmetic) setStates(table *[1024][2]int8, qp int) {
 	}
 }
 
-// symbol reads one binary symbol.
+// symbolPlain reads one binary symbol.
 //
 // Parameters:
+//   - a: the decoder.
 //   - context: the context.
-func (a *arithmetic) symbol(context int) int {
+func symbolPlain(a *arithmetic, context int) int {
 	state := &a.states[context&1023]
 	s := *state
 	low := uint32(lessProbableRange[(a.width&0xC0)<<1+uint32(s)&127])

@@ -255,6 +255,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/pixels` | The parts that picture filters have in common: rows, fields, tables of values, and lists of formats |
 | `internal/scaling` | The options for the size and the colors that the filters for scaling have in common, in the core module and in the modules for devices |
 | `internal/stillimage` | The first picture of a file, for filter options that name an image file |
+| `internal/prefetch` | Requests to load reference samples into the cache of the processor before a video decoder uses them |
 | `internal/bitio` | Readers and writers for single bits, tables for variable-length codes, and Golomb codes |
 | `internal/deflate` | A port of the compressor of zlib 1.3. Its output is identical to that of zlib. Thus, the PNG files are the same as those of FFmpeg |
 | `internal/inflate`, `internal/lzw`, `internal/snappy` | Decoders for data that is compressed with Deflate, LZW or Snappy. They write directly to a picture, and they keep the correct part of damaged data as FFmpeg does. `internal/lzw` also has the encoder for GIF and TIFF files |
@@ -525,7 +526,7 @@ The type `decoder` divides a packet into units and controls the pictures. The ty
 | `arithmetic.go`, `runs.go` | The two implementations of `symbols`: CABAC and CAVLC |
 | `mvpred.go`, `direct.go` | Calculate the motion vectors |
 | `paint.go`, `predict.go`, `motion.go`, `transform.go` | Make the samples. The type `samplePainter` is generic, with one version for 8 bits and one for more bits |
-| `loopfilter.go`, `deblock.go` | Filter the edges of the blocks when all macroblocks near them are complete |
+| `loopfilter.go`, `strengths.go`, `largeparts.go`, `deblock.go` | Find the strengths of the edges, and filter the edges when all macroblocks near them are complete. `largeparts.go` has a faster method for macroblocks with one or two parts |
 | `repair.go` | Connects the decoder to `avcodec/conceal` |
 
 `kernels.go` has the table of the functions with vector code.
@@ -1599,6 +1600,8 @@ These measurements show why the port is slower than FFmpeg with its assembly cod
 - Checks of the bounds of slices do not have an effect that is possible to measure. A build without them (`-gcflags=-B`) was not more than 6% faster, which is less than the difference between runs. Thus more `unsafe` code does not help.
 - Without assembly code, FFmpeg needs approximately the same time as the port.
 - In H.264, the largest part of the difference is the control code, such as the decisions about the edges. In VP9 and in the encoders, it is the code for samples and transforms.
+- The control code can wait for the memory of its own structures. If the code writes the fields of a structure and immediately copies the structure, the copy reads 16 bytes that come from two writes, and the processor stops for approximately 15 cycles. In the H.264 decoder, this was 5% of the time. Write the fields in their final place, or give a pointer to the function that calculates them.
+- The positions of the reference samples are difficult to predict. `internal/prefetch` loads them approximately four macroblocks before the H.264 decoder uses them, as FFmpeg does. This made the motion compensation 1.3 times faster.
 - The Go runtime needs approximately 1% of the time. But an allocation for each block needed 20% of the time of the VP9 decoder.
 
 A vector shift by a variable number of bits is very slow in Go 1.27, because it mixes SSE and AVX instructions. Use `ShiftRight` with a vector of shifts. This change made the scaler 3 to 7 times faster.

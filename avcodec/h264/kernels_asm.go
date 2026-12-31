@@ -100,7 +100,7 @@ func chromaBetweenColumns(pix *uint8, stride int, l *limits)
 
 // addAssembly adds the assembly code to the table of functions.
 func addAssembly() {
-	weigh := byteKernels.Best.weigh // There is no assembly for it.
+	others := byteKernels.Best // There is no assembly for these functions.
 	byteKernels.Add("asm", kernels[uint8]{
 		halfHorizontal: halfHorizontalAsm,
 		halfVertical:   halfVerticalAsm,
@@ -113,7 +113,10 @@ func addAssembly() {
 		addTransform4:  addTransform4x4Asm,
 		addTransform8:  addTransform8x8Asm,
 		addMean:        addMeanBlockAsm,
-		weigh:          weigh,
+		weigh:          others.weigh,
+
+		deblockLumaStrong:   others.deblockLumaStrong,
+		deblockChromaStrong: others.deblockChromaStrong,
 	}, cpu.HasAssembly())
 }
 

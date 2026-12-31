@@ -29,3 +29,9 @@ func (a *arithmetic) positions(significant, last int, offsets, ends []uint8, to 
 func (a *arithmetic) levels(context int, tables *levelTables, to []int32) {
 	a.levelsPlain(context, tables, to)
 }
+
+// symbol reads one binary symbol.
+//
+// Parameters:
+//   - context: the context.
+func (a *arithmetic) symbol(context int) int { return symbolPlain(a, context) }

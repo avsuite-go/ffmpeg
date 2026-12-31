@@ -1,6 +1,6 @@
 case,mode,original_seconds,original_cpu_seconds,port_seconds,port_cpu_seconds,date,commit,machine
-decode-h264,one-core,1.643,1.643,3.225,3.224,2026-12-27,e84b567,"Intel Xeon virtual machine with AVX-512, 4 cores, Linux"
-decode-h264,all-cores,0.630,1.784,1.148,3.449,2026-12-27,e84b567,"Intel Xeon virtual machine with AVX-512, 4 cores, Linux"
+decode-h264,one-core,2.027,2.026,3.575,3.574,2026-12-31,7aa9707,"Intel Xeon virtual machine with AVX-512, 4 cores, Linux"
+decode-h264,all-cores,0.825,2.397,1.290,4.229,2026-12-31,7aa9707,"Intel Xeon virtual machine with AVX-512, 4 cores, Linux"
 decode-hevc,one-core,2.300,2.299,4.056,4.055,2026-12-27,e84b567,"Intel Xeon virtual machine with AVX-512, 4 cores, Linux"
 decode-hevc,all-cores,0.871,2.377,1.617,4.219,2026-12-27,e84b567,"Intel Xeon virtual machine with AVX-512, 4 cores, Linux"
 decode-av1,one-core,1.753,1.752,4.668,4.668,2026-12-27,e84b567,"Intel Xeon virtual machine with AVX-512, 4 cores, Linux"

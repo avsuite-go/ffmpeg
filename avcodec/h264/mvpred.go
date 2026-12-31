@@ -279,10 +279,12 @@ func (s *slice) findNeighbors(t blockType) {
 	if s.field {
 		top -= stride
 	}
-	n := neighbors{
-		topLeftAt: top - 1, topAt: top, topRightAt: top + 1, leftAt: [2]int{s.mb - 1, s.mb - 1},
-		leftRows: &leftRowSets[0], topLeftRow: 3,
-	}
+	// Set the fields in their final place. A copy of a structure immediately after its fields are set makes the processor wait.
+	n := &s.neighbors
+	n.topLeftAt, n.topAt, n.topRightAt = top-1, top, top+1
+	n.leftAt[0], n.leftAt[1] = s.mb-1, s.mb-1
+	n.leftRows, n.topLeftRow = &leftRowSets[0], 3
+	n.topLeftType, n.topType, n.topRightType, n.leftType[0], n.leftType[1] = 0, 0, 0, 0, 0
 	if s.adaptive {
 		field := t.has(typeField)
 		differ := field != types[s.mb-1].has(typeField)
@@ -327,9 +329,8 @@ func (s *slice) findNeighbors(t blockType) {
 		n.topRightType = types[n.topRightAt]
 	}
 	if s.owner[n.leftAt[0]] == s.number {
-		n.leftType = [2]blockType{types[n.leftAt[0]], types[n.leftAt[1]]}
+		n.leftType[0], n.leftType[1] = types[n.leftAt[0]], types[n.leftAt[1]]
 	}
-	s.neighbors = n
 }
 
 // fillCaches gets the data of the neighbors that the decoder needs to read a macroblock.

@@ -140,7 +140,8 @@ func repairSamples[P intra.Sample](w *worker, r *repairer, previous *picture, ha
 		Most: 1<<p.depth - 1, HasNext: hasNext,
 		Intra: kind == avutil.PictureI, Bidirectional: kind == avutil.PictureB,
 	}
-	place := p.locate(0, 0, false)
+	var place target
+	p.locate(&place, 0, 0, false)
 	for plane, pix := range samplesOf[P](p)[:p.planeCount()] {
 		columns, rows := 2, 2
 		if plane > 0 {

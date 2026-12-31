@@ -60,17 +60,44 @@ func (b *blockData) strength(i, j, most int, hasLists bool) uint8 {
 	if b.counts[i]|b.counts[j] != 0 {
 		return 2
 	}
-	// A block that does not use the first list can have all values in its vector.
-	unused := b.references[0][i] == listNotUsed && b.references[0][j] == listNotUsed
-	// differ compares the motion of the first block with the motion of the second block from the same list or the other list.
-	differ := func(list, other int) bool {
-		return b.references[list][i] != b.references[other][j] || isFar(b.vectors[list][i], b.vectors[other][j], most)
+	a, c := b.motionAt(i), b.motionAt(j)
+	return uint8(boolInt(a.differs(&c, most, hasLists)))
+}
+
+// motionAt returns the motion of a block.
+//
+// Parameters:
+//   - i: the position of the block.
+func (b *blockData) motionAt(i int) blockMotion {
+	return blockMotion{
+		[2]vector{b.vectors[0][i], b.vectors[1][i]}, [2]int32{b.references[0][i], b.references[1][i]},
 	}
+}
+
+// blockMotion is the motion of one block, for the two lists.
+type blockMotion struct {
+	vectors  [2]vector
+	pictures [2]int32 // The numbers of the pictures, or listNotUsed.
+}
+
+// differs tells if the motion of two blocks is so different that the filter changes the edge between them.
+//
+// Parameters:
+//   - other: the motion of the other block.
+//   - most, hasLists: refer to [findStrengthsPlain].
+func (b *blockMotion) differs(other *blockMotion, most int, hasLists bool) bool {
+	// A block that does not use the first list can have all values in its vector.
+	unused := b.pictures[0] == listNotUsed && other.pictures[0] == listNotUsed
+	first := !unused && (b.pictures[0] != other.pictures[0] || isFar(b.vectors[0], other.vectors[0], most))
 	if !hasLists {
-		return uint8(boolInt(!unused && differ(0, 0)))
+		return first
+	}
+	if !first && b.pictures[1] == other.pictures[1] && !isFar(b.vectors[1], other.vectors[1], most) {
+		return false
 	}
 	// The blocks can use the same pictures from different lists.
-	return uint8(boolInt((!unused && differ(0, 0) || differ(1, 1)) && (differ(0, 1) || differ(1, 0))))
+	return b.pictures[0] != other.pictures[1] || b.pictures[1] != other.pictures[0] ||
+		isFar(b.vectors[0], other.vectors[1], most) || isFar(b.vectors[1], other.vectors[0], most)
 }
 
 // isFar tells if two vectors are different by one sample or more.

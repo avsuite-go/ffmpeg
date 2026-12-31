@@ -29,6 +29,7 @@ import (
 func init() {
 	byteKernels.Add(vec.NameAVX2, kernels[uint8]{
 		halfHorizontalAVX2, halfVerticalAVX2, halfBothAVX2, copyBlock[uint8], meanBlockAVX2, moveChromaAVX2, deblockLumaAVX2, deblockChromaAVX2,
+		deblockLumaStrongAVX2, deblockChromaStrongAVX2,
 		addTransform4x4[uint8], addTransform8x8[uint8], addMean[uint8], weighBlockAVX2,
 	}, vec.HasAVX2())
 	addAssembly() // This is last, because the assembly code is the fastest.
@@ -231,9 +232,10 @@ func deblockLumaAVX2(pix []uint8, e edge, l *limits, most int32) {
 		rows.Store16(3*step, pixelvec.LimitToBytes(q0))
 		rows.Store16(4*step, pixelvec.LimitToBytes(q1))
 	} else {
+		var s edgeWords // Refer to deblockLumaStrongAVX2.
 		rows := pixelvec.NewView(pix[e.at-4:], e.along, 8, vectorSize)
-		p2, p1, p0, q0, q1, q2 := loadColumns(rows, e.along)
-		p1, p0, q0, q1 = filterLumaWords(l, p2, p1, p0, q0, q1, q2)
+		loadColumns(&s, rows, e.along)
+		p1, p0, q0, q1 := filterLumaWords(l, s.p2, s.p1, s.p0, s.q0, s.q1, s.q2)
 		storeColumns(rows, e.along, p1, p0, q0, q1)
 	}
 	vec.ClearUpperHalves()
@@ -277,12 +279,16 @@ func filterLumaWords(l *limits, p2, p1, p0, q0, q1, q2 vec.Int16x16) (newP1, new
 	return newP1, p0.Add(delta), q0.Sub(delta), newQ1
 }
 
-// loadColumns reads the three samples at the two sides of a vertical edge.
+// edgeWords has the samples at the two sides of an edge, for 16 positions. The samples p0 and q0 are next to the edge.
+type edgeWords struct{ p3, p2, p1, p0, q0, q1, q2, q3 vec.Int16x16 }
+
+// loadColumns reads the four samples at the two sides of a vertical edge.
 //
 // Parameters:
+//   - s: the output.
 //   - pix: the samples, from the fourth sample before the edge.
 //   - stride: the distance between two rows.
-func loadColumns(pix pixelvec.View, stride int) (p2, p1, p0, q0, q1, q2 vec.Int16x16) {
+func loadColumns(s *edgeWords, pix pixelvec.View, stride int) {
 	row := func(y int) vec.Int16x16 {
 		return pix.LoadPair8(y*stride, (y+8)*stride).ExtendToUint16().BitsToInt16()
 	}
@@ -296,8 +302,10 @@ func loadColumns(pix pixelvec.View, stride int) (p2, p1, p0, q0, q1, q2 vec.Int1
 	f0, f1 := b0.InterleaveLoGrouped(d0), b0.InterleaveHiGrouped(d0)
 	g0, g1 := a1.InterleaveLoGrouped(c1), a1.InterleaveHiGrouped(c1)
 	h0, h1 := b1.InterleaveLoGrouped(d1), b1.InterleaveHiGrouped(d1)
-	return e0.InterleaveHiGrouped(f0), e1.InterleaveLoGrouped(f1), e1.InterleaveHiGrouped(f1),
-		g0.InterleaveLoGrouped(h0), g0.InterleaveHiGrouped(h0), g1.InterleaveLoGrouped(h1)
+	s.p3, s.p2 = e0.InterleaveLoGrouped(f0), e0.InterleaveHiGrouped(f0)
+	s.p1, s.p0 = e1.InterleaveLoGrouped(f1), e1.InterleaveHiGrouped(f1)
+	s.q0, s.q1 = g0.InterleaveLoGrouped(h0), g0.InterleaveHiGrouped(h0)
+	s.q2, s.q3 = g1.InterleaveLoGrouped(h1), g1.InterleaveHiGrouped(h1)
 }
 
 // storeColumns writes the four samples next to a vertical edge.
@@ -330,10 +338,41 @@ func storeColumns(pix pixelvec.View, stride int, p1, p0, q0, q1 vec.Int16x16) {
 //
 // Parameters: refer to deblockLuma.
 func deblockChromaAVX2(pix []uint8, e edge, l *limits, most int32) {
-	if e.run != 2 || e.at+e.across+7*e.along+vectorSize > len(pix) {
+	if hasSmallVectors(pix, e) {
+		filterChromaEdge(pix, e, l, false)
+	} else {
 		deblockChroma(pix, e, l, most)
-		return
 	}
+}
+
+// deblockChromaStrongAVX2 is [deblockChromaStrong] with vectors, for edges with eight samples.
+//
+// Parameters: refer to deblockLuma.
+func deblockChromaStrongAVX2(pix []uint8, e edge, l *limits) {
+	if hasSmallVectors(pix, e) {
+		filterChromaEdge(pix, e, l, true)
+	} else {
+		deblockChromaStrong(pix, e, l)
+	}
+}
+
+// hasSmallVectors tells if [filterChromaEdge] can filter an edge.
+//
+// Parameters:
+//   - pix: the plane.
+//   - e: the edge.
+func hasSmallVectors(pix []uint8, e edge) bool {
+	return e.run == 2 && e.at+e.across+7*e.along+vectorSize <= len(pix)
+}
+
+// filterChromaEdge filters an edge of chroma with eight samples.
+//
+// Parameters:
+//   - pix: the plane.
+//   - e: the edge.
+//   - l: the thresholds.
+//   - isStrong: the edge is next to a macroblock without motion.
+func filterChromaEdge(pix []uint8, e edge, l *limits, isStrong bool) {
 	pixelvec.PrepareSmallVectors()
 	step, number := e.across, 4 // The stride and the number of rows.
 	if e.along != 1 {
@@ -342,7 +381,7 @@ func deblockChromaAVX2(pix []uint8, e edge, l *limits, most int32) {
 	rows := pixelvec.NewView(pix[e.at-2*e.across:], step, 8, number)
 	row := func(at int) vec.Int16x8 { return rows.Load8(at).ExtendLo8ToUint16().BitsToInt16() }
 	if e.along == 1 {
-		p0, q0 := filterChromaWords(l, row(0), row(step), row(2*step), row(3*step))
+		p0, q0 := filterChromaWords(l, isStrong, row(0), row(step), row(2*step), row(3*step))
 		order := vec.LoadInt8x16Array(&pixelvec.LowBytes)
 		rows.Store8(step, p0.AsUint8x16().PermuteOrZero(order))
 		rows.Store8(2*step, q0.AsUint8x16().PermuteOrZero(order))
@@ -353,7 +392,7 @@ func deblockChromaAVX2(pix []uint8, e edge, l *limits, most int32) {
 	r0, r1, r2, r3, r4, r5, r6, r7 := line(0), line(1), line(2), line(3), line(4), line(5), line(6), line(7)
 	a0, a1, a2, a3 := r0.InterleaveLo(r4), r1.InterleaveLo(r5), r2.InterleaveLo(r6), r3.InterleaveLo(r7)
 	b0, b1, b2, b3 := a0.InterleaveLo(a2), a1.InterleaveLo(a3), a0.InterleaveHi(a2), a1.InterleaveHi(a3)
-	p0, q0 := filterChromaWords(l, b0.InterleaveLo(b1), b0.InterleaveHi(b1), b2.InterleaveLo(b3), b2.InterleaveHi(b3))
+	p0, q0 := filterChromaWords(l, isStrong, b0.InterleaveLo(b1), b0.InterleaveHi(b1), b2.InterleaveLo(b3), b2.InterleaveHi(b3))
 	pairs := p0.Or(q0.ShiftAllLeft(8)).AsUint16x8()
 	low, high := pairs.AsUint64x2().GetElem(0), pairs.AsUint64x2().GetElem(1)
 	for y := range 4 {
@@ -368,19 +407,111 @@ var strengthPairs = [16]int8{0, 1, 0, 1, 4, 5, 4, 5, 8, 9, 8, 9, 12, 13, 12, 13}
 // filterChromaWords returns the new values of the samples next to the edge, for eight positions on the edge.
 //
 // Parameters:
-//   - l: the thresholds.
+//   - l, isStrong: refer to [filterChromaEdge].
 //   - p1, p0: the samples before the edge.
 //   - q0, q1: the samples after the edge.
-func filterChromaWords(l *limits, p1, p0, q0, q1 vec.Int16x8) (newP0, newQ0 vec.Int16x8) {
+func filterChromaWords(l *limits, isStrong bool, p1, p0, q0, q1 vec.Int16x8) (newP0, newQ0 vec.Int16x8) {
 	zero := vec.BroadcastInt16x8(0)
 	beta := vec.BroadcastInt16x8(int16(l.beta))
-	strength := vec.LoadInt32x4Array(&l.strengths).AsUint8x16().
-		PermuteOrZero(vec.LoadInt8x16Array(&strengthPairs)).AsInt16x8()
 	used := p0.Sub(q0).Abs().Less(vec.BroadcastInt16x8(int16(l.alpha))).
 		And(p1.Sub(p0).Abs().Max(q1.Sub(q0).Abs()).Less(beta))
+	if isStrong {
+		two := vec.BroadcastInt16x8(2)
+		newP0 = p1.ShiftAllLeft(1).Add(p0).Add(q1).Add(two).ShiftAllRight(2)
+		newQ0 = q1.ShiftAllLeft(1).Add(q0).Add(p1).Add(two).ShiftAllRight(2)
+		return p0.Add(newP0.Sub(p0).Masked(used)), q0.Add(newQ0.Sub(q0).Masked(used))
+	}
+	strength := vec.LoadInt32x4Array(&l.strengths).AsUint8x16().
+		PermuteOrZero(vec.LoadInt8x16Array(&strengthPairs)).AsInt16x8()
 	strength = strength.Add(vec.BroadcastInt16x8(1)).Masked(used) // The strength -1 becomes zero, thus nothing changes.
 	delta := q0.Sub(p0).ShiftAllLeft(2).Add(p1).Sub(q1).Add(vec.BroadcastInt16x8(4)).ShiftAllRight(3)
 	delta = delta.Max(strength.Neg()).Min(strength)
 	largest := vec.BroadcastInt16x8(255)
 	return p0.Add(delta).Max(zero).Min(largest), q0.Sub(delta).Max(zero).Min(largest)
+}
+
+// deblockLumaStrongAVX2 is [deblockLumaStrong] with vectors.
+//
+// Parameters: refer to deblockLuma.
+func deblockLumaStrongAVX2(pix []uint8, e edge, l *limits) {
+	if e.run != 4 || e.at < 4*e.across || e.at+3*e.across+15*e.along+vectorSize > len(pix) {
+		deblockLumaStrong(pix, e, l)
+		return
+	}
+	var s edgeWords // Go clears it with SSE instructions, thus this must be before the first AVX instruction.
+	step := e.across
+	if e.along == 1 {
+		rows := pixelvec.NewView(pix[e.at-4*step:], step, vectorSize, 8)
+		s.p3, s.p2, s.p1, s.p0 = load(rows, 0), load(rows, step), load(rows, 2*step), load(rows, 3*step)
+		s.q0, s.q1, s.q2, s.q3 = load(rows, 4*step), load(rows, 5*step), load(rows, 6*step), load(rows, 7*step)
+		p2, p1, p0, q0, q1, q2 := filterStrongWords(l, &s)
+		rows.Store16(step, pixelvec.ToBytes(p2.ToBits()))
+		rows.Store16(2*step, pixelvec.ToBytes(p1.ToBits()))
+		rows.Store16(3*step, pixelvec.ToBytes(p0.ToBits()))
+		rows.Store16(4*step, pixelvec.ToBytes(q0.ToBits()))
+		rows.Store16(5*step, pixelvec.ToBytes(q1.ToBits()))
+		rows.Store16(6*step, pixelvec.ToBytes(q2.ToBits()))
+	} else {
+		rows := pixelvec.NewView(pix[e.at-4:], e.along, 8, vectorSize)
+		loadColumns(&s, rows, e.along)
+		p2, p1, p0, q0, q1, q2 := filterStrongWords(l, &s)
+		s.p2, s.p1, s.p0, s.q0, s.q1, s.q2 = p2, p1, p0, q0, q1, q2
+		storeAllColumns(rows, e.along, &s)
+	}
+	vec.ClearUpperHalves()
+}
+
+// filterStrongWords returns the new values of the three samples before the edge and the three samples after it, for 16 positions
+// on the edge.
+//
+// Parameters:
+//   - l: the thresholds.
+//   - s: the samples.
+func filterStrongWords(l *limits, s *edgeWords) (p2, p1, p0, q0, q1, q2 vec.Int16x16) {
+	beta, two := vec.BroadcastInt16x16(int16(l.beta)), vec.BroadcastInt16x16(2)
+	used := isNear(s.p0, s.q0, vec.BroadcastInt16x16(int16(l.alpha))).And(isNear(s.p1, s.p0, beta)).And(isNear(s.q1, s.q0, beta))
+	flat := isNear(s.p0, s.q0, vec.BroadcastInt16x16(int16(l.alpha>>2+2))).And(used)
+	middle := s.p0.Add(s.q0).Add(two)
+	p2, p1, p0 = strongSide(s.p3, s.p2, s.p1, s.p0, s.q1, middle, used, isNear(s.p2, s.p0, beta).And(flat))
+	q2, q1, q0 = strongSide(s.q3, s.q2, s.q1, s.q0, s.p1, middle, used, isNear(s.q2, s.q0, beta).And(flat))
+	return p2, p1, p0, q0, q1, q2
+}
+
+// strongSide returns the new values of the samples at one side of the edge.
+//
+// Parameters:
+//   - d, c, b, a: the samples. The last one is next to the edge.
+//   - other: the second sample at the other side.
+//   - middle: the sum of the two samples next to the edge, plus two.
+//   - used: the positions where the filter changes a sample.
+//   - flat: the positions where the filter changes three samples.
+func strongSide(d, c, b, a, other, middle vec.Int16x16, used, flat vec.Mask16x16) (newC, newB, newA vec.Int16x16) {
+	sum := middle.Add(b) // The sum of the three samples next to the edge.
+	newC = d.Add(c).ShiftAllLeft(1).Add(c).Add(sum).Add(vec.BroadcastInt16x16(2)).ShiftAllRight(3)
+	newB = sum.Add(c).ShiftAllRight(2)
+	three := sum.ShiftAllLeft(1).Add(c).Add(other).ShiftAllRight(3)
+	one := b.ShiftAllLeft(1).Add(a).Add(other).Add(vec.BroadcastInt16x16(2)).ShiftAllRight(2)
+	return newC.IfElse(flat, c), newB.IfElse(flat, b), three.IfElse(flat, one.IfElse(used, a))
+}
+
+// storeAllColumns writes the samples at the two sides of a vertical edge.
+//
+// Parameters:
+//   - pix: the samples, from the fourth sample before the edge.
+//   - stride: the distance between two rows.
+//   - s: the values. They are not larger than 255.
+func storeAllColumns(pix pixelvec.View, stride int, s *edgeWords) {
+	// Each 16-bit element gets the values of two columns.
+	a, b := s.p3.Or(s.p2.ShiftAllLeft(8)), s.p1.Or(s.p0.ShiftAllLeft(8))
+	c, d := s.q0.Or(s.q1.ShiftAllLeft(8)), s.q2.Or(s.q3.ShiftAllLeft(8))
+	a0, a1 := a.InterleaveLoGrouped(b).AsInt32x8(), a.InterleaveHiGrouped(b).AsInt32x8()
+	c0, c1 := c.InterleaveLoGrouped(d).AsInt32x8(), c.InterleaveHiGrouped(d).AsInt32x8()
+	store := func(y int, pair vec.Uint8x32) { // It writes two rows in each half of the macroblock.
+		pix.StorePair8(y*stride, (y+1)*stride, pair.GetLo())
+		pix.StorePair8((y+8)*stride, (y+9)*stride, pair.GetHi())
+	}
+	store(0, a0.InterleaveLoGrouped(c0).AsUint8x32())
+	store(2, a0.InterleaveHiGrouped(c0).AsUint8x32())
+	store(4, a1.InterleaveLoGrouped(c1).AsUint8x32())
+	store(6, a1.InterleaveHiGrouped(c1).AsUint8x32())
 }
