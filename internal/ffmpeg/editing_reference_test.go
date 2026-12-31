@@ -19,6 +19,7 @@ import (
 
 // editingEncoders has the options for the encoders in [TestEditingEncodersAgainstFFmpeg]. The keys are the extensions of the files.
 // FFmpeg needs "-dct int" to use the same transform for DNxHD on all computers.
+// FFmpeg can stop with a memory error if a DNxHD picture has 10 bits and a size that is not a multiple of 16.
 var editingEncoders = map[string][]string{
 	"mov mxf": {
 		"-c:v prores", "-c:v prores -profile:v 0", "-c:v prores_aw -profile:v 3 -flags +ildct -vf setfield=bff",
@@ -27,13 +28,13 @@ var editingEncoders = map[string][]string{
 		"-c:v prores_ks -profile:v standard -q:v 5", "-c:v prores_ks -profile:v 4444 -pix_fmt yuva444p10",
 		"-c:v prores_ks -profile:v 4444xq -pix_fmt yuva444p10 -alpha_bits 8", "-c:v prores_ks -pix_fmt yuv444p10 -quant_mat default",
 		"-c:v prores_ks -flags +ildct -vf setfield=tff -mbs_per_slice 2", "-c:v prores_ks -s 17x33 -flags +ildct -pix_fmt yuv422p10",
-		"-c:v dnxhd -dct int -profile:v dnxhr_sq -pix_fmt yuv422p", "-c:v dnxhd -dct int -profile:v dnxhr_hqx -pix_fmt yuv422p10",
+		"-c:v dnxhd -dct int -profile:v dnxhr_sq -pix_fmt yuv422p", "-c:v dnxhd -dct int -profile:v dnxhr_hqx -s 352x208 -pix_fmt yuv422p10",
 		"-c:v dnxhd -dct int -s hd720 -b:v 90M -pix_fmt yuv422p -qmax 8", "-c:v dnxhd -dct int -s hd720 -b:v 90M -pix_fmt yuv422p10 -threads 3",
 		"-c:v dnxhd -dct int -s hd1080 -b:v 120M -flags +ildct -pix_fmt yuv422p",
 	},
 	"mov": {
-		"-c:v prores_ks -tag:v ap4h -pix_fmt yuv444p10", "-c:v dnxhd -dct int -profile:v dnxhr_444 -pix_fmt yuv444p10",
-		"-c:v dnxhd -dct int -profile:v dnxhr_444 -pix_fmt gbrp10", "-c:v dnxhd -dct int -s hd1080 -b:v 185M -flags +ildct -pix_fmt yuv422p10 -vf setfield=bff",
+		"-c:v prores_ks -tag:v ap4h -pix_fmt yuv444p10", "-c:v dnxhd -dct int -profile:v dnxhr_444 -s 352x208 -pix_fmt yuv444p10",
+		"-c:v dnxhd -dct int -profile:v dnxhr_444 -s 352x208 -pix_fmt gbrp10", "-c:v dnxhd -dct int -s hd1080 -b:v 185M -flags +ildct -pix_fmt yuv422p10 -vf setfield=bff",
 		"-c:v dnxhd -dct int -s 1440x1080 -b:v 80M -flags +ildct -pix_fmt yuv422p -strict experimental",
 		"-c:v dnxhd -dct int -s hd720 -b:v 90M -pix_fmt yuv422p -mbd rd -qmax 8",
 	},
