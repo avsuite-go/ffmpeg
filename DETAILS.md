@@ -109,12 +109,12 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/mjpeg` | Also has the decoders for JPEG, JPEG-LS, Motion JPEG B, Media 100, AMV, SP5X, THP, SMV and MxPEG. They have one decoder in common, and each format only adds the parts that are different. The encoder for lossless JPEG, and the headers and the Huffman codes that all JPEG encoders use, are also here |
 | `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata`. `avcodec/lcevc` also has the merger that adds the LCEVC data to the packets of the base stream |
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
-| `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats and the decoder for DV and DVCPRO video, and the decoder and the parser for the sound. The package `avcodec/prores` also has the decoders for ProRes and ProRes RAW, and the ProRes encoders. The package `avcodec/hap` also has the decoder for Hap |
+| `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats, the decoder and the encoder for DV and DVCPRO video, and the decoder and the parser for the sound. The package `avcodec/prores` also has the decoders for ProRes and ProRes RAW, and the ProRes encoders. The package `avcodec/hap` also has the decoder for Hap |
 | `avcodec/dnxhd` | The decoder and the encoder for DNxHD and DNxHR |
 | `avcodec/cineform` | GoPro CineForm HD. The decoder also reads groups of two pictures and pictures of camera sensors. [The picture encoders](#the-picture-encoders) describes the encoder |
 | `avcodec/ffv1` | The decoder and the encoder for FFV1. They process the slices of a frame at the same time |
-| `avcodec/huffyuv`, `avcodec/utvideo`, `avcodec/magicyuv` | The decoders for these lossless codecs. `avcodec/huffyuv` also has the FFmpeg variant and HuffYUV MT |
-| `avcodec/losslessvideo` | The parts that these three packages have in common: the predictions of a row, and tables that find some Huffman codes with one access to memory |
+| `avcodec/huffyuv`, `avcodec/utvideo`, `avcodec/magicyuv` | The decoders and the encoders for these lossless codecs. `avcodec/huffyuv` also has the FFmpeg variant, and the decoder for HuffYUV MT. [The picture encoders](#the-picture-encoders) describes the encoders |
+| `avcodec/losslessvideo` | The parts that these three packages have in common: the predictions of a row, tables that find some Huffman codes with one access to memory, and the calculation of the best codes for an encoder |
 | `avcodec/rangecoder` | The range coder of FFV1 |
 | `avcodec/lagarith` | The decoder for Lagarith: the range decoder, the predictions and the types of frames |
 | `avcodec/smpte436` | Ancillary data in the form of SMPTE 436M, and the bitstream filters `eia608_to_smpte436m` and `smpte436m_to_eia608` for closed captions |
@@ -144,16 +144,17 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/fax` | Decompresses the formats of facsimile machines (ITU-T T.4 and T.6), which TIFF files contain |
 | `avcodec/webp` | The decoders for WebP pictures and animations. The pictures with loss are frames of VP8, which `avcodec/vp8` decodes. The tests make random pictures without loss and random animations, and compare them with FFmpeg |
 | `avcodec/jpeg2000` | JPEG 2000 pictures, also with the fast code blocks of part 15 of the standard (HTJ2K). All goroutines decode the code blocks of a picture at the same time. The tests make pictures with random data in the code blocks and compare them with FFmpeg. [The picture encoders](#the-picture-encoders) describes the encoder |
-| `avcodec/jpegls` | The prediction and the codes of JPEG-LS. `avcodec/mjpeg` reads the pictures |
+| `avcodec/jpegls` | The prediction and the codes of JPEG-LS, and the encoder. `avcodec/mjpeg` reads the pictures |
+| `avcodec/pixeldiff` | Comparisons of pixels, with which an encoder selects a prediction or a transform |
 | `avcodec/msrle` | The decoders for Microsoft RLE and Autodesk RLE. BMP pictures also use it |
 | `avcodec/cinepak`, `avcodec/msvideo1` | The decoders for Cinepak and Microsoft Video 1 |
-| `avcodec/quicktime` | The decoders for the simple QuickTime codecs: Animation, Graphics, Video (RPZA) and Planar RGB (8BPS) |
+| `avcodec/quicktime` | The decoders for the simple QuickTime codecs: Animation, Graphics, Video (RPZA) and Planar RGB (8BPS). It also has the encoder for Animation |
 | `avcodec/screen` | The decoders for the simple codecs of programs that record a screen: DOSBox (ZMBV), Camtasia (TSCC), CamStudio, Flash Screen Video 1 and 2, Rsupport, Screenpresso, Mandsoft, Screen Recorder Gold, VMware and WinCAM |
 | `avcodec/speedhq` | The decoder for NewTek SpeedHQ, also with an alpha plane. It decodes the slices at the same time |
 | `avcodec/aic` | The decoder for the Apple Intermediate Codec |
 | `avcodec/capture` | The decoders for simple lossless codecs of programs that record games or edit video: Fraps, Dxtory, LCL (MSZH and ZLIB), ZeroCodec, VBLE, LOCO, YLC, MidiVid Archive and SheerVideo |
 | `avcodec/capturecard` | The decoders for the simple video codecs of old capture cards (Cirrus Logic AccuPak, Auravision, Creative YUV, Miro VideoXL and ATI VCR1) and of Silicon Graphics workstations (RLE and Motion Video Compressor 1 and 2) |
-| `avcodec/packed` | The decoders for raw video with an unusual order of the samples: v210, v210x, r210, r10k, avrp, y41p, yuv4, 012v, bitpacked, AVUI, AVRn, FRWU and Targa Y216. The v210 decoder uses more than one thread |
+| `avcodec/packed` | The decoders for raw video with an unusual order of the samples: v210, v210x, r210, r10k, avrp, y41p, yuv4, 012v, bitpacked, AVUI, AVRn, FRWU and Targa Y216. The v210 decoder uses more than one thread. The package also has the encoders for v210, r210, r10k, avrp, y41p, yuv4, bitpacked and AVUI |
 | `avcodec/canopus` | The codecs of Canopus and Grass Valley: HQ and HQA (8 bits), HQX (12 bits, with parallel slices), and the lossless codec. The lists of codes are short texts, and the decoder calculates the quantizers. |
 | `avcodec/indeo` | The codecs of Intel: Indeo 2, 3, 4 and 5. Indeo 4 and 5 have the same structure, and thus one part decodes the bands, tiles and macroblocks of the two. Each codec adds its headers and the sequence of its buffers. |
 | `avcodec/svq1` | The decoder for Sorenson Video 1, the codec of early QuickTime films. It decodes vectors from the codebooks of the codec and adds them to the prediction |
@@ -668,17 +669,25 @@ In these formats, each packet contains one picture. The package `avcodec/picture
 | `cfhd` | A wavelet transform with three steps separates the low and the high frequencies. The option `quality` selects the quantizers of the high frequencies |
 | `tiff` | The encoder divides the picture into strips and compresses each one. The option `compression_algo` selects PackBits, LZW, Deflate or no compression |
 | `jpeg2000` | A wavelet transform makes blocks of 16x16 coefficients, and an arithmetic coder writes their bits, the highest ones first. With `-q:v`, the encoder omits the last bits if they do not decrease the error sufficiently. With `-layer_rates`, it finds the bits that make the largest decrease of the error for each size. `-pred 1` has no loss |
-
 | `exr` | The option `compression` selects no compression, runs of equal bytes (`rle`) or Deflate for each row (`zip1`) or for 16 rows (`zip16`). `-format half` writes numbers with 16 bits |
 | `sgi`, `targa`, `sunrast` | These encoders write equal pixels only one time. `-rle 0` writes all pixels |
+| `huffyuv`, `ffvhuff` | The encoder predicts each sample from the samples near it, and writes the differences with Huffman codes. `-pred median` usually makes the smallest files. `-context 1` calculates new codes for each picture |
+| `utvideo`, `magicyuv` | The same method, but with new codes for each plane of a picture. The option `slices` divides a picture into parts, thus a decoder can use more threads |
+| `qtrle` | Each row contains only the pixels that change. The encoder finds the smallest sequence of commands for a row |
+| `jpegls` | The encoder predicts each sample and writes the difference with Golomb codes. `-pred plane` and `-pred median` permit small errors |
+| `dvvideo` | Groups of five macroblocks have a constant size. The encoder uses larger quantizers until a group is sufficiently small. `-flags +ildct` permits a separate transform for each field |
 
 The encoders for BMP, DPX, FITS, HDR, PCX, PIX, QOI, WBMP, XBM, X-Face, XWD and the PNM formats have no options. Such simple formats use the type `picture.Writer`, which is one function that writes a frame. `picture.RegisterWriter` connects it to the program.
 
 The options `-pass 1` and `-pass 2` make FFV1 files smaller. They need `-coder range_def` or `-coder range_tab`. The first pass counts the decisions of the arithmetic coder. The second pass uses the numbers to select the first states of the coder.
 
+The same options also make HuffYUV files smaller. The first pass counts the differences, and the second pass uses better codes for them.
+
+The DV encoder accepts only the sizes of the DV formats: 720x480 and 720x576, and for DVCPRO HD 960x720, 1280x1080 and 1440x1080.
+
 GIF pictures have a maximum of 256 colors. The filters `palettegen` and `paletteuse` select the best colors for a video. Without them, the encoder uses a constant palette.
 
-One ProRes, DNxHD or FFV1 encoder uses all threads for the parts of a picture. The quantizer of ProRes and DNxHD has a version with vectors, and the tests compare the versions.
+One ProRes, DNxHD, DV or FFV1 encoder uses all threads for the parts of a picture. The quantizer of ProRes and DNxHD and the median prediction of the HuffYUV family have versions with vectors, and the tests compare the versions.
 
 Some results are different from FFmpeg:
 
@@ -695,6 +704,11 @@ Some results are different from FFmpeg:
 - JPEG 2000 coefficients of noise can need more bits than FFmpeg permits. The port then increases the number of guard bits in the header.
 - The `pgmyuv` encoder accepts only an even width and an even height. With 16 bits, FFmpeg also accepts an odd size, but then the file is not complete.
 - If `exr` or `phm` writes numbers with 16 bits, FFmpeg on ARM rounds them to the nearest number. On x86, it removes the last bits. The port gives the x86 result on all processors.
+- The frames of a DV video with 720 rows contain the numbers of their channels. In FFmpeg these numbers are correct only with `-threads 1`. The port always writes the correct numbers.
+- For the option `ildctcmp`, the `dvvideo` encoder has only the methods `vsad`, `vsse` and `zero`. With `satd`, FFmpeg reads rows that are not in the block.
+- FFmpeg on x86 uses a faster transform for `dvvideo` and `dnxhd`. The port gives the result of `-dct int`, which is also the usual result of FFmpeg on ARM.
+- With `huffyuv` and `ffvhuff`, the option `non_deterministic` has no effect. The output of the port does not depend on the threads.
+- The `magicyuv` encoder permits a maximum of 256 slices for all planes.
 - With `-layer_rates`, JPEG 2000 files have a small loss, also with `-pred 1`. This is the same in FFmpeg.
 
 To add an encoder, put its checksums in a list for `codectest.CheckVideoEncoders`. This function also compares the packets with those of FFmpeg. If the encoder has no loss, put its formats in a list for `codectest.CheckLossless`, which decodes the packets.

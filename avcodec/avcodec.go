@@ -85,6 +85,22 @@ type Parameters struct {
 	Pool   *avutil.SurfacePool
 }
 
+// RawBitRate returns the bit rate of video without compression. It is zero if the frame rate is not known.
+func (p *Parameters) RawBitRate() int64 {
+	rate := p.FrameRate
+	if rate.Num == 0 || rate.Den == 0 {
+		rate = avutil.Rational{Num: p.TimeBase.Den, Den: p.TimeBase.Num}
+	}
+	if rate.Num <= 0 || rate.Den <= 0 {
+		return 0
+	}
+	size := p.BitsPerCodedSample
+	if size == 0 {
+		size = p.PixelFormat.Descriptor().BitsPerPixel()
+	}
+	return int64(size) * int64(p.Width) * int64(p.Height) * int64(rate.Num) / int64(rate.Den)
+}
+
 // RateLimits contains the limits of the bit rate that a decoder can expect. The values are zero if they are not known.
 type RateLimits struct {
 	Min, Max int64 // In bits for each second.

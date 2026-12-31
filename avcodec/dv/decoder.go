@@ -212,12 +212,8 @@ func (r *segmentReader) decode(f *avutil.Frame, data []byte, s *segment) {
 		r.read(bits) // The function now ignores the shared bits, because these can be from a different block.
 	}
 	for m, place := range s.places {
-		if r.profile.Height == 720 && data[1]&0x0c == 0 { // The macroblocks of this half of the frame have different rows.
-			if place.y > 17 {
-				place.y -= 18
-			} else {
-				place.y += 72
-			}
+		if r.profile.Height == 720 && data[1]&0x0c == 0 {
+			place = place.inSecondHalf()
 		}
 		r.write(f, m, place)
 	}
@@ -298,7 +294,7 @@ func (r *segmentReader) readBlocks(m int, data []byte, unused *bitio.Writer) {
 			if class == classes-1 {
 				part += 2
 			}
-			b.factors = &r.factors[part*quantizers+quantizer+[classes]int{6, 3, 0, 1}[class]]
+			b.factors = &r.factors[part*quantizers+quantizer+classQuantizers[class]]
 		}
 		b.readCoefficients(&bits, start, r.codes)
 		if b.isComplete() {

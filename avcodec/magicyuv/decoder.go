@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/magicyuv.c in FFmpeg 9.1.
 
-// Package magicyuv contains the decoder for MagicYUV, a lossless video codec.
+// Package magicyuv contains the decoder and the encoder for MagicYUV, a lossless video codec.
 package magicyuv
 
 import (
@@ -177,14 +177,23 @@ func (d *decoder) setFormat(format avutil.PixelFormat) {
 	d.planes = make([]plane, info.Planes())
 	for i := range d.planes {
 		p := &d.planes[i]
-		p.index = i
-		if d.isRGB && i < 2 {
-			p.index = 1 - i // The order in the stream is blue, green, red.
-		}
-		if i == 1 || i == 2 {
-			p.shiftX, p.shiftY = info.ChromaShiftX, info.ChromaShiftY
-		}
+		p.index, p.shiftX, p.shiftY = planePosition(info, i)
 	}
+}
+
+// planePosition returns the number of the plane in the frame, and its subsampling.
+//
+// Parameters:
+//   - info: the properties of the pixel format.
+//   - i: the number of the plane in the stream.
+func planePosition(info *avutil.PixelDescriptor, i int) (index, shiftX, shiftY int) {
+	if i == 1 || i == 2 {
+		shiftX, shiftY = info.ChromaShiftX, info.ChromaShiftY
+	}
+	if info.Flags&avutil.PixelRGB != 0 && i < 2 {
+		i = 1 - i // The order in the stream is blue, green, red.
+	}
+	return i, shiftX, shiftY
 }
 
 // setColor sets the color model. The function does not change it for RGB.

@@ -19,7 +19,7 @@
 
 // Ported to Go from libavcodec/r210dec.c and libavcodec/y41pdec.c and libavcodec/yuv4dec.c and libavcodec/bitpacked_dec.c and libavcodec/targa_y216dec.c in FFmpeg 9.1.
 
-// Package packed decodes raw video in which the samples have an unusual order or an unusual number of bits. Editing systems and capture
+// Package packed decodes and encodes raw video in which the samples have an unusual order or an unusual number of bits. Editing systems and capture
 // cards make most of these formats.
 package packed
 
