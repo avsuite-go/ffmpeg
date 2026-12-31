@@ -49,6 +49,18 @@ Copy a video to a different type of file, without a change of the quality:
 ffmpeg -i in.mkv -c copy out.mp4
 ```
 
+Make an animation from a part of a video:
+
+```
+ffmpeg -ss 10 -t 3 -i in.mp4 -lavfi "fps=10,scale=480:-1,split[a][b];[a]palettegen[p];[b][p]paletteuse" out.gif
+```
+
+Save one picture for each second of a video:
+
+```
+ffmpeg -i in.mp4 -r 1 picture-%03d.png
+```
+
 ## Live streams
 
 Publish a video as a live stream:

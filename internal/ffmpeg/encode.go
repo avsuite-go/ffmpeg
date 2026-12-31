@@ -23,6 +23,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avfilter"
@@ -236,7 +237,7 @@ func (s *encodedStream) videoOptions(g *outputOptions, input *inputStream) (err 
 			g.noConversion, text = true, text[1:]
 		}
 		if text != "" {
-			if g.pixelFormat, err = avutil.ParsePixelFormat(text); err != nil {
+			if g.pixelFormat, err = s.readPixelFormat(text); err != nil {
 				return err
 			}
 		}
@@ -256,6 +257,28 @@ func (s *encodedStream) videoOptions(g *outputOptions, input *inputStream) (err 
 		g.sync = s.usualSync(hasRate, input)
 	}
 	return nil
+}
+
+// readPixelFormat finds the pixel format for a name. If the encoder does not accept this format, the result is the nearest one.
+//
+// Parameters:
+//   - name: the name from the user.
+func (s *encodedStream) readPixelFormat(name string) (avutil.PixelFormat, error) {
+	format, err := avutil.ParsePixelFormat(name)
+	accepted := s.descriptor.PixelFormats
+	if err != nil || len(accepted) == 0 || slices.Contains(accepted, format) {
+		return format, err
+	}
+	// A name without a sequence of bytes, such as gray16, is the sequence of the processor. The other one can also be correct.
+	if full := format.String(); full != name && strings.HasSuffix(full, "le") {
+		if other, err := avutil.ParsePixelFormat(name + "be"); err == nil && slices.Contains(accepted, other) {
+			return other, nil
+		}
+	}
+	best := avutil.BestPixelFormat(accepted, format, format.Descriptor().Components%2 == 0)
+	s.file.conversion.log.Print(cmdutil.LogWarning, "Incompatible pixel format '%s' for codec '%s', auto-selecting format '%s'",
+		format, s.descriptor.Name, best)
+	return best, nil
 }
 
 // usualSync selects the method for the times of the frames from the file format.
@@ -303,7 +326,11 @@ func (s *encodedStream) initialize(p avfilter.Properties) error { return s.open(
 //   - first: the first frame, or an empty frame if there is no frame.
 func (s *encodedStream) open(p avfilter.Properties, first *avutil.Frame) error {
 	s.frameBase = p.TimeBase
-	rawBits := min(first.RawBits, first.SampleFormat.Size()*8)
+	depth := first.SampleFormat.Size() * 8
+	if p.Type == avcodec.Video {
+		depth = p.PixelFormat.Descriptor().Component[0].Depth
+	}
+	rawBits := min(first.RawBits, depth)
 	rawBits = int(s.options.number("bits_per_raw_sample", float64(rawBits)))
 	frames := avcodec.Parameters{
 		Type: p.Type, SampleFormat: p.SampleFormat, SampleRate: p.SampleRate, Layout: p.Layout,

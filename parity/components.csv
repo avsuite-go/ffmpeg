@@ -636,7 +636,7 @@ encoder,alac_at,gpu,no,todo,,libavcodec/audiotoolboxenc.c,audiotoolbox audio_fra
 encoder,alias_pix,core,yes,todo,,libavcodec/aliaspixenc.c,
 encoder,amv,core,yes,done,avcodec/mpegenc,libavcodec/mjpegenc.c libavcodec/mjpegenc_common.c libavcodec/gain_map.c,jpegtables mpegvideoenc
 encoder,anull,core,yes,todo,,libavcodec/null.c,
-encoder,apng,core,yes,todo,,libavcodec/png.c libavcodec/pngenc.c,deflate_wrapper llvidencdsp
+encoder,apng,core,yes,done,avcodec/png,libavcodec/png.c libavcodec/pngenc.c,deflate_wrapper llvidencdsp
 encoder,aptx,core,yes,todo,,libavcodec/aptxenc.c libavcodec/aptx.c,audio_frame_queue
 encoder,aptx_hd,core,yes,todo,,libavcodec/aptxenc.c libavcodec/aptx.c,audio_frame_queue
 encoder,apv_vulkan,gpu,no,todo,,libavcodec/apv_encode_vulkan.c,vulkan spirv_compiler cbs_apv vulkan_seg_gather
@@ -679,7 +679,7 @@ encoder,flashsv,core,yes,todo,,libavcodec/flashsvenc.c,zlib
 encoder,flashsv2,core,yes,todo,,libavcodec/flashsv2enc.c,deflate_wrapper
 encoder,flv,core,yes,done,avcodec/mpegenc,libavcodec/flvenc.c,h263_encoder
 encoder,g723_1,core,yes,todo,,libavcodec/g723_1enc.c libavcodec/g723_1.c libavcodec/acelp_vectors.c libavcodec/celp_filters.c,celp_math
-encoder,gif,core,yes,todo,,libavcodec/gif.c libavcodec/lzwenc.c,
+encoder,gif,core,yes,done,avcodec/gif,libavcodec/gif.c libavcodec/lzwenc.c,
 encoder,h261,core,yes,done,avcodec/mpegenc,libavcodec/h261enc.c libavcodec/h261data.c libavcodec/h261.c,mpegvideoenc
 encoder,h263,core,yes,done,avcodec/mpegenc,libavcodec/mpeg4video.c libavcodec/h263.c libavcodec/ituh263enc.c libavcodec/h263data.c,h263dsp mpegvideoenc
 encoder,h263_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_enc.c,v4l2_m2m h263_v4l2_m2m
@@ -818,7 +818,7 @@ encoder,pfm,core,yes,todo,,libavcodec/pnmenc.c,
 encoder,pgm,core,yes,todo,,libavcodec/pnmenc.c,
 encoder,pgmyuv,core,yes,todo,,libavcodec/pnmenc.c,
 encoder,phm,core,yes,todo,,libavcodec/pnmenc.c libavcodec/float2half.c,
-encoder,png,core,yes,todo,,libavcodec/png.c libavcodec/pngenc.c,deflate_wrapper llvidencdsp
+encoder,png,core,yes,done,avcodec/png,libavcodec/png.c libavcodec/pngenc.c,deflate_wrapper llvidencdsp
 encoder,ppm,core,yes,todo,,libavcodec/pnmenc.c,
 encoder,prores,core,yes,todo,,libavcodec/proresenc_anatoliy.c libavcodec/proresdata.c,fdctdsp
 encoder,prores_aw,core,yes,todo,,libavcodec/proresenc_anatoliy.c libavcodec/proresdata.c,fdctdsp

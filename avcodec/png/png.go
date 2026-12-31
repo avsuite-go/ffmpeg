@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/pngdec.c in FFmpeg 9.1.
 
-// Package png decodes PNG files, and the animated APNG files.
+// Package png reads and writes PNG files, and the animated APNG files.
 package png
 
 import (
