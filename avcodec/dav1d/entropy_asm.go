@@ -3,13 +3,13 @@
 // Copyright © 2018, Two Orioles, LLC
 // The file COPYING has the licence.
 
-//go:build !purego
+//go:build !purego && (amd64 || arm64)
 
 package dav1d
 
 import "github.com/avsuite-go/kernels/base/cpu"
 
-// hasSymbolAssembly tells if the processor can run the assembly code. All processors with AVX2 also have BMI2 and LZCNT.
+// hasSymbolAssembly tells if the processor can run the assembly code. On amd64, all processors with AVX2 also have BMI2 and LZCNT.
 var hasSymbolAssembly = cpu.HasAssembly()
 
 // symbolTable has the constants of the assembly code for one value of the parameter last.

@@ -3,7 +3,7 @@
 // Copyright © 2018, Two Orioles, LLC
 // The file COPYING has the licence.
 
-//go:build !purego
+//go:build !purego && (amd64 || arm64)
 
 package dav1d
 

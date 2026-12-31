@@ -163,6 +163,10 @@ func BenchmarkCoefficients(b *testing.B) {
 		"positions": func() { c.Positions(c.states[:], c.states[20:], offsets, ends, &positions) },
 		"levels":    func() { c.Levels(c.states[40:], &testLevelTables, levels[:]) },
 		"flags":     func() { c.Flags((*[9]uint8)(c.states[8:]), &contexts, 15, 0, &list) },
+
+		"positions, plain": func() { c.positionsPlain(c.states[:], c.states[20:], offsets, ends, &positions) },
+		"levels, plain":    func() { c.levelsPlain(c.states[40:], &testLevelTables, levels[:]) },
+		"flags, plain":     func() { c.flagsPlain((*[9]uint8)(c.states[8:]), &contexts, 15, 0, &list) },
 	} {
 		b.Run(name, func(b *testing.B) {
 			for b.Loop() {
