@@ -13,8 +13,8 @@
 // Package ffmpeg contains the ffmpeg command. The command has the same options as the ffmpeg command of FFmpeg.
 //
 // It converts several input files to several output files, with filters between them. This version has the options that
-// its components need. The package always has the components of the core module. A command that needs the components of a different
-// module imports that module.
+// its components need. The package has no components. Each command imports the packages with the components that it needs, and the
+// package internal/components has those of the core module.
 package ffmpeg
 
 import (
@@ -29,7 +29,6 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avformat"
 	"github.com/avsuite-go/ffmpeg/internal/cmdutil"
-	_ "github.com/avsuite-go/ffmpeg/internal/components"
 )
 
 // Main runs the command with the arguments of the process, and stops the process.
@@ -46,9 +45,12 @@ func Run(arguments []string, stdout, stderr io.Writer) int { return run(argument
 const (
 	exitOK          = 0
 	exitError       = 1
-	exitTooManyBad  = 69 // The input is damaged so much that the output is not useful.
+	exitTooManyBad  = 69 // Refer to errTooManyBad.
 	exitInterrupted = 255
 )
+
+// errTooManyBad tells that the input is damaged so much that the output is not useful.
+var errTooManyBad = errors.New("too many packets are damaged")
 
 // run is the command without its effects on the process.
 //
@@ -59,42 +61,70 @@ const (
 //
 // The result is the exit code.
 func run(arguments []string, stdout, stderr io.Writer) int {
-	log := &cmdutil.Logger{Level: cmdutil.LogInfo, Out: stderr}
-	c, err := parseArguments(arguments)
-	if err != nil {
-		log.Print(cmdutil.LogError, "Error: %v", err)
-		return exitError
-	}
-	if c.show != "" {
-		showList(stdout, c.show)
-		return exitOK
-	}
-	log.Level = c.level()
-	for _, warning := range c.warnings {
-		log.Print(cmdutil.LogWarning, "%s", warning)
-	}
-
 	// The first interrupt completes the output file. The second interrupt stops the program immediately.
 	ctx, release := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer release()
 	context.AfterFunc(ctx, release)
 
-	conversion := &conversion{command: c, log: log, context: ctx, stdout: stdout}
-	err = conversion.run()
-	interrupted := ctx.Err() != nil
-	if err != nil && !(interrupted && errors.Is(err, context.Canceled)) {
-		log.Print(cmdutil.LogError, "Error: %v", err)
-		return exitError
-	}
+	log := &cmdutil.Logger{Level: cmdutil.LogInfo, Out: stderr}
+	err := convert(ctx, arguments, stdout, log)
 	switch {
-	case interrupted:
+	case err == nil:
+		return exitOK
+	case errors.Is(err, context.Canceled) && ctx.Err() != nil:
 		log.Print(cmdutil.LogInfo, "Exiting normally, received signal")
 		return exitInterrupted
-	case conversion.tooManyErrors():
-		log.Print(cmdutil.LogError, "Error: too many packets are damaged")
+	}
+	log.Print(cmdutil.LogError, "Error: %v", err)
+	if err == errTooManyBad {
 		return exitTooManyBad
 	}
-	return exitOK
+	return exitError
+}
+
+// Convert does the work of the command for a different program. It does not change how the process reacts to signals.
+//
+// Parameters:
+//   - ctx: the context that stops the work. The outputs are then complete, but shorter.
+//   - arguments: the arguments without the name of the program.
+//   - messages: the output for all text.
+func Convert(ctx context.Context, arguments []string, messages io.Writer) error {
+	return convert(ctx, arguments, messages, &cmdutil.Logger{Level: cmdutil.LogInfo, Out: messages})
+}
+
+// convert reads the arguments and does the work.
+//
+// Parameters:
+//   - ctx: the context that stops the work.
+//   - arguments: the arguments without the name of the program.
+//   - stdout: the output for lists and for the description of an RTP session.
+//   - log: gets the messages. The function sets its level.
+//
+// The error is [context.Canceled] if the context stopped the work.
+func convert(ctx context.Context, arguments []string, stdout io.Writer, log *cmdutil.Logger) error {
+	c, err := parseArguments(arguments)
+	if err != nil {
+		return err
+	}
+	if c.show != "" {
+		showList(stdout, c.show)
+		return nil
+	}
+	log.Level = c.level()
+	for _, warning := range c.warnings {
+		log.Print(cmdutil.LogWarning, "%s", warning)
+	}
+	conversion := &conversion{command: c, log: log, context: ctx, stdout: stdout}
+	err = conversion.run()
+	switch {
+	case err != nil && !(ctx.Err() != nil && errors.Is(err, context.Canceled)):
+		return err
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case conversion.tooManyErrors():
+		return errTooManyBad
+	}
+	return nil
 }
 
 const helpText = `Usage: ffmpeg [general options] {[input options] -i INPUT}... {[output options] OUTPUT}...

@@ -18,6 +18,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/gpu/nvidia/cudafilter"
 	_ "github.com/avsuite-go/ffmpeg/gpu/nvidia/cuvid"
 	_ "github.com/avsuite-go/ffmpeg/gpu/nvidia/nvenc"
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 	"github.com/avsuite-go/ffmpeg/internal/ffmpeg"
 )
 

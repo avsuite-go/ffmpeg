@@ -17,6 +17,7 @@ package main
 import (
 	_ "github.com/avsuite-go/ffmpeg/gpu/vulkan/vulkancodec"
 	_ "github.com/avsuite-go/ffmpeg/gpu/vulkan/vulkanfilter"
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 	"github.com/avsuite-go/ffmpeg/internal/ffmpeg"
 )
 

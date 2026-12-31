@@ -23,6 +23,7 @@ import (
 	"strings"
 	"testing"
 
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 	"github.com/avsuite-go/ffmpeg/internal/ffmpeg"
 	"github.com/avsuite-go/ffmpeg/x264/internal/x264test"
 )
