@@ -16,7 +16,11 @@
 
 package gamevideo
 
-import "github.com/avsuite-go/kernels/base/vec"
+import (
+	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
+
+	"github.com/avsuite-go/kernels/base/vec"
+)
 
 func init() { measureCells.Add(vec.NameAVX2, measureCellsAVX2, vec.HasAVX2()) }
 

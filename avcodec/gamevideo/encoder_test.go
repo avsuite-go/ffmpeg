@@ -33,5 +33,5 @@ func TestEncoders(t *testing.T) { codectest.CheckVideoEncoders(t, encoders, 4) }
 // BenchmarkEncoders measures the speed.
 func BenchmarkEncoders(b *testing.B) {
 	codectest.BenchmarkVideoEncoders(b, `
-roqvideo yuvj444p 1x1 = 0`)
+roqvideo yuvj444p 1x1 -quake3_compat 0 = 0`)
 }
