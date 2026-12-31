@@ -36,7 +36,7 @@ func init() {
 	avformat.RegisterMuxer(&avformat.MuxerDescriptor{
 		Descriptor: avformat.Descriptor{Name: "rtp", LongName: "RTP output", Options: avformat.OptionNames(new(muxOptions).read)},
 		AudioCodec: avcodec.PCMMulaw, VideoCodec: avcodec.MPEG4,
-		NoDimensions: true, EqualTimes: true, New: newMuxer,
+		NoDimensions: true, EqualTimes: true, New: newMuxer, Describe: Describe,
 	})
 }
 

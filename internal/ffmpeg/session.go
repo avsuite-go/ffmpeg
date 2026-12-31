@@ -24,11 +24,13 @@ import (
 	"slices"
 
 	"github.com/avsuite-go/ffmpeg/avformat"
-	"github.com/avsuite-go/ffmpeg/avformat/rtp"
 )
 
-// isRTP tells if the output sends RTP packets.
-func (f *outputFile) isRTP() bool { return f.format.Name == "rtp" }
+// errNoDescription tells that the user asked for a description, but no output has one.
+var errNoDescription = errors.New("there is no RTP output for the session description")
+
+// isRTP tells if the output sends RTP packets, which need a description.
+func (f *outputFile) isRTP() bool { return f.format.Describe != nil }
 
 // needsDescription tells if the program writes the description of the RTP outputs. It is necessary if all outputs are RTP outputs, or if
 // the user gave the option -sdp_file.
@@ -45,7 +47,10 @@ func (c *conversion) describeSession() (err error) {
 			outputs = append(outputs, f.out)
 		}
 	}
-	text, err := rtp.Describe(c.context, outputs)
+	if len(outputs) == 0 {
+		return errNoDescription
+	}
+	text, err := outputs[0].Format.Describe(c.context, outputs)
 	if err != nil {
 		return err
 	}

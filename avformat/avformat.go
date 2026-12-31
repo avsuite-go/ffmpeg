@@ -19,6 +19,7 @@
 package avformat
 
 import (
+	"context"
 	"encoding/binary"
 	"fmt"
 	"iter"
@@ -286,6 +287,10 @@ type MuxerDescriptor struct {
 
 	// Tags lists the codes of the codecs in the file. It is empty if the format does not use codes.
 	Tags TagTables
+
+	// Describe returns a text that a receiver needs, because the packets of the format do not tell what they contain. The parameter
+	// outputs has all outputs with this format, after their headers. It is nil if the format does not need this.
+	Describe func(ctx context.Context, outputs []*Output) (string, error)
 
 	OnlyUsualCodecs  bool // The usual codecs are the only permitted codecs.
 	OneStreamPerType bool // The file can have only one stream of each type.
