@@ -278,6 +278,7 @@ type rate struct {
 	intervals []float64 // The times in seconds. When the memory is full, the new times replace the oldest times.
 	oldest    int
 	size      int // The largest number of times.
+	least     int // The result is not known until this number of times is usable.
 }
 
 // add adds the time between two packets.
@@ -311,7 +312,7 @@ func (r *rate) value() float64 {
 			count++
 		}
 	}
-	if count <= len(sorted)/2 {
+	if count < r.least || count <= len(sorted)/2 {
 		return 0
 	}
 	return float64(count) / sum
@@ -329,7 +330,7 @@ type arrivals struct {
 // newArrivals makes an [arrivals].
 func newArrivals() arrivals {
 	const packets, pairs = 16, 64
-	return arrivals{all: rate{size: packets}, pairs: rate{size: pairs}}
+	return arrivals{all: rate{size: packets, least: packets/2 + 1}, pairs: rate{size: pairs, least: 1}}
 }
 
 // add measures a packet.

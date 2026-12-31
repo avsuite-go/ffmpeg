@@ -114,7 +114,8 @@ func newConnection(s *socket, o *options, r settings) *connection {
 	if o.isFile {
 		c.sender.pace = newSearchedSpeed(o, r.first)
 	} else {
-		c.sender.pace = newConstantSpeed(o)
+		const probes = 5 // The number of times that the program can send the last packet again before its time.
+		c.sender.pace, c.sender.probe = newConstantSpeed(o), r.peerLatency/probes
 		if o.dropsLate && o.dropDelay >= 0 {
 			const least, more = time.Second, 20 * time.Millisecond
 			c.sender.patience = max(r.peerLatency*5/4+o.dropDelay, least) + more

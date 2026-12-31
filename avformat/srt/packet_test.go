@@ -174,18 +174,17 @@ func TestAddresses(t *testing.T) {
 
 // TestRate makes sure that a pause has no effect on the measured speed.
 func TestRate(t *testing.T) {
-	r := rate{size: 16}
-	if got := r.value(); got != 0 {
-		t.Errorf("got the speed %v without a packet", got)
-	}
-	const want = 1000.0
+	r, want := rate{size: 16, least: 9}, 0.0
 	for i := range 3 * r.size {
 		interval := time.Millisecond
 		if i%r.size == 5 {
 			interval = 700 * time.Millisecond
 		}
 		r.add(interval)
-		if got := r.value(); i > 0 && math.Abs(got-want) > 1 {
+		if i == r.least { // One of the times is the pause.
+			want = 1000
+		}
+		if got := r.value(); math.Abs(got-want) > 1 {
 			t.Fatalf("got the speed %v after %d packets, want %v", got, i+1, want)
 		}
 	}
