@@ -15,6 +15,7 @@ package text_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/avfilter"
@@ -60,7 +61,6 @@ func TestDrawtextReference(t *testing.T) {
 		source("text='x':fontsize=0/0"),
 		source("text=''"),
 		source("text='':box=1:boxborderw=4:x=9:y=9"),
-		source("text='a':x=0/0:y=5"),
 		source("text='a b':x=1/0:y=-1/0"),
 		file("one\nthree lines\n\nend\n", "fontsize=20:line_spacing=-3:x=5:y=5:box=1"),
 		file("one\ttwo\nab\tc\t\tdef\n\tx\t", "fontsize=20:tabsize=7:x=5:y=5:box=1"),
@@ -106,6 +106,11 @@ func TestDrawtextReference(t *testing.T) {
 		in("yuv410p", style),
 	} {
 		filtertest.Compare(t, graph, avfilter.Formats{})
+	}
+	// C does not define the integer for a position that is not a number. This package
+	// always uses the result of x86.
+	if runtime.GOARCH == "amd64" {
+		filtertest.Compare(t, source("text='a':x=0/0:y=5"), avfilter.Formats{})
 	}
 }
 
