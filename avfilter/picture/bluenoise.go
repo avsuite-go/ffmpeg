@@ -18,9 +18,8 @@
 package picture
 
 import (
-	"math"
-
 	"github.com/avsuite-go/ffmpeg/internal/lfg"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 const (
@@ -45,7 +44,7 @@ var noiseKernel = func() (kernel [2*noiseRadius + 1][2*noiseRadius + 1]float32) 
 		for x := range kernel[y] {
 			right, down := x-noiseRadius, y-noiseRadius
 			exponent := -float32(right*right+down*down) / (2 * noiseSigma * noiseSigma)
-			kernel[y][x] = float32(math.Exp(float64(exponent)))
+			kernel[y][x] = float32(libm.QuickExp(float64(exponent)))
 		}
 	}
 	return kernel

@@ -12,7 +12,11 @@
 
 package libm
 
-import "math"
+import (
+	"math"
+
+	"github.com/avsuite-go/kernels/base/kernel"
+)
 
 // atanSteps is the number of parts between 0 and 1 in the table for [FastAtan].
 const atanSteps = 128
@@ -37,6 +41,7 @@ var atanTable = func() (table [atanSteps + 1]double) {
 // Parameters:
 //   - x: the argument.
 func FastAtan(x float64) float64 {
+	kernel.FinishVectors()
 	size, low, inverse := math.Abs(x), 0., false
 	if !(size < 0x1p60) {
 		return math.Atan(x)

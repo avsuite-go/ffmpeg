@@ -29,6 +29,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"github.com/avsuite-go/ffmpeg/sox/effect"
 	"github.com/avsuite-go/ffmpeg/sox/internal/dsp"
 )
@@ -352,8 +353,8 @@ func (l *loudness) Start(c *effect.Context) ([]effect.Processor, error) {
 	for _, t := range equalLoudness {
 		// pressure returns the level in dB that has a loudness in phon.
 		pressure := func(phon float64) float64 {
-			threshold := math.Pow(.4*math.Pow(10, (t.threshold+t.transfer)/10-9), t.exponent)
-			return float64(10/t.exponent*math.Log10(float64(4.47e-3*(math.Pow(10, .025*phon)-1.15))+threshold)) - t.transfer + 94
+			threshold := libm.QuickPow(.4*libm.QuickPow(10, (t.threshold+t.transfer)/10-9), t.exponent)
+			return float64(10/t.exponent*math.Log10(float64(4.47e-3*(libm.QuickPow(10, .025*phon)-1.15))+threshold)) - t.transfer + 94
 		}
 		frequencies = append(frequencies, math.Log(t.frequency))
 		levels = append(levels, pressure(l.reference+l.gain)-pressure(l.reference))

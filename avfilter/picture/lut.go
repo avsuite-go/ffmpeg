@@ -25,6 +25,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/eval"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
@@ -84,14 +85,14 @@ var lutNames = []string{"w", "h", "val", "maxval", "minval", "negval", "clipval"
 // clip with one parameter, but the usual function clip with three parameters hides it.
 var lutFunctions = []eval.Function{
 	{Name: "gammaval", Parameters: 1, Call: func(context any, a, _ float64) float64 {
-		return correct(context, func(level float64) float64 { return math.Pow(level, a) })
+		return correct(context, func(level float64) float64 { return libm.QuickPow(level, a) })
 	}},
 	{Name: "gammaval709", Parameters: 1, Call: func(context any, a, _ float64) float64 {
 		return correct(context, func(level float64) float64 {
 			if level < 0.018 {
 				return 4.5 * level
 			}
-			return float64(1.099*math.Pow(level, 1/a)) - 0.099
+			return float64(1.099*libm.QuickPow(level, 1/a)) - 0.099
 		})
 	}},
 }

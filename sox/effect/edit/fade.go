@@ -20,6 +20,7 @@ import (
 	"io"
 	"math"
 
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"github.com/avsuite-go/ffmpeg/sox/effect"
 )
 
@@ -31,7 +32,7 @@ func init() {
 var fadeCurves = map[byte]func(x float64) float64{
 	'q': func(x float64) float64 { return math.Sin(x * math.Pi / 2) },
 	'h': func(x float64) float64 { return (1 - math.Cos(x*math.Pi)) / 2 },
-	'l': func(x float64) float64 { return math.Pow(0.1, (1-x)*5) },
+	'l': func(x float64) float64 { return libm.QuickPow(0.1, (1-x)*5) },
 	't': func(x float64) float64 { return x },
 	'p': func(x float64) float64 { return 1 - float64((1-x)*(1-x)) },
 	's': func(x float64) float64 { return x * x },

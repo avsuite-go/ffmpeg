@@ -12,7 +12,11 @@
 
 package libm
 
-import "math"
+import (
+	"math"
+
+	"github.com/avsuite-go/kernels/base/kernel"
+)
 
 // expSteps is the number of parts between two powers of two in the table for [FastExp].
 const expSteps = 128
@@ -33,8 +37,7 @@ var expPowers = func() (table [expSteps]expPower) {
 // FastExp returns e to the power x. The error is less than 0.52 units in the last place, thus the result is almost always
 // the same as from [Exp] and from the GNU C Library. It is fast enough for each sample.
 //
-// Go preempts long loops, and this can leave the vector registers in a state that makes the assembly code of
-// [math.Exp] 50 times slower on some processors. This function does not have that problem.
+// It has no fused operations, thus it needs no protection against interruptions. Refer to the comment of the package.
 //
 // Parameters:
 //   - x: the exponent.
@@ -50,6 +53,7 @@ func FastExp(x float64) float64 {
 // Parameters:
 //   - x: the exponent.
 func FastExp2(x float64) float64 {
+	kernel.FinishVectors()
 	if !(math.Abs(x) < 1000) {
 		return math.Exp2(x) // The result is near a limit, or x is not a number.
 	}

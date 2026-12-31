@@ -20,6 +20,7 @@
 package dsp
 
 import (
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"math"
 	"slices"
 	"sort"
@@ -94,7 +95,7 @@ func Bartlett(h []float64) {
 //   - attenuation: the attenuation of the side lobes in dB.
 func Dolph(h []float64, attenuation float64) {
 	n := len(h)
-	b := math.Cosh(math.Acosh(math.Pow(10, attenuation/20)) / float64(n-1))
+	b := math.Cosh(math.Acosh(libm.QuickPow(10, attenuation/20)) / float64(n-1))
 	c := 1 - 1/float64(b*b)
 	norm := 0.
 	for i := (n - 1) / 2; i >= 0; i-- { // From the center to the ends.
@@ -174,7 +175,7 @@ func KaiserBeta(attenuation, width float64) float64 {
 	case attenuation > 50:
 		return .1102 * (attenuation - 8.7)
 	case attenuation > 20.96:
-		return float64(.58417*math.Pow(attenuation-20.96, .4)) + float64(.07886*(attenuation-20.96))
+		return float64(.58417*libm.QuickPow(attenuation-20.96, .4)) + float64(.07886*(attenuation-20.96))
 	}
 	return 0
 }
@@ -387,9 +388,9 @@ func ChangePhase(h []float64, phase float64) (result []float64, postPeak int) {
 	for i := 2; i < size; i += 2 { // Interpolate between the linear phase and the minimum phase.
 		work[i+1] = float64(linear*float64(i)/float64(size)*total) + float64((1-linear)*(work[i+1]+turns[i/2])) - turns[i/2]
 	}
-	work[0], work[1] = math.Exp(work[0]), math.Exp(work[1])
+	work[0], work[1] = libm.QuickExp(work[0]), libm.QuickExp(work[1])
 	for i := 2; i < size; i += 2 {
-		level := math.Exp(work[i])
+		level := libm.QuickExp(work[i])
 		sin, cos := math.Sincos(work[i+1])
 		work[i], work[i+1] = level*cos, level*sin
 	}
