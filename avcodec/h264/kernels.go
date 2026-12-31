@@ -26,6 +26,7 @@ type kernels[P intra.Sample] struct {
 	copy, mean                             func(dst, src block[P], width, height int)
 	moveChroma                             func(dst, src block[P], width, height, x, y int)
 	deblockLuma, deblockChroma             func(pix []P, e edge, l *limits, most int32)
+	deblockLumaStrong, deblockChromaStrong func(pix []P, e edge, l *limits)
 	addTransform4                          func(pix []P, stride int, block *[16]int32, most int32)
 	addTransform8                          func(pix []P, stride int, block *[64]int32, most int32)
 	addMean                                func(pix []P, stride, n int, first *int32, most int32)
@@ -36,6 +37,7 @@ type kernels[P intra.Sample] struct {
 func plainKernels[P intra.Sample]() kernels[P] {
 	return kernels[P]{
 		halfHorizontal[P], halfVertical[P], halfBoth[P], copyBlock[P], meanBlock[P], moveChroma[P], deblockLuma[P], deblockChroma[P],
+		deblockLumaStrong[P], deblockChromaStrong[P],
 		addTransform4x4[P], addTransform8x8[P], addMean[P], weighBlock[P],
 	}
 }

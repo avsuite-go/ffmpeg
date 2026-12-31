@@ -33,8 +33,17 @@ var betaLimits = [52 - firstFiltered]uint8{
 	10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15, 16, 16, 17, 17, 18, 18,
 }
 
-// strengthLimits is the largest change of a sample for each quantizer from firstFiltered and for the strengths 1 to 3.
-var strengthLimits = [52 - firstFiltered][3]uint8{
+// strengthLimits is the largest change of a sample for each quantizer from firstFiltered and for the strengths 0 to 4. The value is -1
+// for the strengths that do not use it.
+var strengthLimits = func() (limits [52 - firstFiltered][5]int8) {
+	for i, row := range normalLimits {
+		limits[i] = [5]int8{-1, row[0], row[1], row[2], -1}
+	}
+	return limits
+}()
+
+// normalLimits has the part of [strengthLimits] for the strengths 1 to 3.
+var normalLimits = [52 - firstFiltered][3]int8{
 	{0, 0, 0}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 1, 1},
 	{0, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1, 2},
 	{1, 1, 2}, {1, 1, 2}, {1, 1, 2}, {1, 2, 3}, {1, 2, 3}, {2, 2, 3},
@@ -97,6 +106,7 @@ type filter struct {
 	qp        [3]uint8
 	blocks    blockData
 	strengths strengthTable
+	place     target
 }
 
 // skippedMacroblock is a macroblock that the filter does not change. If a later slice contains the same macroblock, the owner
@@ -268,13 +278,17 @@ func (f *filter) filterMacroblock(x, y int) {
 	if f.isSmooth() {
 		return
 	}
-	f.fillCaches()
-	if !f.t.has(typeIntra) {
+	if !f.t.has(typeIntra) { // The strengths of the others do not depend on the motion and on the coefficients.
 		most := 4
 		if f.field {
 			most = 2
 		}
-		findStrengths.Best(&f.blocks, most, f.slice.hasLists, &f.strengths)
+		if f.hasLargeParts() {
+			f.findLargeStrengths(most)
+		} else {
+			f.fillCaches()
+			findStrengths.Best(&f.blocks, most, f.slice.hasLists, &f.strengths)
+		}
 	}
 	f.qp = f.planeQP(f.mb)
 	f.edges = f.edges[:0]
@@ -284,11 +298,9 @@ func (f *filter) filterMacroblock(x, y int) {
 	}
 	f.addEdges(true, leftDone)
 	f.addEdges(false, false)
-	for i := range f.edges {
-		f.edges[i].alpha, f.edges[i].beta = f.slice.alpha, f.slice.beta
-	}
 	if len(f.edges) > 0 {
-		f.painter.deblock(f.picture, f.picture.locate(x, y, f.field), f.edges)
+		f.picture.locate(&f.place, x, y, f.field)
+		f.painter.deblock(f.picture, &f.place, f.edges)
 	}
 }
 
@@ -378,9 +390,6 @@ func (f *filter) meanQP(mb int) [3]uint8 {
 
 // fillCaches gets the vectors, the references and the numbers of coefficients in and around the macroblock.
 func (f *filter) fillCaches() {
-	if f.t.has(typeIntra) {
-		return // The strengths do not depend on this data.
-	}
 	f.fillMotion(0)
 	if f.slice.hasLists {
 		f.fillMotion(1)
@@ -471,6 +480,21 @@ func (f *filter) fillMotion(list int) {
 	}
 }
 
+// addEdge adds an edge to the list. The function returns the edge in the list. The caller must set the fields there, because a copy
+// of a structure immediately after its fields are set makes the processor wait.
+//
+// Parameters:
+//   - vertical: the edge is between two columns.
+//   - step, run: refer to [filterEdge].
+func (f *filter) addEdge(vertical bool, step, run int) *filterEdge {
+	f.edges = append(f.edges, filterEdge{})
+	e := &f.edges[len(f.edges)-1]
+	e.vertical, e.step, e.run = vertical, step, run
+	e.luma, e.chroma = true, true
+	e.alpha, e.beta = f.slice.alpha, f.slice.beta
+	return e
+}
+
 // addEdges finds the edges of one direction.
 //
 // Parameters:
@@ -502,22 +526,18 @@ func (f *filter) addEdges(vertical, firstDone bool) {
 		if !luma && (!tall || vertical) {
 			continue
 		}
-		e := filterEdge{
-			vertical: vertical, step: 1, run: 4, qp: f.qp, luma: luma,
-			chroma: f.picture.chroma == 3 || i&1 == 0 || tall && !vertical,
-		}
-		if isIntra {
-			e.strengths = [4]uint8{3, 3, 3, 3}
-		} else {
-			e.strengths = strengths[i]
-			if e.strengths == [4]uint8{} {
+		edgeStrengths := [4]uint8{3, 3, 3, 3}
+		if !isIntra {
+			if edgeStrengths = strengths[i]; edgeStrengths == [4]uint8{} {
 				continue
 			}
 		}
+		e := f.addEdge(vertical, 1, 4)
+		e.qp, e.strengths, e.luma = f.qp, edgeStrengths, luma
+		e.chroma = f.picture.chroma == 3 || i&1 == 0 || tall && !vertical
 		if e.y = 4 * i; vertical {
 			e.x, e.y = 4*i, 0
 		}
-		f.edges = append(f.edges, e)
 	}
 }
 
@@ -528,24 +548,24 @@ func (f *filter) addEdges(vertical, firstDone bool) {
 //   - other, otherType: the position and the type of the other macroblock.
 //   - strengths: the strengths if the macroblocks have motion.
 func (f *filter) addSide(vertical bool, other int, otherType blockType, strengths [4]uint8) {
-	e := filterEdge{vertical: vertical, step: 1, run: 4, qp: f.meanQP(other), luma: true, chroma: true}
 	switch {
 	case (f.t | otherType).has(typeIntra):
-		e.strengths = [4]uint8{3, 3, 3, 3}
+		strengths = [4]uint8{3, 3, 3, 3}
 		if vertical || !(f.t | otherType).has(typeField) {
-			e.strengths = [4]uint8{4, 4, 4, 4}
+			strengths = [4]uint8{4, 4, 4, 4}
 		}
 	default:
-		if e.strengths = strengths; !vertical && f.picture.adaptive && f.field != otherType.has(typeField) {
-			for j := range e.strengths {
-				e.strengths[j] = max(e.strengths[j], 1)
+		if !vertical && f.picture.adaptive && f.field != otherType.has(typeField) {
+			for j := range strengths {
+				strengths[j] = max(strengths[j], 1)
 			}
 		}
-		if e.strengths == [4]uint8{} {
+		if strengths == [4]uint8{} {
 			return
 		}
 	}
-	f.edges = append(f.edges, e)
+	e := f.addEdge(vertical, 1, 4)
+	e.qp, e.strengths = f.meanQP(other), strengths
 }
 
 // addMixedTop finds the edges at the top of a macroblock from a frame, if the pair above it is from fields. The filter uses
@@ -554,7 +574,8 @@ func (f *filter) addMixedTop() {
 	types := f.picture.motion.types
 	for field := range 2 {
 		other := f.mb + (field-2)*f.stride
-		e := filterEdge{line: field, step: 2, run: 4, qp: f.meanQP(other), luma: true, chroma: true}
+		e := f.addEdge(false, 2, 4)
+		e.line, e.qp = field, f.meanQP(other)
 		for j := range e.strengths {
 			count := f.grid.counts[other][12+j]
 			if f.slice.blockCounts && types[other].has(typeLarge) {
@@ -569,7 +590,6 @@ func (f *filter) addMixedTop() {
 				e.strengths[j] = 1
 			}
 		}
-		f.edges = append(f.edges, e)
 	}
 }
 
@@ -603,9 +623,10 @@ func (f *filter) addMixedLeft() {
 		}
 	}
 	for half := range 2 {
-		e := filterEdge{vertical: true, run: 2, qp: f.meanQP(f.left[half]), luma: true, chroma: true}
+		e := f.addEdge(true, 1, 2)
+		e.qp = f.meanQP(f.left[half])
 		if f.field {
-			e.y, e.step = 8*half, 1
+			e.y = 8 * half
 			copy(e.strengths[:], strengths[4*half:])
 		} else {
 			e.line, e.step = half, 2
@@ -613,24 +634,27 @@ func (f *filter) addMixedLeft() {
 				e.strengths[j] = strengths[2*j+half]
 			}
 		}
-		f.edges = append(f.edges, e)
 	}
 }
 
 // deblock implements [painter].
-func (p *samplePainter[P]) deblock(picture *picture, place target, edges []filterEdge) {
+func (p *samplePainter[P]) deblock(picture *picture, place *target, edges []filterEdge) {
 	planes := samplesOf[P](picture)
 	for i := range edges {
-		e := &edges[i]
+		e, isUsed := &edges[i], false
 		for plane := range picture.planeCount() {
 			isSmall := plane > 0 && place.width == 8
 			if isSmall && !e.chroma || !isSmall && !e.luma {
 				continue
 			}
-			l := &p.limits
-			if !p.setLimits(l, e, plane) {
+			// The two planes of chroma usually have the same quantizer, and thus the same thresholds.
+			if l := &p.limits; plane != 2 || e.qp[2] != e.qp[1] {
+				isUsed = p.setLimits(l, e, plane)
+			}
+			if !isUsed {
 				continue
 			}
+			l := &p.limits
 			x, y, run := e.x, e.y, e.run
 			if isSmall {
 				x /= 2
@@ -649,11 +673,11 @@ func (p *samplePainter[P]) deblock(picture *picture, place target, edges []filte
 			isStrong := e.strengths[0] == 4
 			switch pix := planes[plane]; {
 			case isSmall && isStrong:
-				deblockChromaStrong(pix, line, l)
+				p.deblockChromaStrong(pix, line, l)
 			case isSmall:
 				p.deblockChroma(pix, line, l, p.most)
 			case isStrong:
-				deblockLumaStrong(pix, line, l)
+				p.deblockLumaStrong(pix, line, l)
 			default:
 				p.deblockLuma(pix, line, l, p.most)
 			}
@@ -675,12 +699,9 @@ func (p *samplePainter[P]) setLimits(l *limits, e *filterEdge, plane int) bool {
 	}
 	shift := p.depth - 8
 	l.alpha, l.beta = int32(alphaLimits[a])<<shift, int32(betaLimits[b])<<shift
+	row := &strengthLimits[a]
 	for i, strength := range e.strengths {
-		if strength == 0 || strength > 3 {
-			l.strengths[i] = -1
-		} else {
-			l.strengths[i] = int32(strengthLimits[a][strength-1]) << shift
-		}
+		l.strengths[i] = int32(row[min(strength, 4)]) << shift
 	}
 	return true
 }

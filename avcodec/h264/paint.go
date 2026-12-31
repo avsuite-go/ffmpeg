@@ -20,6 +20,7 @@ package h264
 import (
 	"github.com/avsuite-go/ffmpeg/avcodec/intra"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/prefetch"
 )
 
 // painter makes the samples of the macroblocks. There is one type for each size of a sample.
@@ -27,7 +28,7 @@ type painter interface {
 	// paint makes the samples of the current macroblock.
 	paint(s *slice)
 	// deblock filters the edges of a macroblock.
-	deblock(p *picture, target target, edges []filterEdge)
+	deblock(p *picture, target *target, edges []filterEdge)
 }
 
 // newPainter returns the functions for a depth.
@@ -51,6 +52,7 @@ type samplePainter[P intra.Sample] struct {
 	second  [3][16 * 16]P // The prediction from the second list.
 	half    [16 * 16]P
 	limits  limits // The thresholds of the current edge.
+	place   target // The position of the current macroblock.
 }
 
 // target is the position of a macroblock in the memory of a picture.
@@ -64,9 +66,11 @@ type target struct {
 // locate finds the position of a macroblock.
 //
 // Parameters:
+//   - t: the output. It is not a result, because the processor waits if a program copies a structure immediately after it writes the
+//     fields.
 //   - x, y: the position in macroblocks.
 //   - field: the macroblock is from a field.
-func (p *picture) locate(x, y int, field bool) (t target) {
+func (p *picture) locate(t *target, x, y int, field bool) {
 	t.width, t.height = 8, 8
 	if p.chroma == 3 {
 		t.width = 16
@@ -89,7 +93,6 @@ func (p *picture) locate(x, y int, field bool) (t target) {
 		}
 		t.at[plane] = row*stride + x*width
 	}
-	return t
 }
 
 // clear sets the samples of a macroblock to zero.
@@ -97,7 +100,8 @@ func (p *picture) locate(x, y int, field bool) (t target) {
 // Parameters:
 //   - x, y, field: refer to [picture.locate].
 func (p *picture) clear(x, y int, field bool) {
-	place := p.locate(x, y, field)
+	var place target
+	p.locate(&place, x, y, field)
 	for plane := range p.planeCount() {
 		width, height := 16, 16
 		if plane > 0 {
@@ -125,10 +129,11 @@ func (f *pictureFormat) planeCount() int {
 // paint implements [painter].
 func (p *samplePainter[P]) paint(s *slice) {
 	t := s.motion.types[s.mb]
-	place := s.picture.locate(s.x, s.y, s.field)
+	place := &p.place
+	s.picture.locate(place, s.x, s.y, s.field)
 	planes := samplesOf[P](s.picture)
 	if s.raw != nil {
-		p.paintRaw(s, planes, &place)
+		p.paintRaw(s, planes, place)
 		return
 	}
 	isSmall := s.hasSmallChroma()
@@ -138,7 +143,13 @@ func (p *samplePainter[P]) paint(s *slice) {
 	}
 	switch {
 	case !t.has(typeIntra):
-		p.move(s, t, planes, &place)
+		if t.uses(0) {
+			p.loadAhead(s, 0)
+		}
+		p.move(s, t, planes, place)
+		if t.uses(1) {
+			p.loadAhead(s, 1)
+		}
 	case isSmall:
 		for plane := 1; plane < 3; plane++ {
 			intra.PredictChroma(s.chromaMode, planes[plane], place.at[plane], place.strides[plane], place.height, p.most)
@@ -156,7 +167,7 @@ func (p *samplePainter[P]) paint(s *slice) {
 		}
 	}
 	if isSmall && s.codedParts&0x30 != 0 {
-		p.addChroma(s, t, planes, &place)
+		p.addChroma(s, t, planes, place)
 	}
 }
 
@@ -442,13 +453,13 @@ func (p *samplePainter[P]) move(s *slice, t blockType, planes *[3][]P, place *ta
 	lists := func(t blockType, i int) [2]bool { return [2]bool{t.partUses(i, 0), t.partUses(i, 1)} }
 	switch {
 	case t.has(type16x16):
-		p.movePart(s, part{cacheFirst, 0, 0, 16, 16, lists(t, 0)}, planes, place)
+		p.movePart(s, &part{cacheFirst, 0, 0, 16, 16, lists(t, 0)}, planes, place)
 	case t.has(type16x8):
-		p.movePart(s, part{cacheFirst, 0, 0, 16, 8, lists(t, 0)}, planes, place)
-		p.movePart(s, part{cacheFirst + 2*cacheWidth, 0, 8, 16, 8, lists(t, 1)}, planes, place)
+		p.movePart(s, &part{cacheFirst, 0, 0, 16, 8, lists(t, 0)}, planes, place)
+		p.movePart(s, &part{cacheFirst + 2*cacheWidth, 0, 8, 16, 8, lists(t, 1)}, planes, place)
 	case t.has(type8x16):
-		p.movePart(s, part{cacheFirst, 0, 0, 8, 16, lists(t, 0)}, planes, place)
-		p.movePart(s, part{cacheFirst + 2, 8, 0, 8, 16, lists(t, 1)}, planes, place)
+		p.movePart(s, &part{cacheFirst, 0, 0, 8, 16, lists(t, 0)}, planes, place)
+		p.movePart(s, &part{cacheFirst + 2, 8, 0, 8, 16, lists(t, 1)}, planes, place)
 	default:
 		for i, quarter := range s.quarters {
 			width, height := 8, 8
@@ -462,9 +473,39 @@ func (p *samplePainter[P]) move(s *slice, t blockType, planes *[3][]P, place *ta
 			for y := 0; y < 8; y += height {
 				for x := 0; x < 8; x += width {
 					px, py := i&1*8+x, i>>1*8+y
-					p.movePart(s, part{cacheFirst + px/4 + py/4*cacheWidth, px, py, width, height, uses}, planes, place)
+					p.movePart(s, &part{cacheFirst + px/4 + py/4*cacheWidth, px, py, width, height, uses}, planes, place)
 				}
 			}
+		}
+	}
+}
+
+// loadAhead asks the processor to load the reference samples for the macroblock four positions after the current one. The function
+// expects that the motion stays the same.
+//
+// Parameters:
+//   - s: the slice.
+//   - list: the list of the reference.
+func (p *samplePainter[P]) loadAhead(s *slice, list int) {
+	number := int(s.cache.references[list][cacheFirst])
+	if number < 0 || s.field {
+		return
+	}
+	r := &s.references[list][number]
+	if r.picture == nil {
+		return
+	}
+	// The cache usually has parts with 64 bytes. This is the width of 4 macroblocks in luma and of 8 macroblocks in chroma. Thus it
+	// is sufficient to load 4 of the 16 rows of luma and 1 of the 8 rows of chroma for each macroblock.
+	const distance = 64
+	v, planes, strides := s.cache.vectors[list][cacheFirst], samplesOf[P](r.picture), &r.picture.strides
+	x, y := int(v.x)>>2+16*s.x+8, int(v.y)>>2+16*s.y
+	prefetch.Rows(planes[0], x+distance+(y+s.x&3*4)*strides[0], strides[0], 4)
+	for plane := 1; plane < s.picture.planeCount(); plane++ {
+		if s.picture.chroma == 3 {
+			prefetch.Rows(planes[plane], x+distance+(y+s.x&3*4)*strides[plane], strides[plane], 4)
+		} else {
+			prefetch.Rows(planes[plane], x>>1+distance+(y>>1+s.x&7)*strides[plane], strides[plane], 1)
 		}
 	}
 }
@@ -476,7 +517,7 @@ func (p *samplePainter[P]) move(s *slice, t blockType, planes *[3][]P, place *ta
 //   - part: the part.
 //   - planes: the planes of the picture.
 //   - place: the position of the macroblock.
-func (p *samplePainter[P]) movePart(s *slice, part part, planes *[3][]P, place *target) {
+func (p *samplePainter[P]) movePart(s *slice, part *part, planes *[3][]P, place *target) {
 	var numbers [2]int
 	for list := range numbers {
 		if numbers[list] = int(s.cache.references[list][part.at]); s.adaptive && s.field {
@@ -509,7 +550,7 @@ func (p *samplePainter[P]) movePart(s *slice, part part, planes *[3][]P, place *
 		dst := block[P]{planes[plane][place.at[plane]+y*place.strides[plane]+x:], place.strides[plane]}
 		if !both {
 			list := boolInt(!part.lists[0])
-			p.fetch(s, &part, plane, list, numbers[list], dst, width, height)
+			p.fetch(s, part, plane, list, numbers[list], dst, width, height)
 			if mode == weightExplicit && (plane == 0 || w.chroma) {
 				one := w.explicit[numbers[list]][list][plane]
 				offset := int32(one.offset) << (p.depth - 8)
@@ -518,8 +559,8 @@ func (p *samplePainter[P]) movePart(s *slice, part part, planes *[3][]P, place *
 			continue
 		}
 		second := block[P]{p.second[plane][:], 16}
-		p.fetch(s, &part, plane, 0, numbers[0], dst, width, height)
-		p.fetch(s, &part, plane, 1, numbers[1], second, width, height)
+		p.fetch(s, part, plane, 0, numbers[0], dst, width, height)
+		p.fetch(s, part, plane, 1, numbers[1], second, width, height)
 		switch mode {
 		case weightNone:
 			p.mean(dst, second, width, height)

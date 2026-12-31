@@ -30,34 +30,54 @@
 	MOVQ   CX, 48(DI)     \
 	ADDQ   $32, R9
 
+// The functions keep the width in the highest 9 bits of a 32-bit register, thus the number of leading zeros is the shift that
+// makes the width large again. R9 is the number of spare bits minus this shift of 23 bits.
+
+// ENTER loads the decoder at DI.
+#define ENTER(ready) \
+	MOVQ 0(DI), R8              \
+	MOVQ 8(DI), R9              \
+	MOVL 16(DI), R10            \
+	SHLL $23, R10               \
+	LEAQ ·stateEntries(SB), R12 \
+	SUBQ $23, R9                \
+	JGE  ready                  \
+	REFILL
+
+// LEAVE stores the decoder at DI.
+#define LEAVE \
+	ADDQ $23, R9    \
+	SHRL $23, R10   \
+	MOVQ R8, 0(DI)  \
+	MOVQ R9, 8(DI)  \
+	MOVL R10, 16(DI)
+
 // READ reads one symbol. R15 is the address of the context. The lowest bit of AX is the symbol.
-// DI: the decoder, R8: value, R9: spare bits, R10: width, R12: lessProbableRange, R13: nextState.
+// DI: the decoder, R8: value, R9: spare bits, R10: width, R12: stateEntries.
 #define READ(ready) \
-	MOVBLZX (R15), AX            \
-	MOVL    R10, BX              \
-	ANDL    $0xC0, BX            \
-	MOVL    AX, DX               \
-	ANDL    $127, DX             \
-	LEAQ    (DX)(BX*2), BX       \
-	MOVBLZX (R12)(BX*1), BX      \
-	SUBL    BX, R10              \
-	SHLXQ   R9, R10, DX          \
-	MOVQ    R8, CX               \
-	SUBQ    DX, CX               \
-	CMOVQCC CX, R8               \
-	CMOVLCC BX, R10              \
-	SBBL    CX, CX               \
-	NOTL    CX                   \
-	XORL    CX, AX               \
-	MOVBLZX AX, DX               \
-	XORL    $0x80, DX            \
-	MOVBLZX (R13)(DX*1), DX      \
-	MOVB    DX, (R15)            \
-	LZCNTL  R10, CX              \
-	SUBL    $23, CX              \
-	SHLXL   CX, R10, R10         \
-	SUBQ    CX, R9               \
-	JGE     ready                \
+	MOVBLZX (R15), AX        \
+	MOVQ    (R12)(AX*8), BX  \
+	MOVL    R10, CX          \
+	SHRL    $26, CX          \
+	ANDL    $24, CX          \
+	SHRXQ   CX, BX, DX       \
+	ANDL    $0x7F800000, DX  \
+	SUBL    DX, R10          \
+	SHLXQ   R9, R10, CX      \
+	MOVQ    R8, R13          \
+	SUBQ    CX, R13          \
+	CMOVQCC R13, R8          \
+	CMOVLCC DX, R10          \
+	SBBL    CX, CX           \
+	NOTL    CX               \
+	XORL    CX, AX           \
+	ANDL    $8, CX           \
+	SHRXL   CX, BX, BX       \
+	MOVB    BX, (R15)        \
+	LZCNTL  R10, CX          \
+	SHLXL   CX, R10, R10     \
+	SUBQ    CX, R9           \
+	JGE     ready            \
 	REFILL
 
 // DIRECT reads one symbol that has the same probability for both values. CX is 0 if the symbol is 1, and -1 if it is 0.
@@ -76,11 +96,9 @@ ready:                  \
 TEXT ·positionsBMI2(SB), NOSPLIT, $0-64
 	MOVQ a+0(FP), DI
 	MOVQ to+48(FP), SI
-	MOVQ 0(DI), R8
-	MOVQ 8(DI), R9
-	MOVL 16(DI), R10
-	LEAQ ·lessProbableRange(SB), R12
-	LEAQ ·nextState(SB), R13
+	ENTER(entered)
+
+entered:
 	XORL R11, R11
 
 next:
@@ -111,9 +129,7 @@ continue:
 	INCQ SI
 
 end:
-	MOVQ R8, 0(DI)
-	MOVQ R9, 8(DI)
-	MOVL R10, 16(DI)
+	LEAVE
 	SUBQ to+48(FP), SI
 	MOVQ SI, ret+56(FP)
 	RET
@@ -122,11 +138,9 @@ end:
 TEXT ·levelsBMI2(SB), NOSPLIT, $0-40
 	MOVQ a+0(FP), DI
 	MOVQ to+32(FP), SI
-	MOVQ 0(DI), R8
-	MOVQ 8(DI), R9
-	MOVL 16(DI), R10
-	LEAQ ·lessProbableRange(SB), R12
-	LEAQ ·nextState(SB), R13
+	ENTER(entered)
+
+entered:
 	XORL R11, R11 // The index in the tables. It depends on the levels before this one.
 
 next:
@@ -195,7 +209,70 @@ sign:
 	DECQ count+24(FP)
 	JNZ  next
 
+	LEAVE
+	RET
+
+// func symbolAsm(a *arithmetic, context int) int
+TEXT ·symbolAsm(SB), NOSPLIT, $0-24
+	CMPB ·hasBMI2(SB), $0
+	JEQ  plain
+	MOVQ a+0(FP), DI
+	MOVQ context+8(FP), R15
+	ANDL $1023, R15
+	LEAQ 56(DI)(R15*1), R15
+
+	// This is READ, but the refill is different, because it is possible that this is the end of the data.
+	MOVQ    8(DI), R9
+	MOVL    16(DI), R10
+	LEAQ    ·stateEntries(SB), R12
+	MOVQ    0(DI), R8
+	MOVBLZX (R15), AX
+	MOVQ    (R12)(AX*8), BX
+	MOVL    R10, CX
+	SHRL    $3, CX
+	ANDL    $24, CX
+	SHRXQ   CX, BX, DX
+	SHRL    $23, DX
+	ANDL    $0xFF, DX
+	SUBL    DX, R10
+	SHLXQ   R9, R10, CX
+	MOVQ    R8, R13
+	SUBQ    CX, R13
+	CMOVQCC R13, R8
+	CMOVLCC DX, R10
+	SBBL    CX, CX
+	NOTL    CX
+	XORL    CX, AX
+	ANDL    $8, CX
+	SHRXL   CX, BX, BX
+	MOVB    BX, (R15)
+	LZCNTL  R10, CX
+	SUBL    $23, CX
+	SHLXL   CX, R10, R10
+	ANDL    $1, AX
+	MOVQ    AX, ret+16(FP)
+	SUBQ    CX, R9
+	JLT     refill
+
+store:
 	MOVQ R8, 0(DI)
 	MOVQ R9, 8(DI)
 	MOVL R10, 16(DI)
 	RET
+
+refill:
+	MOVQ 48(DI), CX
+	ADDQ $4, CX
+	CMPQ CX, 32(DI)
+	JGT  last
+	REFILL
+	JMP  store
+
+last:
+	MOVQ R8, 0(DI)
+	MOVQ R9, 8(DI)
+	MOVL R10, 16(DI)
+	JMP  ·refillDecoder(SB)
+
+plain:
+	JMP ·symbolPlain(SB)

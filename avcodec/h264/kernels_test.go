@@ -115,6 +115,8 @@ func TestKernels(t *testing.T) {
 			for _, e := range []edge{{8*stride + 5, stride, 1, 4}, {2*stride + 9, 1, stride, 4}, {2*stride + 9, 1, stride, 2}} {
 				check("deblocking", func(k *kernels[uint8], pix []uint8) { k.deblockLuma(pix, e, &l, 255) })
 				check("deblocking of chroma", func(k *kernels[uint8], pix []uint8) { k.deblockChroma(pix, e, &l, 255) })
+				check("strong deblocking", func(k *kernels[uint8], pix []uint8) { k.deblockLumaStrong(pix, e, &l) })
+				check("strong deblocking of chroma", func(k *kernels[uint8], pix []uint8) { k.deblockChromaStrong(pix, e, &l) })
 			}
 		}
 	}
@@ -197,6 +199,8 @@ func BenchmarkKernels(b *testing.B) {
 			{"chroma", func() { k.moveChroma(dst, src, 8, 8, 3, 5) }},
 			{"edge between rows", func() { k.deblockLuma(pix, edge{8 * stride, stride, 1, 4}, &l, 255) }},
 			{"edge between columns", func() { k.deblockLuma(pix, edge{8, 1, stride, 4}, &l, 255) }},
+			{"strong edge between rows", func() { k.deblockLumaStrong(pix, edge{8 * stride, stride, 1, 4}, &l) }},
+			{"strong edge between columns", func() { k.deblockLumaStrong(pix, edge{8, 1, stride, 4}, &l) }},
 			{"chroma between rows", func() { k.deblockChroma(pix, edge{8 * stride, stride, 1, 2}, &l, 255) }},
 			{"chroma between columns", func() { k.deblockChroma(pix, edge{8, 1, stride, 2}, &l, 255) }},
 		} {

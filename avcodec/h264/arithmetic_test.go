@@ -41,6 +41,20 @@ func newTestArithmetic(random *rand.Rand, size int) *arithmetic {
 	return a
 }
 
+// isSame tells if two decoders have the same position in the same data. One of them can have more bits in its memory.
+//
+// Parameters:
+//   - a, b: the decoders. The function changes them.
+func isSame(a, b *arithmetic) bool {
+	for a.spare < b.spare {
+		a.refill()
+	}
+	for b.spare < a.spare {
+		b.refill()
+	}
+	return a.value == b.value && a.spare == b.spare && a.width == b.width && a.next == b.next && a.states == b.states
+}
+
 // TestPositions compares the function, which can be in assembly, with a loop that reads each symbol separately.
 func TestPositions(t *testing.T) {
 	random := rand.New(rand.NewPCG(1, 2))
@@ -65,8 +79,24 @@ func TestPositions(t *testing.T) {
 					expected++
 				}
 			}
-			if count != expected || a != b || got.value != want.value || got.spare != want.spare || got.width != want.width || got.states != want.states {
+			if count != expected || a != b || !isSame(got, want) {
 				t.Fatalf("the function found %d positions, and not %d", count, expected)
+			}
+		}
+	}
+}
+
+// TestSymbol compares the function, which can be in assembly, with the plain function.
+func TestSymbol(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 2))
+	for range 100 {
+		got := newTestArithmetic(random, 30+random.IntN(8))
+		want := new(arithmetic)
+		*want = *got
+		for i := range 1000 { // This is more than the data.
+			context := random.IntN(1024)
+			if a, b := got.symbol(context), symbolPlain(want, context); a != b || !isSame(got, want) {
+				t.Fatalf("symbol %d is %d, and not %d", i, a, b)
 			}
 		}
 	}
@@ -88,7 +118,7 @@ func TestLevels(t *testing.T) {
 			count, tables := 1+random.IntN(64), &levelContexts[random.IntN(2)]
 			got.levels(227, tables, a[:count])
 			want.levelsPlain(227, tables, b[:count])
-			if a != b || got.value != want.value || got.spare != want.spare || got.width != want.width || got.states != want.states {
+			if a != b || !isSame(got, want) {
 				t.Fatalf("the function found the levels %d, and not %d", a, b)
 			}
 			largest = max(largest, slices.Max(a[:]))

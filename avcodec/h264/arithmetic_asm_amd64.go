@@ -21,9 +21,42 @@ import "github.com/avsuite-go/kernels/base/cpu"
 // hasBMI2 tells if the processor can run the assembly code. All processors with AVX2 also have BMI2 and LZCNT.
 var hasBMI2 = cpu.HasAssembly()
 
+// stateEntries has the data for each state of a context:
+//   - Bits 0 to 7 are the state after the more probable symbol.
+//   - Bits 8 to 15 are the state after the less probable symbol.
+//   - The bits from bit 23 have the ranges for the less probable symbol, with 8 bits for each of the four parts of the width.
+//
+// One load gets all of them, before the decoder knows the width and the symbol.
+var stateEntries = func() (entries [128]uint64) {
+	for state := range entries {
+		entries[state] = uint64(nextState[128+state]) | uint64(nextState[127-state])<<8
+		for part := range 4 {
+			entries[state] |= uint64(lessProbableRange[128*part+state]) << (23 + 8*part)
+		}
+	}
+	return entries
+}()
+
+// symbolAsm is [symbolPlain] in assembly. It calls symbolPlain if the processor does not support the instructions.
+//
+//go:noescape
+func symbolAsm(a *arithmetic, context int) int
+
+// refillDecoder calls [arithmetic.refill] for symbolAsm at the end of the data.
+//
+// Parameters:
+//   - a: the decoder.
+func refillDecoder(a *arithmetic, _, _ int) { a.refill() }
+
+// symbol reads one binary symbol.
+//
+// Parameters:
+//   - context: the context.
+func (a *arithmetic) symbol(context int) int { return symbolAsm(a, context) }
+
 // positionsReserve is the number of bytes that positionsBMI2 can read. A block has no more than 126 symbols, and each symbol
-// uses no more than 7 bits.
-const positionsReserve = 126
+// uses no more than 7 bits. The function can also read the subsequent bytes before it needs them.
+const positionsReserve = 126 + 4
 
 // positionsBMI2 is [arithmetic.positionsPlain] in assembly. It does not find the end of the data.
 //
@@ -67,7 +100,7 @@ func levelsBMI2(a *arithmetic, contexts *uint8, tables *levelTables, count int, 
 //
 // Parameters: refer to levelsPlain.
 func (a *arithmetic) levels(context int, tables *levelTables, to []int32) {
-	if !hasBMI2 || len(to) == 0 || a.next+levelReserve*len(to)+4 > len(a.data) {
+	if !hasBMI2 || len(to) == 0 || a.next+levelReserve*len(to)+8 > len(a.data) {
 		a.levelsPlain(context, tables, to)
 		return
 	}

@@ -151,6 +151,20 @@ type caches struct {
 //   - width, height: the size of the part in blocks.
 //   - value: the value.
 func fillCache[T any](cache []T, width, height int, value T) {
+	switch width { // Most parts have one of these widths.
+	case 4:
+		for y := range height {
+			row := (*[4]T)(cache[y*cacheWidth:])
+			row[0], row[1], row[2], row[3] = value, value, value, value
+		}
+		return
+	case 2:
+		for y := range height {
+			row := (*[2]T)(cache[y*cacheWidth:])
+			row[0], row[1] = value, value
+		}
+		return
+	}
 	for y := range height {
 		row := cache[y*cacheWidth:][:width]
 		for x := range row {
