@@ -16,7 +16,7 @@
 
 // Ported to Go from libavcodec/wavpack.c in FFmpeg 9.1.
 
-// Package wavpack contains the decoder for WavPack, a lossless and hybrid audio codec.
+// Package wavpack contains the decoder for WavPack, a lossless and hybrid audio codec, and the encoder for lossless files.
 //
 // A packet has one or more blocks with one or two channels each. A block has parts with an identifier and a size. The decoder does
 // these steps for a block:

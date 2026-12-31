@@ -17,7 +17,11 @@
 
 package avcodec
 
-import "github.com/avsuite-go/ffmpeg/avutil"
+import (
+	"math"
+
+	"github.com/avsuite-go/ffmpeg/avutil"
+)
 
 // Flags has the bits of the option "flags". All codecs accept all names. A codec ignores the bits that it does not use.
 type Flags int
@@ -79,4 +83,20 @@ func ReadFlagsFrom(o *avutil.Options, value Flags) Flags {
 func IsBitExact(o *avutil.Options) bool {
 	hasOption := o.Bool("bitexact", false)
 	return ReadFlags(o).Has(FlagBitExact) || hasOption
+}
+
+// QualityScale is the value of the option "global_quality" that is equal to the value 1 of the option "q".
+const QualityScale = 118
+
+// ReadQuality reads the options "q" and "global_quality". The result is that of the second option, which has more precision. It is
+// zero if the user gives none of them.
+//
+// Parameters:
+//   - o: the options of the encoder.
+func ReadQuality(o *avutil.Options) int {
+	quality := o.Int("global_quality", 0, math.MinInt32, math.MaxInt32)
+	if q := o.Float("q", -1, -1, math.MaxFloat32); q >= 0 {
+		quality = int(QualityScale * q)
+	}
+	return quality
 }

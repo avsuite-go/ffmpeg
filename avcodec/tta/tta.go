@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/tta.c, libavcodec/ttadata.c and libavcodec/ttadsp.c in FFmpeg 9.1.
 
-// Package tta contains the decoder for True Audio, a lossless audio codec.
+// Package tta contains the decoder and the encoder for True Audio, a lossless audio codec.
 //
 // Each frame has approximately one second of sound and does not use the frames before it. A sample is the sum of the previous
 // sample, the result of an adaptive filter with 8 factors, and a Rice code.
@@ -142,16 +142,9 @@ func (d *decoder) decodePacket(data []byte) error {
 	if len(data)*8 < smallest*channels+checkSize { // Each sample has one bit or more.
 		return audiodec.ErrPacket
 	}
-	shift := 10
-	if d.sampleSize == 2 {
-		shift = 9
-	}
+	shift, predictionShift := shifts(d.sampleSize)
 	for i := range d.channelStates {
 		d.channelStates[i] = newChannel(shift, &d.key)
-	}
-	predictionShift := 5
-	if d.sampleSize == 1 {
-		predictionShift = 4
 	}
 	r := bitio.NewLittleReader(data)
 	d.samples = d.samples[:0]
@@ -162,8 +155,9 @@ func (d *decoder) decodePacket(data []byte) error {
 			if !ok {
 				return audiodec.ErrPacket
 			}
-			last := int64(c.last)
-			c.last = c.filter(code, shift) + int32((last<<predictionShift-last)>>predictionShift)
+			v := code + c.predict(shift)
+			c.remember(v, code)
+			c.last = v + c.scaledLast(predictionShift)
 			d.samples = append(d.samples, c.last)
 		}
 		if channels > 1 {
@@ -239,6 +233,29 @@ func newChannel(shift int, key *[order]int32) channel {
 	return channel{low: first, high: first, weights: *key}
 }
 
+// shifts returns the parameters of the predictions.
+//
+// Parameters:
+//   - sampleSize: the number of bytes in a sample.
+func shifts(sampleSize int) (filter, last int) {
+	switch sampleSize {
+	case 1:
+		return 10, 4
+	case 2:
+		return 9, 5
+	}
+	return 10, 5
+}
+
+// scaledLast returns the prediction from the last sample, which is slightly nearer to zero.
+//
+// Parameters:
+//   - shift: the difference is the sample divided by two to the power of this number.
+func (c *channel) scaledLast(shift int) int32 {
+	last := int64(c.last)
+	return int32((last<<shift - last) >> shift)
+}
+
 // riceState finds the parameter of a Rice code from the numbers before it.
 type riceState struct {
 	k   uint32
@@ -312,12 +329,12 @@ func (c *channel) read(r *bitio.LittleReader) (code int32, ok bool) {
 	return -(int32(v) >> 1), true
 }
 
-// filter adds the prediction of the filter to a code. The weights change in the direction of the last code.
+// predict returns the prediction of the filter for the next sample. Before that, the weights change in the direction of the last
+// code.
 //
 // Parameters:
-//   - code: the code.
 //   - shift: the number of fractional bits of the weights.
-func (c *channel) filter(code int32, shift int) int32 {
+func (c *channel) predict(shift int) int32 {
 	w, dx, h := &c.weights, &c.directions, &c.history
 	switch {
 	case c.error < 0:
@@ -333,18 +350,25 @@ func (c *channel) filter(code int32, shift int) int32 {
 	for i, v := range h {
 		sum += v * w[i]
 	}
+	return sum >> shift
+}
+
+// remember adds a sample to the history of the filter.
+//
+// Parameters:
+//   - v: the sample.
+//   - code: the difference between the sample and its prediction.
+func (c *channel) remember(v, code int32) {
+	c.error = code
+	dx, h := &c.directions, &c.history
 	copy(dx[:4], dx[1:5])
 	dx[4] = h[4]>>30 | 1
 	dx[5] = (h[5]>>30 | 2) &^ 1
 	dx[6] = (h[6]>>30 | 2) &^ 1
 	dx[7] = (h[7]>>30 | 4) &^ 3
 
-	c.error = code
-	code += sum >> shift
-
 	copy(h[:4], h[1:5])
-	first := code - h[7]
+	first := v - h[7]
 	second := first - h[6]
-	h[4], h[5], h[6], h[7] = second-h[5], second, first, code
-	return code
+	h[4], h[5], h[6], h[7] = second-h[5], second, first, v
 }

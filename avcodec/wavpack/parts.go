@@ -75,11 +75,7 @@ func (b *block) readPart(id byte, data []byte) error {
 			for i := range count {
 				t := &b.terms[len(b.terms)-1-i]
 				for ch := range channels {
-					w := r.Bits(8)
-					t.weights[ch] = int32(int8(w)) << 3
-					if t.weights[ch] > 0 {
-						t.weights[ch] += (t.weights[ch] + 64) >> 7
-					}
+					t.weights[ch] = longWeight(int8(r.Bits(8)))
 				}
 			}
 			b.hasWeights = true
@@ -141,6 +137,18 @@ func (b *block) readPart(id byte, data []byte) error {
 		b.sampleRate = int(r.Bits(24))
 	}
 	return nil
+}
+
+// longWeight converts a weight in the stream to the usual size.
+//
+// Parameters:
+//   - w: the weight.
+func longWeight(w int8) int32 {
+	weight := int32(w) << 3
+	if weight > 0 {
+		weight += (weight + 64) >> 7
+	}
+	return weight
 }
 
 // readTerms reads the types of the steps of the prediction. The last step comes first.

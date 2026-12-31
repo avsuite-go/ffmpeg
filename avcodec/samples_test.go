@@ -55,13 +55,32 @@ func (r *recorder) Decode(p *Packet, emit func(*avutil.Frame) error) error {
 	return emit(f)
 }
 
+// paddedRecorder is a [recorder] whose last frame must have an even number of samples.
+type paddedRecorder struct{ *recorder }
+
+// PadSamples implements [Padder].
+func (paddedRecorder) PadSamples() int { return 2 }
+
 // TestOpenEncoder sends frames of different sizes to an encoder that needs 4 samples in each frame.
 func TestOpenEncoder(t *testing.T) {
-	for _, small := range []bool{true, false} {
+	for _, c := range []struct {
+		small, padded bool
+		last          string // The last frame.
+		duration      int64  // The duration of the last packet.
+	}{
+		{small: true, last: "16 [16 17] 0", duration: 4},
+		{last: "16 [16 17 0 0] 2", duration: 8},
+		{padded: true, last: "16 [16 17] 0", duration: 4},
+	} {
 		r := &recorder{parameters: Parameters{FrameSize: 4, SampleRate: 1000, SampleFormat: avutil.SampleS16Planar, Layout: avutil.DefaultLayout(1)}}
 		d := &EncoderDescriptor{
-			Descriptor: Descriptor{Type: Audio}, SmallLastFrame: small,
-			New: func(*Parameters, *avutil.Options) (Encoder, error) { return r, nil },
+			Descriptor: Descriptor{Type: Audio}, SmallLastFrame: c.small,
+			New: func(*Parameters, *avutil.Options) (Encoder, error) {
+				if c.padded {
+					return paddedRecorder{r}, nil
+				}
+				return r, nil
+			},
 		}
 		// The time base has 2 units for each sample.
 		e, err := OpenEncoder(d, &r.parameters, avutil.Rational{Num: 1, Den: 2000}, avutil.NewOptions(nil))
@@ -86,16 +105,12 @@ func TestOpenEncoder(t *testing.T) {
 		if err := e.Encode(nil, emit); err != nil {
 			t.Fatal(err)
 		}
-		last, duration := "16 [16 17] 0", int64(4)
-		if !small {
-			last, duration = "16 [16 17 0 0] 2", 8
-		}
-		want := []string{"0 [0 1 2 3] 0", "4 [4 5 6 7] 0", "8 [8 9 10 11] 0", "12 [12 13 14 15] 0", last, "end"}
+		want := []string{"0 [0 1 2 3] 0", "4 [4 5 6 7] 0", "8 [8 9 10 11] 0", "12 [12 13 14 15] 0", c.last, "end"}
 		if !slices.Equal(r.log, want) {
-			t.Errorf("small %t: got %q, want %q", small, r.log, want)
+			t.Errorf("%+v: got %q, want %q", c, r.log, want)
 		}
-		if want := []int64{0, 8, 8, 8, 16, 8, 24, 8, 32, duration}; !slices.Equal(times, want) {
-			t.Errorf("small %t: the times are %v, want %v", small, times, want)
+		if want := []int64{0, 8, 8, 8, 16, 8, 24, 8, 32, c.duration}; !slices.Equal(times, want) {
+			t.Errorf("%+v: the times are %v, want %v", c, times, want)
 		}
 	}
 }

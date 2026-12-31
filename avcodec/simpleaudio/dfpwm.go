@@ -32,7 +32,32 @@ func init() {
 // strength of the move increases while the bits are equal.
 type dfpwm struct {
 	decoder
-	charge, strength, filtered, target int32
+	state    dfpwmState
+	filtered int32
+}
+
+// dfpwmState is the state that the decoder and the encoder have in common.
+type dfpwmState struct{ charge, strength, target int32 }
+
+// move changes the state after one bit. The result is true if the direction did not change.
+//
+// Parameters:
+//   - bit: the bit.
+func (s *dfpwmState) move(bit byte) (isSame bool) {
+	target := int32(bit)*255 - 128
+	old := s.charge
+	s.charge += (s.strength*(target-s.charge) + 512) >> 10
+	if s.charge == old && s.charge != target {
+		s.charge += int32(bit)*2 - 1
+	}
+	if isSame = target == s.target; isSame {
+		s.strength = min(s.strength+1, 1023)
+	} else {
+		s.strength--
+	}
+	s.strength = max(s.strength, 8)
+	s.target = target
+	return isSame
 }
 
 // newDFPWM makes a decoder for DFPWM1a.
@@ -40,7 +65,7 @@ type dfpwm struct {
 // Parameters:
 //   - stream: the format of the stream.
 func newDFPWM(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder, error) {
-	d := &dfpwm{decoder: newDecoder(stream, avutil.SampleU8), target: -128}
+	d := &dfpwm{decoder: newDecoder(stream, avutil.SampleU8), state: dfpwmState{target: -128}}
 	d.Stream.BitsPerRawSample = 8
 	d.decode = audiodec.Whole(d.packet)
 	return d, nil
@@ -68,21 +93,12 @@ func (d *dfpwm) packet(data []byte) error {
 // Parameters:
 //   - bit: the bit.
 func (d *dfpwm) sample(bit byte) uint8 {
-	target := int32(bit)*255 - 128
-	old := d.charge
-	d.charge += (d.strength*(target-d.charge) + 512) >> 10
-	if d.charge == old && d.charge != target {
-		d.charge += int32(bit)*2 - 1
-	}
-	v := d.charge
-	if target == d.target {
-		d.strength = min(d.strength+1, 1023)
-	} else {
-		d.strength--
+	old := d.state.charge
+	isSame := d.state.move(bit)
+	v := d.state.charge
+	if !isSame {
 		v = (v + old + 1) >> 1 // The mean value decreases the noise when the direction changes.
 	}
-	d.strength = max(d.strength, 8)
-	d.target = target
 	d.filtered += (140*(v-d.filtered) + 128) >> 8 // This is a low-pass filter.
 	return uint8(d.filtered + 128)
 }

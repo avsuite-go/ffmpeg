@@ -64,6 +64,15 @@ var scaleBook = bitio.MustVLC(9, bitio.Codes(scaleLengths[:], scaleCodes[:]))
 // codes.
 func ScaleBook() *bitio.VLC { return scaleBook }
 
+// WriteScale writes the difference between two scale factors. The encoders of Windows Media Audio use the same codes.
+//
+// Parameters:
+//   - w: the writer.
+//   - difference: the difference, from -60 to 60.
+func WriteScale(w *bitio.Writer, difference int) {
+	w.Bits(int(scaleLengths[difference+maxScaleStep]), scaleCodes[difference+maxScaleStep])
+}
+
 // codebooks contains the codebooks. The index is the band type minus 1.
 var codebooks = func() (books [bandEscape]codebook) {
 	// These are the forms of the pairs of codebooks: the number of coefficients, the number of values that one coefficient can

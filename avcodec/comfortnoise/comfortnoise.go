@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/cngdec.c in FFmpeg 9.1.
 
-// Package comfortnoise contains the decoder for the noise of RFC 3389. A telephone sends it if nobody speaks.
+// Package comfortnoise contains the decoder and the encoder for the noise of RFC 3389. A telephone sends it if nobody speaks.
 //
 // A packet has the volume of the noise and the reflection coefficients of a filter. The decoder changes both slowly.
 package comfortnoise

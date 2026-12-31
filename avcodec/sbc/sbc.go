@@ -21,7 +21,7 @@
 
 // Ported to Go from libavcodec/sbcdec.c and libavcodec/sbc.c in FFmpeg 9.1.
 
-// Package sbc contains the decoder and the parser for SBC, the codec that each Bluetooth headset supports.
+// Package sbc contains the decoder, the encoder and the parser for SBC, the codec that each Bluetooth headset supports.
 package sbc
 
 import (

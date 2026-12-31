@@ -25,7 +25,7 @@
 
 // Ported to Go from libavcodec/nellymoserdec.c and libavcodec/nellymoser.c in FFmpeg 9.1.
 
-// Package nellymoser contains the decoder for Nellymoser Asao, which Flash Video files use for speech.
+// Package nellymoser contains the decoder and the encoder for Nellymoser Asao, which Flash Video files use for speech.
 package nellymoser
 
 import (

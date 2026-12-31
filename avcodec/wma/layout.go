@@ -146,6 +146,18 @@ func newLayout(version, rate, channels int, bitRate int64, flags uint32, hasCode
 	return l, nil
 }
 
+// scaleOf returns the gain of the transform of a block.
+//
+// Parameters:
+//   - block: the number of coefficients.
+func (l *layout) scaleOf(block int) float32 {
+	scale := float32(1 / float64(block/2))
+	if l.version == 1 {
+		scale = float32(float64(scale) * math.Sqrt(float64(block/2)))
+	}
+	return scale
+}
+
 // highFrequency finds the frequency above which the stream can contain noise. The result hasNoise is false if the bit rate is
 // sufficient for all coefficients.
 //

@@ -57,21 +57,22 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
 | `avcodec/adpcm` | The ADPCM decoders and encoders, for WAV and QuickTime files and for many games. `internal/adpcm` has the parts that all of them use. A codec is an entry in a table, and it gives only the functions that are different |
 | `avcodec/adx`, `avcodec/g722`, `avcodec/g726` | The decoders and the encoders for ADX, G.722 and G.726, and the parser for ADX |
-| `avcodec/g723`, `avcodec/g728`, `avcodec/g729`, `avcodec/gsm`, `avcodec/ilbc` | The decoders for the speech codecs of telephone networks: G.723.1, G.728 (also RealAudio 28.8), G.729 (also the ACELP codec of Sipro Lab), GSM and iLBC, and the parsers for G.723.1, G.729 and GSM |
+| `avcodec/g723`, `avcodec/g728`, `avcodec/g729`, `avcodec/gsm`, `avcodec/ilbc` | The decoders for the speech codecs of telephone networks: G.723.1, G.728 (also RealAudio 28.8), G.729 (also the ACELP codec of Sipro Lab), GSM and iLBC, the parsers for G.723.1, G.729 and GSM, and the encoder for G.723.1 |
 | `avcodec/amr`, `avcodec/evrc`, `avcodec/qcelp` | The decoders for the speech codecs of mobile phones: AMR-NB, AMR-WB, EVRC and QCELP, and the parser for AMR |
-| `avcodec/speex`, `avcodec/sipr`, `avcodec/ra144`, `avcodec/truespeech`, `avcodec/wmavoice`, `avcodec/dss` | The decoders for more speech codecs: Speex, RealAudio SIPR and 14.4, TrueSpeech, Windows Media Voice and the Digital Speech Standard |
-| `avcodec/siren`, `avcodec/comfortnoise` | The decoders for Siren and MSN Siren, and for the noise in the pauses of a call (RFC 3389) |
-| `avcodec/alac`, `avcodec/tta`, `avcodec/ape`, `avcodec/wavpack` | The decoders for the lossless formats ALAC, True Audio, Monkey's Audio and WavPack, and the encoder for ALAC. `ape` reads all versions of its format. `wavpack` also reads hybrid files, floating-point samples and DSD |
+| `avcodec/speex`, `avcodec/sipr`, `avcodec/ra144`, `avcodec/truespeech`, `avcodec/wmavoice`, `avcodec/dss` | The decoders for more speech codecs: Speex, RealAudio SIPR and 14.4, TrueSpeech, Windows Media Voice and the Digital Speech Standard. `ra144` also has the encoder for RealAudio 14.4 |
+| `avcodec/siren`, `avcodec/comfortnoise` | The decoders for Siren and MSN Siren, and the decoder and the encoder for the noise in the pauses of a call (RFC 3389) |
+| `avcodec/alac`, `avcodec/tta`, `avcodec/ape`, `avcodec/wavpack` | The decoders for the lossless formats ALAC, True Audio, Monkey's Audio and WavPack, and the encoders for ALAC, True Audio and WavPack. `ape` reads all versions of its format. `wavpack` also reads hybrid files, floating-point samples and DSD |
 | `avcodec/mlp` | The decoders and the encoders for MLP and Dolby TrueHD, the parser, and the bitstream filter `truehd_core`. The files of the encoder have the steps in their names: the analysis of the samples (`encoderanalysis.go`), the selection of the codes (`encodercoding.go`) and the syntax (`encoderwriter.go`) |
 | `avcodec/tak`, `avcodec/als`, `avcodec/ralf` | The decoders for the lossless formats TAK, MPEG-4 ALS and RealAudio Lossless, and the parser for TAK. `tak.ParseInfo` reads the properties of a stream for a demuxer |
 | `avcodec/lossless` | The decoders for rare lossless formats: A-pac, Bonk, OSQ, RKA, Shorten and WavArc |
 | `avcodec/dsd` | The decoders for DSD, the format of the Super Audio CD, and for its lossless compression, DST |
-| `avcodec/wma` | The decoders for Windows Media Audio 1 and 2, WMA Pro and WMA Lossless, the decoders for the Xbox formats XMA 1 and XMA 2, and the parser for XMA. WMA Pro, WMA Lossless and XMA have the same types for packets (`packets`) and for the division of a frame into tiles (`tiling`) |
+| `avcodec/wma` | The decoders for Windows Media Audio 1 and 2, WMA Pro and WMA Lossless, the decoders for the Xbox formats XMA 1 and XMA 2, the parser for XMA, and the encoders for Windows Media Audio 1 and 2. WMA Pro, WMA Lossless and XMA have the same types for packets (`packets`) and for the division of a frame into tiles (`tiling`) |
 | `avcodec/atrac`, `avcodec/atrac9` | The decoders for ATRAC1, ATRAC3, ATRAC3+ and ATRAC9, the codecs of the MiniDisc and of the PlayStation |
-| `avcodec/cook`, `avcodec/musepack`, `avcodec/qdesign`, `avcodec/twinvq`, `avcodec/on2avc`, `avcodec/imc`, `avcodec/nellymoser` | The decoders for music codecs with transforms: Cook (RealAudio), Musepack 7 and 8, QDesign Music 1 and 2, TwinVQ and MetaSound, On2 AVC, the Intel codecs IMC and IAC, and Nellymoser. `musepack` and `qdesign` use the synthesis filter of `mpegaudio` |
-| `avcodec/sbc`, `avcodec/aptx` | The decoders for the Bluetooth codecs SBC, aptX and aptX HD, and the parser for SBC |
-| `avcodec/dolbye`, `avcodec/discpcm` | The decoder and the parser for Dolby E, and the decoders for the PCM samples of Blu-ray, DVD-Video, DVD-Audio, SMPTE 302M and LXF |
-| `avcodec/binkaudio`, `avcodec/hca`, `avcodec/dpcm`, `avcodec/simpleaudio` | The decoders for the sound of games and of old computers. `dpcm` has the codecs that keep the difference between two samples. `simpleaudio` has the codecs without parts in common, such as Interplay ACM, MACE, QOA and DFPWM |
+| `avcodec/cook`, `avcodec/musepack`, `avcodec/qdesign`, `avcodec/twinvq`, `avcodec/on2avc`, `avcodec/imc`, `avcodec/nellymoser` | The decoders for music codecs with transforms: Cook (RealAudio), Musepack 7 and 8, QDesign Music 1 and 2, TwinVQ and MetaSound, On2 AVC, the Intel codecs IMC and IAC, and Nellymoser. `nellymoser` also has the encoder. `musepack` and `qdesign` use the synthesis filter of `mpegaudio` |
+| `avcodec/sbc`, `avcodec/aptx` | The decoders and the encoders for the Bluetooth codecs SBC, aptX and aptX HD, and the parser for SBC |
+| `avcodec/dolbye`, `avcodec/discpcm` | The decoder and the parser for Dolby E, and the decoders for the PCM samples of Blu-ray, DVD-Video, DVD-Audio, SMPTE 302M and LXF. `discpcm` also has the encoders for Blu-ray, DVD-Video and SMPTE 302M |
+| `avcodec/binkaudio`, `avcodec/hca`, `avcodec/dpcm`, `avcodec/simpleaudio` | The decoders for the sound of games and of old computers. `dpcm` has the codecs that keep the difference between two samples. `simpleaudio` has the codecs without parts in common, such as Interplay ACM, MACE, QOA and DFPWM. The packages also have the encoders for id RoQ and DFPWM |
+| `avcodec/null` | The decoders and the encoders `anull` and `vnull`, which discard all data |
 | `avcodec/ftr` | The decoder and the parser for FTR Voice. Each channel is an AAC stream |
 | `avcodec/wavesynth` | The decoder `ffwavesynth`, which makes sounds from a description. FFmpeg uses it for its tests |
 | `avcodec/midi` | The decoder `midi`, which plays MIDI messages with the sounds of a SoundFont file. [Music](#music) describes it |
@@ -270,6 +271,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/celp` | The parts that the speech codecs have in common: filters, pulses, pitch and line spectral frequencies |
 | `internal/g7221` | The parts of G.722.1 that Siren and Cook have in common: the regions, their categories and the codes |
 | `internal/audiodec` | The base of the audio decoders: it makes the frames, divides the packets and registers the codecs |
+| `internal/audioenc` | The base of the audio encoders: it has the parameters of the stream and makes the packets |
 | `internal/dsd` | Conversion of DSD to PCM |
 | `internal/audiowindow` | The windows and the critical bands that several audio codecs use |
 | `internal/midisynth` | A synthesizer that has the sound of FluidSynth: voices, envelopes, filters, reverberation and chorus |
@@ -712,6 +714,32 @@ Some results are different from FFmpeg:
 - With `-layer_rates`, JPEG 2000 files have a small loss, also with `-pred 1`. This is the same in FFmpeg.
 
 To add an encoder, put its checksums in a list for `codectest.CheckVideoEncoders`. This function also compares the packets with those of FFmpeg. If the encoder has no loss, put its formats in a list for `codectest.CheckLossless`, which decodes the packets.
+
+### The smaller sound encoders
+
+These encoders use `audioenc.Base` from `internal/audioenc`. An encoder gives `Base.Run` a function that adds the data of one frame to a packet. An encoder with a delay uses `Base.Send` and calculates the times of the packets with `avcodec.FrameTimes`.
+
+| Encoder | Method and limits |
+| --- | --- |
+| `wavpack` | Lossless. The encoder predicts each sample with up to 16 adaptive steps. `-compression_level` (0 to 8) selects the number of steps and the number of trials. From level 2, the encoder compares different steps for each block |
+| `tta` | Lossless. There is only one method, thus the encoder is fast |
+| `wmav1`, `wmav2` | Up to two channels and 50 kHz. The encoder finds the volume with which a packet has the correct size |
+| `sbc` | Bluetooth sound. `-msbc 1` selects the format for calls, and `-sbc_delay` the maximum delay |
+| `aptx`, `aptx_hd` | Bluetooth sound with two channels. With 48 kHz, `aptx` has 384 kbit/s and `aptx_hd` has 576 kbit/s. Add the option `-strict -2` |
+| `g723_1` | Speech with 8000 Hz, one channel and 6300 bit/s |
+| `real_144` | Speech with 8000 Hz, one channel and 8000 bit/s |
+| `nellymoser` | Speech for Flash Video. `-trellis 1` uses a slower search with a better result |
+| `comfortnoise` | The noise in the pauses of a call |
+| `pcm_bluray`, `pcm_dvd`, `s302m` | Samples without compression for Blu-ray, DVD-Video and MPEG transport streams. `s302m` needs the option `-strict -2` |
+| `dfpwm`, `roq_dpcm` | Sound for the ComputerCraft game and for id RoQ videos |
+
+The output is the same as that of FFmpeg, except for these differences:
+
+- The port gives the result of FFmpeg without vector code. For `wmav1`, `wmav2` and `nellymoser`, the vector code of FFmpeg rounds some numbers differently. Use the FFmpeg option `-cpuflags 0` to compare the packets.
+- With eight channels and 24 bits, `pcm_bluray` in FFmpeg writes the incorrect 8 bits of each 32-bit sample. The port writes the correct bits.
+- If the bit rate is too low for `sbc`, the port gives an error. FFmpeg writes packets that decoders cannot read.
+
+To add an encoder, put its checksums in a list in its test, and use `codectest.CheckEncodeList`. If the encoder has no loss, use `codectest.CheckLosslessList`.
 
 ### The picture scaler
 

@@ -16,7 +16,7 @@
 // Ported to Go from libavcodec/dpcm.c in FFmpeg 9.1.
 
 // Package dpcm decodes the codecs that keep the difference between two samples. Most of them come from games. Each code selects a
-// difference from a table, and the decoder adds it to the last sample.
+// difference from a table, and the decoder adds it to the last sample. The package also has the encoder for id RoQ.
 package dpcm
 
 import (
