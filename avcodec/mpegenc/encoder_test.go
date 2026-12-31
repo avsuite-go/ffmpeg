@@ -23,7 +23,7 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/internal/lfg"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
 	"github.com/avsuite-go/ffmpeg/internal/reftest"
 )
 
@@ -78,47 +78,6 @@ func testSize(name string) (width, height int) {
 		return 176, 144
 	}
 	return 160, 96
-}
-
-// testVideo returns raw frames. A picture with some noise moves, and a square moves in a different direction.
-//
-// Parameters:
-//   - format: the pixel format.
-//   - width, height: the size.
-//   - count: the number of frames.
-func testVideo(format avutil.PixelFormat, width, height, count int) (frames []*avutil.Frame) {
-	random := lfg.New(1)
-	noise := make([]byte, 1<<16)
-	for i := range noise {
-		noise[i] = byte(random.Next() >> 28)
-	}
-	widths, err := avutil.ImageLinesizes(format, width)
-	if err != nil {
-		panic(err)
-	}
-	for n := range count {
-		f := &avutil.Frame{}
-		f.PixelFormat, f.Width, f.Height = format, width, height
-		if err := f.AllocateImage(); err != nil {
-			panic(err)
-		}
-		for plane := range f.Data {
-			w, h := widths[plane], format.Descriptor().PlaneHeight(plane, height)
-			for y := range h {
-				for x := range w {
-					u, v := x+2*n, y+n
-					value := 60 + u*v/64%97 + int(noise[(v*251+u)&0xFFFF])
-					if x-5*n >= 8 && x-5*n < 30 && y >= 10 && y < 34 {
-						value = 200 - 40*plane + x&3
-					}
-					f.Data[plane][y*f.Linesize[plane]+x] = byte(value)
-				}
-			}
-		}
-		f.PTS = int64(n)
-		frames = append(frames, f)
-	}
-	return frames
 }
 
 // encodeVideo encodes frames.
@@ -204,7 +163,7 @@ func TestEncode(t *testing.T) {
 				t.Fatal(err)
 			}
 			width, height := testSize(test.name)
-			frames := testVideo(format, width, height, testFrames)
+			frames := codectest.Pictures(format, width, height, testFrames)
 			packets := encodeVideo(t, test.name, test.options+" -threads 1", frames)
 			got := joinPackets(packets)
 			if checksum := crc32.ChecksumIEEE(got); checksum != test.checksum {
@@ -242,7 +201,7 @@ func TestEncode(t *testing.T) {
 
 // TestThreads examines that the number of threads does not change the output if the number of slices is constant.
 func TestThreads(t *testing.T) {
-	frames := testVideo(avutil.PixelFormatYUV420P, 160, 96, testFrames)
+	frames := codectest.Pictures(avutil.PixelFormatYUV420P, 160, 96, testFrames)
 	for _, name := range []string{"mpeg2video", "mpeg4"} {
 		var first []byte
 		for _, threads := range []string{"1", "2", "4"} {
@@ -265,7 +224,7 @@ func TestJoinedSlices(t *testing.T) {
 		{"mjpeg", "-trellis 1", avutil.PixelFormatYUVJ444P}, {"mjpeg", "-huffman default -noise_reduction 100", avutil.PixelFormatYUVJ422P},
 		{"amv", "-b 1000000", avutil.PixelFormatYUVJ420P}, {"speedhq", "", avutil.PixelFormatYUV420P},
 	} {
-		frames := testVideo(test.format, 160, 96, testFrames)
+		frames := codectest.Pictures(test.format, 160, 96, testFrames)
 		want := joinPackets(encodeVideo(t, test.name, test.options+" -threads 1", frames))
 		for _, threads := range []string{"2", "5", "40"} {
 			if got := joinPackets(encodeVideo(t, test.name, test.options+" -threads "+threads, frames)); !bytes.Equal(got, want) {
@@ -277,7 +236,7 @@ func TestJoinedSlices(t *testing.T) {
 
 // TestTimes examines the times of the packets. A B-picture comes after the picture that follows it.
 func TestTimes(t *testing.T) {
-	packets := encodeVideo(t, "mpeg4", "-bf 2", testVideo(avutil.PixelFormatYUV420P, 64, 48, 7))
+	packets := encodeVideo(t, "mpeg4", "-bf 2", codectest.Pictures(avutil.PixelFormatYUV420P, 64, 48, 7))
 	var got []string
 	for _, p := range packets {
 		got = append(got, fmt.Sprintf("%d/%d", p.DTS, p.PTS))
@@ -290,7 +249,7 @@ func TestTimes(t *testing.T) {
 // TestSecondPass encodes video with the statistics of a first pass. The size must be near the bit rate.
 func TestSecondPass(t *testing.T) {
 	const options = "-b 400000 -bf 1 -flags "
-	frames := testVideo(avutil.PixelFormatYUV420P, 160, 96, 50)
+	frames := codectest.Pictures(avutil.PixelFormatYUV420P, 160, 96, 50)
 	_, statistics := encodePass(t, "mpeg4", options+"+pass1", "", frames)
 	if lines := strings.Count(statistics, "\n"); lines != len(frames) {
 		t.Fatalf("the statistics have %d lines, not %d", lines, len(frames))
@@ -304,7 +263,7 @@ func TestSecondPass(t *testing.T) {
 
 // TestBadOptions examines the errors for options that the formats do not support.
 func TestBadOptions(t *testing.T) {
-	frame := testVideo(avutil.PixelFormatYUV420P, 64, 48, 1)[0]
+	frame := codectest.Pictures(avutil.PixelFormatYUV420P, 64, 48, 1)[0]
 	for _, test := range []struct{ name, options, message string }{
 		{"mpeg2video", "-flags +mv4", "4MV not supported"},
 		{"mpeg1video", "-flags +ildct", "interlacing not supported"},
@@ -349,7 +308,7 @@ func BenchmarkEncode(b *testing.B) {
 		{"mpeg1video", common}, {"mpeg2video", common}, {"mpeg4", common}, {"h263p", noB}, {"flv", noB}, {"msmpeg4", noB}, {"wmv2", noB},
 		{"mjpeg", intra}, {"speedhq", intra},
 	} {
-		name, frames := test.name, testVideo(format, 640, 352, 10)
+		name, frames := test.name, codectest.Pictures(format, 640, 352, 10)
 		for _, options := range test.list {
 			b.Run(name+" "+options, func(b *testing.B) {
 				e, err := openVideo(name, options+" -threads 1", "", frames[0])

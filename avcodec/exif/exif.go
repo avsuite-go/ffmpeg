@@ -69,6 +69,10 @@ const (
 	gpsDirectory   = 0x8825
 	interoperation = 0xA005
 
+	// These are the sizes of the picture. The last two are in the directory [Camera].
+	imageWidth, imageHeight = 0x100, 0x101
+	pixelsX, pixelsY        = 0xA002, 0xA003
+
 	firstExtra = 0xFFFC // The parser gives this number to the second directory in the file, and smaller numbers to the next.
 	maxExtras  = 16
 )
@@ -338,4 +342,75 @@ func (e *Entry) floats() (values []float64) {
 		}
 	}
 	return values
+}
+
+// ForFrame returns the EXIF metadata for a file with the picture of a frame, with the header of a TIFF file. The orientation and
+// the size in the metadata become those of the frame. The result is empty if the frame has no metadata and no display matrix.
+//
+// Parameters:
+//   - f: the frame.
+func ForFrame(f *avutil.Frame) ([]byte, error) {
+	d, data, err := ofFrame(f)
+	if err != nil || d == nil {
+		return nil, err
+	}
+	if d.adapt(f) {
+		return d.Append(nil, TIFF), nil
+	}
+	return data, nil
+}
+
+// ofFrame reads the EXIF metadata of a frame. The directory is nil if the frame has no metadata and no display matrix.
+//
+// Parameters:
+//   - f: the frame.
+func ofFrame(f *avutil.Frame) (d *Directory, data []byte, err error) {
+	properties, found := avutil.FindFrameData[avcodec.FrameEXIF](f.SideData)
+	if !found {
+		if _, found = avutil.FindFrameData[avcodec.FrameDisplayMatrix](f.SideData); !found {
+			return nil, nil, nil
+		}
+		return new(Directory), nil, nil
+	}
+	data = []byte(properties.Data)
+	d, err = Parse(data, TIFF)
+	return d, data, err
+}
+
+// adapt gives the directory the orientation and the size of a frame. The result is true if there was a change.
+//
+// Parameters:
+//   - f: the frame.
+func (d *Directory) adapt(f *avutil.Frame) (changed bool) {
+	orientation := 1
+	if m, found := avutil.FindFrameData[avcodec.FrameDisplayMatrix](f.SideData); found {
+		orientation = max(OrientationOf(&m.DisplayMatrix), 1)
+	}
+	// set changes an entry, or adds it if it is necessary.
+	set := func(d *Directory, tag uint16, kind Type, value int, isNecessary bool) {
+		data := binary.LittleEndian.AppendUint32(nil, uint32(value))[:typeSizes[kind].value]
+		e := d.Get(tag)
+		switch {
+		case e != nil && e.Type == kind && len(e.Data) >= len(data):
+			if !bytes.Equal(e.Data[:len(data)], data) {
+				copy(e.Data, data)
+				changed = true
+			}
+		case isNecessary:
+			d.Set(Entry{Tag: tag, Type: kind, Data: data})
+			changed = true
+		}
+	}
+	set(d, Orientation, Short, orientation, orientation != 1)
+	set(d, imageWidth, Long, f.Width, true)
+	set(d, imageHeight, Long, f.Height, true)
+	fits := func(size int) bool { return size <= math.MaxUint16 }
+	if d.Get(Camera) == nil && (fits(f.Width) || fits(f.Height)) {
+		d.Set(Entry{Tag: Camera, Type: Subdirectory, Directory: new(Directory)})
+	}
+	if e := d.Get(Camera); e != nil && e.Directory != nil {
+		set(e.Directory, pixelsX, Short, f.Width, fits(f.Width))
+		set(e.Directory, pixelsY, Short, f.Height, fits(f.Height))
+	}
+	return changed
 }

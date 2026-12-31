@@ -16,7 +16,7 @@
 
 // Ported to Go from libavcodec/lzw.c in FFmpeg 9.1.
 
-// Package lzw decompresses the LZW data of GIF and TIFF files.
+// Package lzw reads and writes the LZW data of GIF and TIFF files.
 //
 // The package compress/lzw stops at some errors that FFmpeg ignores. Thus the port has its own decoder.
 package lzw

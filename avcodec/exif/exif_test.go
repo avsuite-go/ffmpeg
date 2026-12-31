@@ -138,3 +138,38 @@ func TestAttach(t *testing.T) {
 		t.Errorf("the data still has the orientation (error %v)", err)
 	}
 }
+
+// TestForFrame makes sure that the metadata for a file has the orientation and the size of the frame.
+func TestForFrame(t *testing.T) {
+	f := &avutil.Frame{Width: 300, Height: 70000}
+	if data, err := ForFrame(f); data != nil || err != nil {
+		t.Errorf("a frame without metadata has %d bytes; %v", len(data), err)
+	}
+	d := sample()
+	d.Set(Entry{Tag: imageWidth, Type: Long, Data: []byte{1, 0, 0, 0}})
+	m, _ := Matrix(8)
+	f.SideData = avutil.FrameDataList{avcodec.FrameEXIF{Data: string(d.Append(nil, TIFF))}, avcodec.FrameDisplayMatrix{DisplayMatrix: m}}
+	data, err := ForFrame(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Parse(data, TIFF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []struct {
+		path  []uint16
+		value int64
+	}{{[]uint16{Orientation}, 8}, {[]uint16{imageWidth}, 300}, {[]uint16{imageHeight}, 70000}, {[]uint16{Camera, pixelsX}, 300}} {
+		if e := got.Find(want.path...); e == nil || e.Integers()[0] != want.value {
+			t.Errorf("the tag %#x is %v, want %d", want.path, e, want.value)
+		}
+	}
+	if got.Find(Camera, pixelsY) != nil {
+		t.Error("a number with 16 bits cannot contain the height")
+	}
+	f.SideData = avutil.FrameDataList{avcodec.FrameEXIF{Data: string(data)}, avcodec.FrameDisplayMatrix{DisplayMatrix: m}}
+	if again, err := ForFrame(f); err != nil || !bytes.Equal(again, data) {
+		t.Errorf("the correct metadata changed; %v", err)
+	}
+}

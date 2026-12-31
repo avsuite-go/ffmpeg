@@ -1,0 +1,62 @@
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+package ffmpeg
+
+import (
+	"strings"
+	"testing"
+)
+
+// pictureEncoders has the options for the encoders in [TestPictureEncodersAgainstFFmpeg]. The first word is the extension of the
+// file.
+var pictureEncoders = map[string][]string{
+	"png apng": {
+		"", "-pix_fmt rgba", "-pix_fmt rgb48be", "-pix_fmt rgba64be -pred up", "-pix_fmt pal8", "-pix_fmt gray", "-pix_fmt ya8", "-pix_fmt gray16",
+		"-pix_fmt ya16be", "-pix_fmt monob", "-pix_fmt yuv444p", "-compression_level 0", "-compression_level 1 -pred sub",
+		"-compression_level 100 -pred avg", "-pred none", "-pred mixed", "-pred mixed -flags +ildct", "-pix_fmt rgba -flags +ildct -compression_level 0",
+		"-dpi 300", "-dpm 3000", "-aspect 4:3", "-color_primaries bt709 -color_trc iec61966-2-1", "-color_primaries bt2020 -color_trc smpte2084",
+		"-color_primaries bt470bg -color_trc gamma28", "-color_primaries film -color_range tv -color_trc linear", "-bits_per_raw_sample 5",
+		"-bits_per_raw_sample 5 -pix_fmt pal8", "-vf format=rgba,colorkey=red:0.3:0.5", "-pix_fmt pal8 -vf format=rgba,colorkey=red:0.3:0.5",
+	},
+	"gif": {
+		"", "-pix_fmt rgb8", "-pix_fmt rgb8 -gifflags 0", "-pix_fmt rgb4_byte", "-pix_fmt bgr4_byte -gifflags -transdiff", "-pix_fmt gray",
+		"-pix_fmt gray -gifflags -offsetting", "-pix_fmt gray -global_palette 0 -gifflags 0", "-pix_fmt pal8", "-pix_fmt pal8 -gifflags 0",
+		"-pix_fmt pal8 -gifimage 1", "-aspect 4:3",
+		"-lavfi sws_flags=accurate_rnd+bitexact;split[a][b];[a]palettegen[p];[b][p]paletteuse",
+		"-lavfi sws_flags=accurate_rnd+bitexact;split[a][b];[a]palettegen=stats_mode=single[p];[b][p]paletteuse=new=1",
+	},
+	"avi": {"-c:v png", "-c:v gif"},
+	"mov": {"-c:v png", "-c:v png -pix_fmt gray"},
+	"mkv": {"-c:v png -pix_fmt pal8"},
+	"nut": {"-c:v png -pix_fmt rgba", "-c:v png -threads 3"},
+}
+
+// TestPictureEncodersAgainstFFmpeg compares the files from the encoders for pictures.
+func TestPictureEncodersAgainstFFmpeg(t *testing.T) {
+	var all []comparison
+	for extensions, list := range pictureEncoders {
+		for _, extension := range strings.Fields(extensions) {
+			for _, options := range list {
+				if extension == "png" {
+					options += " -update 1 -frames:v 1"
+				}
+				out := "out." + extension
+				all = append(all, comparison{
+					args: "-f lavfi -i testsrc2=s=354x200:r=5:d=1.2 -sws_flags accurate_rnd+bitexact -bitexact " + options + " OUT/" + out, out: out,
+				})
+			}
+		}
+	}
+	all = append(all, comparison{args: "-f lavfi -i testsrc=s=101x67:r=5:d=1 -bitexact OUT/%02d.png", out: "."})
+	compareAll(t, t.TempDir(), all)
+}

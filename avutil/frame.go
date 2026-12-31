@@ -34,6 +34,10 @@ type Frame struct {
 	SideData FrameDataList // More information from the decoder.
 	Source   *FrameSource  // It is nil if the data is in the last packet that the decoder got.
 
+	// RawBits is the number of bits with information in each sample, or zero if all bits can have it. A filter that
+	// changes the samples must not copy it.
+	RawBits int
+
 	// These fields are for video.
 	PixelFormat   PixelFormat
 	Width, Height int
@@ -52,9 +56,6 @@ type Frame struct {
 	SampleRate   int
 	Layout       ChannelLayout
 	Samples      int // The number of samples in each channel.
-	// RawBits is the number of bits with information in each sample, or zero if all bits can have it. A filter that
-	// changes the samples must not copy it.
-	RawBits int
 	// Padding is the number of samples at the end that are only there to fill the last frame of an encoder.
 	Padding int
 
