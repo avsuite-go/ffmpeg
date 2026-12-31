@@ -620,6 +620,11 @@ func (s *encodedStream) flush() error {
 		return err
 	}
 	if s.statistics != nil {
+		if source, hasStatistics := s.encoder.(avcodec.FinalStatisticsEncoder); hasStatistics {
+			if _, err := s.statistics.WriteString(source.FinalStatistics()); err != nil {
+				return err
+			}
+		}
 		if err := s.statistics.Close(); err != nil {
 			return err
 		}

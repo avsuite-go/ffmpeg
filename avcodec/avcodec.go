@@ -400,6 +400,13 @@ type StatisticsEncoder interface {
 	Statistics() string
 }
 
+// FinalStatisticsEncoder is an [Encoder] for two passes whose statistics are complete only after the last frame.
+type FinalStatisticsEncoder interface {
+	Encoder
+	// FinalStatistics returns the statistics for the stream. The program calls it after the last packet.
+	FinalStatistics() string
+}
+
 // VideoSupport has the properties of the frames that a video encoder accepts. An empty list or a zero accepts all values.
 type VideoSupport struct {
 	PixelFormats []avutil.PixelFormat // The best format is first.

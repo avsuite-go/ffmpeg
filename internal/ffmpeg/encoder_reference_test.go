@@ -235,6 +235,7 @@ func TestTwoPassesAgainstFFmpeg(t *testing.T) {
 		"mpeg4 -b:v 400k -b_strategy 1 -bf 3", "mpeg4 -b:v 400k -qblur 0 -qcomp 1 -lumi_mask 0.1 -trellis 1",
 		"h263p -b:v 400k -flags +mv4", "flv -b:v 400k", "rv10 -b:v 400k", "rv20 -b:v 400k", "msmpeg4v2 -b:v 400k", "msmpeg4 -b:v 400k -mbd rd",
 		"wmv1 -b:v 400k", "wmv2 -b:v 400k", "mjpeg -b:v 2M", "mjpeg -b:v 2M -slices 3", "amv -b:v 1M", "speedhq -b:v 3M",
+		"ffv1 -coder range_tab", "ffv1 -coder range_def -context 1 -g 2 -slices 6",
 	} {
 		t.Run(options, func(t *testing.T) {
 			t.Parallel()

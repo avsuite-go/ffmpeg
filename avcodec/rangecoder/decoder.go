@@ -165,13 +165,11 @@ const Invalid = -1094995529
 //   - s: the states.
 //   - signed: true if the number has a sign.
 func (d *Decoder) Number(s *States, signed bool) int32 {
-	// These are the first states for each part of a number. Large numbers use the last state of a part for many bits.
-	const lengths, signs, digits = 1, 11, 22
 	if d.Bit(&s[0]) {
 		return 0
 	}
 	length := 0 // The number of bits after the highest one.
-	for d.Bit(&s[lengths+min(length, 9)]) {
+	for d.Bit(&s[lengths+min(length, mostLengths)]) {
 		if length++; length > 31 {
 			return Invalid
 		}
@@ -179,11 +177,11 @@ func (d *Decoder) Number(s *States, signed bool) int32 {
 	v := uint32(1)
 	for i := length - 1; i >= 0; i-- {
 		v <<= 1
-		if d.Bit(&s[digits+min(i, 9)]) {
+		if d.Bit(&s[digits+min(i, mostDigits)]) {
 			v++
 		}
 	}
-	if signed && d.Bit(&s[signs+min(length, 10)]) {
+	if signed && d.Bit(&s[signs+min(length, mostSigns)]) {
 		return -int32(v)
 	}
 	return int32(v)

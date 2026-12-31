@@ -18,7 +18,8 @@ These tables show the most important formats. The commands `ffmpeg -formats`, `f
 | | SpeedHQ | Yes | Yes |
 | Open | Dirac, Snow | Yes | No |
 | Television in China | AVS | Yes | No |
-| Lossless | FFV1, HuffYUV, Lagarith, Ut Video, MagicYUV | Yes | No |
+| Lossless | FFV1 | Yes | Yes |
+| | HuffYUV, Lagarith, Ut Video, MagicYUV | Yes | No |
 | Old | Cinepak, Indeo, Sorenson Video, QuickTime Animation, and many screen recorders | Yes | No |
 | Games | Bink, Smacker, and the videos of many old computer games and game consoles | Yes | No |
 
@@ -28,8 +29,8 @@ These tables show the most important formats. The commands `ffmpeg -formats`, `f
 | --- | --- | --- | --- |
 | Common | MP3, MP2, AAC, Opus, Vorbis, WAV and other PCM, ADPCM | Yes | Yes |
 | | HE-AAC, xHE-AAC, Windows Media Audio | Yes | No |
-| Lossless | FLAC, Dolby TrueHD, MLP | Yes | Yes |
-| | ALAC, Monkey's Audio, WavPack, TTA, TAK, DSD | Yes | No |
+| Lossless | FLAC, ALAC, Dolby TrueHD, MLP | Yes | Yes |
+| | Monkey's Audio, WavPack, TTA, TAK, DSD | Yes | No |
 | Film and television | AC-3, E-AC-3 (Dolby Digital), DTS | Yes | Yes |
 | | Dolby AC-4 | [With a separate command](EXAMPLES.md#read-dolby-ac-4-sound) | No |
 | | Dolby Atmos objects in Dolby TrueHD and E-AC-3 | With [Dolby Atmos](atmos/README.md) | No |

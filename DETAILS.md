@@ -61,7 +61,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/amr`, `avcodec/evrc`, `avcodec/qcelp` | The decoders for the speech codecs of mobile phones: AMR-NB, AMR-WB, EVRC and QCELP, and the parser for AMR |
 | `avcodec/speex`, `avcodec/sipr`, `avcodec/ra144`, `avcodec/truespeech`, `avcodec/wmavoice`, `avcodec/dss` | The decoders for more speech codecs: Speex, RealAudio SIPR and 14.4, TrueSpeech, Windows Media Voice and the Digital Speech Standard |
 | `avcodec/siren`, `avcodec/comfortnoise` | The decoders for Siren and MSN Siren, and for the noise in the pauses of a call (RFC 3389) |
-| `avcodec/alac`, `avcodec/tta`, `avcodec/ape`, `avcodec/wavpack` | The decoders for the lossless formats ALAC, True Audio, Monkey's Audio and WavPack. `ape` reads all versions of its format. `wavpack` also reads hybrid files, floating-point samples and DSD |
+| `avcodec/alac`, `avcodec/tta`, `avcodec/ape`, `avcodec/wavpack` | The decoders for the lossless formats ALAC, True Audio, Monkey's Audio and WavPack, and the encoder for ALAC. `ape` reads all versions of its format. `wavpack` also reads hybrid files, floating-point samples and DSD |
 | `avcodec/mlp` | The decoders and the encoders for MLP and Dolby TrueHD, the parser, and the bitstream filter `truehd_core`. The files of the encoder have the steps in their names: the analysis of the samples (`encoderanalysis.go`), the selection of the codes (`encodercoding.go`) and the syntax (`encoderwriter.go`) |
 | `avcodec/tak`, `avcodec/als`, `avcodec/ralf` | The decoders for the lossless formats TAK, MPEG-4 ALS and RealAudio Lossless, and the parser for TAK. `tak.ParseInfo` reads the properties of a stream for a demuxer |
 | `avcodec/lossless` | The decoders for rare lossless formats: A-pac, Bonk, OSQ, RKA, Shorten and WavArc |
@@ -112,7 +112,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats and the decoder for DV and DVCPRO video, and the decoder and the parser for the sound. The package `avcodec/prores` also has the decoders for ProRes and ProRes RAW, and the ProRes encoders. The package `avcodec/hap` also has the decoder for Hap |
 | `avcodec/dnxhd` | The decoder and the encoder for DNxHD and DNxHR |
 | `avcodec/cineform` | The decoder for GoPro CineForm HD, with groups of two pictures and pictures of camera sensors |
-| `avcodec/ffv1` | The decoder for FFV1. The slices of a frame decode at the same time |
+| `avcodec/ffv1` | The decoder and the encoder for FFV1. They process the slices of a frame at the same time |
 | `avcodec/huffyuv`, `avcodec/utvideo`, `avcodec/magicyuv` | The decoders for these lossless codecs. `avcodec/huffyuv` also has the FFmpeg variant and HuffYUV MT |
 | `avcodec/losslessvideo` | The parts that these three packages have in common: the predictions of a row, and tables that find some Huffman codes with one access to memory |
 | `avcodec/rangecoder` | The range coder of FFV1 |
@@ -654,15 +654,22 @@ In these formats, each packet contains one picture. The package `avcodec/picture
 | `prores`, `prores_aw` | These encoders are fast. Each slice uses the first quantizer that makes it sufficiently small |
 | `prores_ks` | It calculates the size and the error of each slice for many quantizers. Then it finds the best sequence of quantizers for a row of slices |
 | `dnxhd` | All pictures have the same size in bytes. The encoder finds the smallest quantizer for this size, and then uses a larger one for the macroblocks with the most details. `-mbd rd` compares the errors of all quantizers instead. This is slower |
+| `ffv1` | The encoder predicts each sample from the samples near it. It writes the difference with Golomb-Rice codes (`-coder rice`) or with an arithmetic coder (`-coder range_tab`), which is slower and makes smaller files |
+
+The options `-pass 1` and `-pass 2` make FFV1 files smaller. They need `-coder range_def` or `-coder range_tab`. The first pass counts the decisions of the arithmetic coder. The second pass uses the numbers to select the first states of the coder.
 
 GIF pictures have a maximum of 256 colors. The filters `palettegen` and `paletteuse` select the best colors for a video. Without them, the encoder uses a constant palette.
 
-One ProRes or DNxHD encoder uses all threads for the rows of a picture. The quantizer has a version with vectors, and the tests compare the versions.
+One ProRes, DNxHD or FFV1 encoder uses all threads for the parts of a picture. The quantizer of ProRes and DNxHD has a version with vectors, and the tests compare the versions.
 
-Two results are different from FFmpeg:
+Some results are different from FFmpeg:
 
 - If interlaced video for `prores` or `prores_aw` has a height of 32n+1 lines, FFmpeg omits a row of the second field. Decoders cannot read such a file. The port writes all rows.
 - With 10 bits and `-mbd rd`, the `dnxhd` encoder of FFmpeg calculates slightly different errors on x86 with AVX. The port gives the result of FFmpeg without vector code.
+- With the formats `grayf16` and `yaf16`, some FFV1 files of FFmpeg have the wrong number of bits in each sample. Decoders get incorrect pictures from them. This occurs with `-coder rice` and with slices that have no compression. The port writes the correct number.
+- With the format `gbrpf32`, a number in FFmpeg can become too large if a picture has much noise. Then FFmpeg writes an incorrect file, or a file that is a little larger. The port always writes a correct file.
+- The option `-remap_mode 1` gives an error if the samples are not floating-point numbers. Decoders cannot read such files.
+- For RGB formats, the FFV1 encoder ignores a value of `bits_per_raw_sample` that is less than the number of bits in the format.
 
 To add an encoder, put its checksums in a list for `codectest.CheckVideoEncoders`. This function also compares the packets with those of FFmpeg.
 

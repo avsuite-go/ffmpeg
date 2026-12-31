@@ -150,6 +150,16 @@ func (j *job) emit(emit func(*avcodec.Packet) error) error {
 	return emit(&p)
 }
 
+// FinalStatistics implements [avcodec.FinalStatisticsEncoder]. Only an encoder with one coder can have statistics.
+func (e *encoder) FinalStatistics() string {
+	if len(e.idle) == 1 {
+		if source, hasStatistics := e.idle[0].coder.(interface{ FinalStatistics() string }); hasStatistics {
+			return source.FinalStatistics()
+		}
+	}
+	return ""
+}
+
 // Close implements [avcodec.Closer].
 func (e *encoder) Close() {
 	for len(e.waiting) > 0 {

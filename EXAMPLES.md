@@ -62,6 +62,12 @@ ffmpeg -i in.mp4 -c:v prores_ks -profile:v hq -c:a pcm_s16le out.mov
 ffmpeg -i in.mp4 -c:v dnxhd -profile:v dnxhr_hq -pix_fmt yuv422p -c:a pcm_s16le out.mov
 ```
 
+Keep a video in an archive, without a change of the pictures and the sound:
+
+```
+ffmpeg -i in.mov -c:v ffv1 -coder range_tab -g 1 -c:a flac out.mkv
+```
+
 Save one picture for each second of a video:
 
 ```

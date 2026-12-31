@@ -631,7 +631,7 @@ encoder,adpcm_ima_ws,core,yes,done,avcodec/adpcm,libavcodec/adpcmenc.c libavcode
 encoder,adpcm_ms,core,yes,done,avcodec/adpcm,libavcodec/adpcmenc.c libavcodec/adpcm_data.c,
 encoder,adpcm_swf,core,yes,done,avcodec/adpcm,libavcodec/adpcmenc.c libavcodec/adpcm_data.c,
 encoder,adpcm_yamaha,core,yes,done,avcodec/adpcm,libavcodec/adpcmenc.c libavcodec/adpcm_data.c,
-encoder,alac,core,yes,todo,,libavcodec/alacenc.c libavcodec/alac_data.c,lpc
+encoder,alac,core,yes,done,avcodec/alac,libavcodec/alacenc.c libavcodec/alac_data.c,lpc
 encoder,alac_at,gpu,no,todo,,libavcodec/audiotoolboxenc.c,audiotoolbox audio_frame_queue
 encoder,alias_pix,core,yes,todo,,libavcodec/aliaspixenc.c,
 encoder,amv,core,yes,done,avcodec/mpegenc,libavcodec/mjpegenc.c libavcodec/mjpegenc_common.c libavcodec/gain_map.c,jpegtables mpegvideoenc
@@ -670,7 +670,7 @@ encoder,dvvideo,core,yes,todo,,libavcodec/dvenc.c libavcodec/dv.c libavcodec/dvd
 encoder,dxv,core,yes,todo,,libavcodec/dxvenc.c libavcodec/hashtable.c,texturedspenc
 encoder,eac3,core,yes,done,avcodec/ac3,libavcodec/eac3enc.c libavcodec/eac3_data.c,ac3_encoder
 encoder,exr,core,yes,todo,,libavcodec/exrenc.c libavcodec/float2half.c,zlib
-encoder,ffv1,core,yes,todo,,libavcodec/ffv1enc.c libavcodec/ffv1_parse.c libavcodec/ffv1.c,rangecoder
+encoder,ffv1,core,yes,done,avcodec/ffv1,libavcodec/ffv1enc.c libavcodec/ffv1_parse.c libavcodec/ffv1.c,rangecoder
 encoder,ffv1_vulkan,gpu,no,todo,,libavcodec/ffv1enc.c libavcodec/ffv1.c libavcodec/ffv1_vulkan.c libavcodec/ffv1enc_vulkan.c,vulkan spirv_compiler vulkan_seg_gather
 encoder,ffvhuff,core,yes,todo,,,huffyuv_encoder
 encoder,fits,core,yes,todo,,libavcodec/fitsenc.c,

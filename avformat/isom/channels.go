@@ -452,7 +452,7 @@ var maskLayouts = parseLayouts(`
 121 5.1
 121 5.1(side)
 128 7.1
-126 7.1(wide)
+126 7.1(wide-side)
 130 5.1+downmix
 133 2.1
 134 3.0(back)+LFE
