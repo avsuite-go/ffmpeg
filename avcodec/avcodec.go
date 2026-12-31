@@ -295,7 +295,8 @@ type Decoder interface {
 	Parameters() *Parameters
 
 	// Decode decodes one packet and calls emit for each complete frame. A nil packet shows the end of the
-	// stream. The frame is valid only until emit returns.
+	// stream. The frame is valid only until emit returns. The data of the packet is valid only until Decode returns, thus a
+	// decoder with goroutines that continue after that must copy it.
 	Decode(packet *Packet, emit func(*avutil.Frame) error) error
 }
 

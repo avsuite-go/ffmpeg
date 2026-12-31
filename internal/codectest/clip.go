@@ -13,6 +13,7 @@
 package codectest
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/binary"
 	"errors"
@@ -127,13 +128,15 @@ func (c *Clip) decode(tb testing.TB, properties avcodec.Packet, emit func(*avuti
 		tb.Fatal(err)
 	}
 	defer avcodec.Close(decoder)
+	var memory packetMemory
 	for i, p := range c.Packets {
 		packet := properties
-		packet.Data, packet.Key = p, c.HasIndex && i == 0
+		packet.Data, packet.Key = memory.hold(p), c.HasIndex && i == 0
 		if decoder.Decode(&packet, emit) != nil {
 			failed++
 		}
 	}
+	clear(memory)
 	// Some decoders find an error only after the last packet.
 	if err := decoder.Decode(nil, emit); errors.Is(err, avutil.ErrInvalidData) {
 		failed++
@@ -141,6 +144,33 @@ func (c *Clip) decode(tb testing.TB, properties avcodec.Packet, emit func(*avuti
 		tb.Fatal(err)
 	}
 	return failed
+}
+
+// CheckThreads makes sure that the option threads of a video decoder does not have an effect on the frames.
+//
+// Parameters:
+//   - tb: the test.
+//   - id: the codec.
+//   - data: the stream without a container, or an IVF file.
+func CheckThreads(tb testing.TB, id avcodec.ID, data []byte) {
+	tb.Helper()
+	clip := RawClip(tb, id, data)
+	decode := func(threads string) (frames []byte) {
+		clip.Options = map[string]string{"threads": threads}
+		if clip.Decode(tb, func(f *avutil.Frame) error {
+			frames = AppendImage(frames, f)
+			return nil
+		}) > 0 {
+			tb.Errorf("%s threads: the decoder cannot decode all packets", threads)
+		}
+		return frames
+	}
+	want := decode("1")
+	for _, threads := range []string{"2", "7"} {
+		if !bytes.Equal(decode(threads), want) {
+			tb.Errorf("%s threads: the frames are different", threads)
+		}
+	}
 }
 
 // CheckDiscard makes sure that the user does not get the frames of packets with the property Discard.

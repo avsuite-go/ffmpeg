@@ -15,7 +15,6 @@
 package vvc_test
 
 import (
-	"bytes"
 	_ "embed"
 	"os"
 	"path/filepath"
@@ -36,38 +35,7 @@ var decoded string
 func TestDecode(t *testing.T) { codectest.CheckVideoList(t, avcodec.VVC, "testdata", decoded) }
 
 // TestThreads makes sure that the number of threads does not have an effect on the frames.
-func TestThreads(t *testing.T) {
-	stream := load(t, "tools.vvc")
-	var want []byte
-	codectest.DecodeVideo(t, avcodec.VVC, stream, func(f *avutil.Frame) error {
-		want = codectest.AppendImage(want, f)
-		return ignore(f)
-	})
-	descriptor, err := avcodec.FindDecoder(avcodec.VVC)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, threads := range []string{"1", "2", "7"} {
-		options := avutil.NewOptions(map[string]string{"threads": threads})
-		decoder, err := descriptor.New(&avcodec.Parameters{ID: avcodec.VVC}, options)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var got []byte
-		add := func(f *avutil.Frame) error {
-			got = codectest.AppendImage(got, f)
-			return ignore(f)
-		}
-		for _, p := range append(codectest.Parse(t, avcodec.VVC, stream, len(stream)), nil) {
-			if err := decoder.Decode(&avcodec.Packet{Data: p}, add); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if avcodec.Close(decoder); !bytes.Equal(got, want) {
-			t.Errorf("%s threads: the frames are different", threads)
-		}
-	}
-}
+func TestThreads(t *testing.T) { codectest.CheckThreads(t, avcodec.VVC, load(t, "tools.vvc")) }
 
 // TestDiscard makes sure that the decoder obeys the property Discard.
 func TestDiscard(t *testing.T) { codectest.CheckDiscard(t, avcodec.VVC, load(t, "tools.vvc")) }

@@ -20,6 +20,7 @@
 package vvc
 
 import (
+	"bytes"
 	"errors"
 	"math"
 	"reflect"
@@ -203,7 +204,11 @@ func (d *decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error)
 //   - packet: the packet.
 func (d *decoder) readPacket(packet *avcodec.Packet) error {
 	d.starts, d.afterEnd = d.afterEnd, false
-	units, err := d.stream.Read(packet.Data, false)
+	data := packet.Data
+	if d.settings.threads > 1 {
+		data = bytes.Clone(data) // The goroutines read the slices after the end of Decode. The packet is not available then.
+	}
+	units, err := d.stream.Read(data, false)
 	if err != nil {
 		return err
 	}
