@@ -26,12 +26,13 @@ const maxOrder = 24 // The maximum number of coefficients of a predictor.
 type quantizer struct {
 	levels  []int32 // The levels for each code, with one extra entry at the start.
 	dithers []int32
+	shapes  []int32 // The change of the noise for each code, which only the encoder uses.
 	changes []int16
 	limit   int32 // The highest value of the step code.
 	order   int   // The number of coefficients of the predictor.
 }
 
-// band decodes the samples of one frequency band. It predicts each sample from the last samples and from the last differences.
+// band decodes and encodes the samples of one frequency band. It predicts each sample from the last samples and from the last differences.
 type band struct {
 	*quantizer
 	step     int32 // The step size.

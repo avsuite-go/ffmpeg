@@ -1,4 +1,3 @@
-anull 2 0 0 - 100 = none 0 0 0 cbf29ce484222325
 bmv_audio 2 0 0 - 651 = s16 40 12800 0 8a0ad93184a79684
 bmv_audio 2 0 0 - 1 = s16 0 0 40 cbf29ce484222325
 paf_audio 2 0 0 - 9844 = s16 40 176400 0 e7bc429321b843b8

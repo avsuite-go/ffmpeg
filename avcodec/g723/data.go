@@ -24,6 +24,9 @@ var pulseCounts = [subframes]int{6, 5, 6, 5}
 // positionLimits has the number of combinations of positions in each subframe for the high rate.
 var positionLimits = [subframes]uint32{593775, 142506, 593775, 142506}
 
+// positionBases has the factors of the high bits of the positions in their common number.
+var positionBases = [subframes]uint32{90 * 9, 90, 9, 1}
+
 // zeroFactors has the powers of 0.65, multiplied by 32768.
 var zeroFactors = [order]int16{21299, 13844, 8999, 5849, 3802, 2471, 1606, 1044, 679, 441}
 
@@ -1162,3 +1165,20 @@ var pitchGains170 = [3400]int16{
 	8872, 7694, 6538, -1712, -4280, -4804, -3613, -2609, -2707, -2868, -4534, -2487, -3932, -4166, -2113, -3341, -3540,
 	-3070,
 }
+
+// window has the first half of the window for the calculation of the filters. The second half is the same in the opposite direction.
+var window = [windowSize / 2]int16{
+	2621, 2631, 2659, 2705, 2770, 2853, 2955, 3074, 3212, 3367, 3541, 3731, 3939, 4164, 4405, 4663, 4937, 5226, 5531, 5851, 6186, 6534, 6897, 7273, 7661, 8062, 8475, 8899, 9334, 9780, 10235, 10699, 11172, 11653, 12141, 12636, 13138, 13645, 14157, 14673, 15193, 15716, 16242, 16769, 17298, 17827, 18356, 18884, 19411, 19935, 20457, 20975, 21489, 21999, 22503, 23002, 23494, 23978, 24455, 24924, 25384, 25834, 26274, 26704, 27122, 27529, 27924, 28306, 28675, 29031, 29373, 29700, 30012, 30310, 30592, 30857, 31107, 31340, 31557, 31756, 31938, 32102, 32249, 32377, 32488, 32580, 32654, 32710, 32747, 32766,
+}
+
+// lagWindow makes the correlations smaller if they have a larger distance.
+var lagWindow = [order]int16{32749, 32695, 32604, 32477, 32315, 32118, 31887, 31622, 31324, 30995}
+
+// widerFactors has the powers of 0.994, multiplied by 32768.
+var widerFactors = [order]int16{32571, 32376, 32182, 31989, 31797, 31606, 31416, 31228, 31040, 30854}
+
+// weightZeros has the powers of 0.9, multiplied by 32768.
+var weightZeros = [order]int16{29491, 26542, 23888, 21499, 19349, 17414, 15673, 14106, 12695, 11425}
+
+// weightPoles has the powers of 0.5, multiplied by 32768.
+var weightPoles = [order]int16{16384, 8192, 4096, 2048, 1024, 512, 256, 128, 64, 32}

@@ -16,7 +16,7 @@
 
 // Ported to Go from libavcodec/g723_1dec.c, libavcodec/g723_1.c and libavcodec/g723_1_parser.c in FFmpeg 9.1.
 
-// Package g723 contains the decoder and the parser for G.723.1, a speech codec for telephone calls on the Internet.
+// Package g723 contains the decoder, the encoder and the parser for G.723.1, a speech codec for telephone calls on the Internet.
 //
 // A frame has 240 samples in four subframes. It has 24 bytes (6.3 kbit/s), 20 bytes (5.3 kbit/s), or less bytes if nobody speaks.
 // All calculations use integers, and some of them limit the result to the range of the number.
@@ -41,6 +41,7 @@ const (
 	shortestLag  = 18
 	longestLag   = shortestLag + 127
 	mostChannels = 2
+	pitchTaps    = 5
 
 	noiseSeed  = 12345
 	maxErasure = 3 // After this number of incorrect frames, the decoder makes silence.
@@ -251,12 +252,7 @@ func (c *channel) placePulses(dst []int16, index int) {
 			}
 		}
 		if f.isTrain {
-			pulses := [subframe]int16(dst)
-			for start := lag; start < subframe; start += lag {
-				for i, v := range pulses[:subframe-start] {
-					dst[start+i] += v
-				}
-			}
+			repeatPulses(dst, lag)
 		}
 		return
 	}
@@ -277,27 +273,51 @@ func (c *channel) placePulses(dst []int16, index int) {
 	}
 }
 
+// repeatPulses adds the pulses again after each lag.
+//
+// Parameters:
+//   - samples: the subframe.
+//   - lag: the lag.
+func repeatPulses(samples []int16, lag int) {
+	pulses := [subframe]int16(samples)
+	for start := lag; start < subframe; start += lag {
+		for i, v := range pulses[:subframe-start] {
+			samples[start+i] += v
+		}
+	}
+}
+
+// pastSignal has the past excitation for a subframe, with two more samples at each end for the filter of the pitch.
+type pastSignal [subframe + pitchTaps - 1]int16
+
+// newPastSignal takes the samples that are one lag before the subframe. It repeats them if the lag is short.
+//
+// Parameters:
+//   - past: the last longestLag samples of the excitation.
+//   - lag: the lag.
+func newPastSignal(past []int16, lag int) (signal pastSignal) {
+	source := past[longestLag-pitchTaps/2-lag : longestLag]
+	copy(signal[:2], source)
+	for i := 2; i < len(signal); i += lag {
+		copy(signal[i:], source[2:2+lag])
+	}
+	return signal
+}
+
 // repeatPitch makes the part of the excitation that comes from the excitation before it.
 //
 // Parameters:
 //   - dst: the subframe.
 //   - past: the last longestLag samples of the excitation. It can be the same memory as dst.
 //   - index: the index of the subframe.
-func (c *channel) repeatPitch(dst, past []int16, index int) {
-	const taps = 5
-	f, pitch := &c.subframes[index], c.lags[index>>1]
-	lag := pitch + f.lagOffset - 1
-	var signal [subframe + taps - 1]int16
-	source := past[longestLag-taps/2-lag : longestLag]
-	copy(signal[:2], source)
-	for i := range signal[2:] {
-		signal[2+i] = source[2+i%lag]
+func (f *fields) repeatPitch(dst, past []int16, index int) {
+	s, pitch := &f.subframes[index], f.lags[index>>1]
+	signal := newPastSignal(past, pitch+s.lagOffset-1)
+	weights := pitchGains170[s.pitchGain*20:]
+	if !f.isLowRate && pitch < subframe-2 {
+		weights = pitchGains85[s.pitchGain*20:]
 	}
-	weights := pitchGains170[f.pitchGain*20:]
-	if !c.isLowRate && pitch < subframe-2 {
-		weights = pitchGains85[f.pitchGain*20:]
-	}
-	weights = weights[:taps]
+	weights = weights[:pitchTaps]
 	for i := range dst[:subframe] {
 		sum := int32(celp.DotInt16(weights, signal[i:]))
 		dst[i] = int16(addTwice(1<<15, add(sum, sum)) >> 16)

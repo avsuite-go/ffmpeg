@@ -16,7 +16,7 @@
 
 // Ported to Go from libavcodec/ra144.c and libavcodec/ra144dec.c in FFmpeg 9.1.
 
-// Package ra144 contains the decoder for RealAudio 1.0, the first codec of RealAudio, for modems with 14.4 kbit/s.
+// Package ra144 contains the decoder and the encoder for RealAudio 1.0, the first codec of RealAudio, for modems with 14.4 kbit/s.
 //
 // A frame has 20 bytes for 160 samples in four subframes. The excitation of a subframe is the sum of an earlier part of the
 // excitation and two vectors from tables. All calculations use integers.
@@ -33,11 +33,12 @@ import (
 )
 
 const (
-	frameSize  = 20
-	subframes  = 4
-	subframe   = 40
-	order      = 10
-	longestLag = 146
+	frameSize   = 20
+	subframes   = 4
+	subframe    = 40
+	order       = 10
+	longestLag  = 146
+	shortestLag = subframe / 2
 )
 
 func init() {
@@ -55,6 +56,12 @@ type spectrum struct {
 // decoder implements [avcodec.Decoder].
 type decoder struct {
 	audiodec.Base
+	synthesizer
+}
+
+// synthesizer makes the sound from the values of the frames. The encoder also uses it, because it must know the sound that the
+// decoder makes.
+type synthesizer struct {
 	energy     uint32 // The energy of the last frame.
 	last       spectrum
 	excitation [longestLag]int16
@@ -88,86 +95,125 @@ func (d *decoder) frame(data []byte) (int, error) {
 	for i, codes := range &reflectionCodes {
 		reflection[i] = int32(codes[r.Bits(reflectionBits[i])])
 	}
-	present := spectrum{fromReflection(&reflection), volume(&reflection)}
-	energy := uint32(energies[r.Bits(5)])
+	filters := d.next(&reflection, uint32(energies[r.Bits(5)]))
+	for i := range filters {
+		d.synthesize(codes{lag: r.Bits(7), gain: r.Bits(8), first: r.Bits(7), second: r.Bits(7)}, &filters[i])
+		for j, v := range d.speech[order:] {
+			samples[i*subframe+j] = celp.ClipInt16(int32(v) * 4)
+		}
+	}
+	return frameSize, nil
+}
 
+// subframeFilter contains the values for a subframe that it gets from the values of the frames.
+type subframeFilter struct {
+	lpc    [order]int16
+	volume int32
+}
+
+// next starts a frame. It returns the filters of its subframes.
+//
+// Parameters:
+//   - reflection: the reflection coefficients of the last subframe.
+//   - energy: the energy of the last subframe.
+func (d *synthesizer) next(reflection *[order]int32, energy uint32) (filters [subframes]subframeFilter) {
+	present := spectrum{fromReflection(reflection), volume(reflection)}
 	// The filters of the first three subframes are between those of the last frame and of this frame.
 	middle := &d.last
 	if energy > d.energy {
 		middle = &present
 	}
-	for i := range subframes {
-		var lpc [order]int16
-		var gain uint32
-		switch i {
-		case 0:
-			lpc, gain = d.interpolate(&present, 1, &d.last, d.energy)
-		case 1:
-			lpc, gain = d.interpolate(&present, 2, middle, uint32(root(energy*d.energy)>>12))
-		case 2:
-			lpc, gain = d.interpolate(&present, 3, &present, energy)
-		default:
-			lpc, gain = narrow(&present.lpc), present.volume*energy>>10
-		}
-		d.synthesize(&r, &lpc, int32(gain))
-		for j, v := range d.speech[order:] {
-			samples[i*subframe+j] = celp.ClipInt16(int32(v) * 4)
-		}
-	}
+	filters[0] = d.interpolate(&present, 1, &d.last, d.energy)
+	filters[1] = d.interpolate(&present, 2, middle, uint32(root(energy*d.energy)>>12))
+	filters[2] = d.interpolate(&present, 3, &present, energy)
+	filters[3] = present.filter(energy)
 	d.energy, d.last = energy, present
-	return frameSize, nil
+	return filters
 }
 
-// interpolate returns the filter of a subframe and its gain.
+// filter returns the filter of a subframe that uses the spectrum without a change.
+//
+// Parameters:
+//   - energy: the energy of the subframe.
+func (s *spectrum) filter(energy uint32) subframeFilter {
+	return subframeFilter{narrow(&s.lpc), int32(s.volume * energy >> 10)}
+}
+
+// interpolate returns the filter of a subframe.
 //
 // Parameters:
 //   - present: the filter of this frame.
 //   - weight: the weight of this frame. The sum of the weights is 4.
 //   - other: the filter for a result that is not stable.
 //   - energy: the energy of the subframe.
-func (d *decoder) interpolate(present *spectrum, weight int32, other *spectrum, energy uint32) (lpc [order]int16, gain uint32) {
-	for i := range lpc {
-		lpc[i] = int16((weight*present.lpc[i] + (subframes-weight)*d.last.lpc[i]) >> 2)
+func (d *synthesizer) interpolate(present *spectrum, weight int32, other *spectrum, energy uint32) (f subframeFilter) {
+	for i := range f.lpc {
+		f.lpc[i] = int16((weight*present.lpc[i] + (subframes-weight)*d.last.lpc[i]) >> 2)
 	}
-	if reflection, ok := toReflection(&lpc); ok {
-		return lpc, volume(&reflection) * energy >> 10
+	if reflection, ok := toReflection(&f.lpc); ok {
+		f.volume = int32(volume(&reflection) * energy >> 10)
+		return f
 	}
-	return narrow(&other.lpc), other.volume * energy >> 10
+	return other.filter(energy)
+}
+
+// codes contains the values that a packet has for a subframe.
+type codes struct {
+	lag           uint32 // It selects an earlier part of the excitation. Zero if the subframe does not use it.
+	gain          uint32
+	first, second uint32 // The numbers of the vectors.
+}
+
+// repeat returns an earlier part of the excitation. If it is shorter than a subframe, its start follows it.
+//
+// Parameters:
+//   - code: the code of the lag, which is not zero.
+func (d *synthesizer) repeat(code uint32) (past [subframe]int16) {
+	lag := int(code) + shortestLag - 1
+	source := d.excitation[longestLag-lag:]
+	copy(past[min(lag, subframe):], source)
+	copy(past[:min(lag, subframe)], source)
+	return past
+}
+
+// factors returns the volumes of the three parts of the excitation, without the gain.
+//
+// Parameters:
+//   - c: the values from the packet.
+//   - past: the earlier part of the excitation. It has no effect without a lag.
+//   - volume: the volume of the subframe.
+func (c *codes) factors(past *[subframe]int16, volume int32) (factors [3]int32) {
+	if c.lag != 0 {
+		factors[0] = int32(uint32(inverseVolume(past)*volume) >> 12)
+	}
+	factors[1] = int32(firstVolumes[c.first]) * volume >> 8
+	factors[2] = int32(secondVolumes[c.second]) * volume >> 8
+	return factors
 }
 
 // synthesize makes the sound of a subframe.
 //
 // Parameters:
-//   - r: the bits.
-//   - lpc: the coefficients of the filter.
-//   - volume: the volume of the subframe.
-func (d *decoder) synthesize(r *bitio.Reader, lpc *[order]int16, volume int32) {
-	lagCode, gain := r.Bits(7), r.Bits(8)
-	first, second := r.Bits(7), r.Bits(7)
-
+//   - c: the values from the packet.
+//   - f: the filter.
+func (d *synthesizer) synthesize(c codes, f *subframeFilter) {
 	var past [subframe]int16
-	var factors [3]int32
-	if lagCode != 0 {
-		lag := int(lagCode) + subframe/2 - 1
-		source := d.excitation[longestLag-lag:]
-		copy(past[min(lag, subframe):], source)
-		copy(past[:min(lag, subframe)], source)
-		factors[0] = int32(uint32(inverseVolume(&past)*volume) >> 12)
+	if c.lag != 0 {
+		past = d.repeat(c.lag)
 	}
-	factors[1] = int32(firstVolumes[first]) * volume >> 8
-	factors[2] = int32(secondVolumes[second]) * volume >> 8
-	for i, g := range gains[gain] {
-		factors[i] = int32(uint32(int32(g)*factors[i]) >> gainShifts[gain])
+	factors := c.factors(&past, f.volume)
+	for i, g := range gains[c.gain] {
+		factors[i] = int32(uint32(int32(g)*factors[i]) >> gainShifts[c.gain])
 	}
 
 	copy(d.excitation[:], d.excitation[subframe:])
 	block := d.excitation[longestLag-subframe:]
-	a, b := &firstVectors[first], &secondVectors[second]
+	a, b := &firstVectors[c.first], &secondVectors[c.second]
 	for i := range block {
 		block[i] = int16((int32(past[i])*factors[0] + int32(a[i])*factors[1] + int32(b[i])*factors[2]) >> 12)
 	}
 	copy(d.speech[:order], d.speech[subframe:])
-	if !celp.SynthesizeInt16(d.speech[:], block, lpc[:], celp.Rounding{Add: 0xfff, Strict: true}) {
+	if !celp.SynthesizeInt16(d.speech[:], block, f.lpc[:], celp.Rounding{Add: 0xfff, Strict: true}) {
 		clear(d.speech[:])
 	}
 }

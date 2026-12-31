@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/wmadec.c in FFmpeg 9.1.
 
-// Package wma contains the decoders for Windows Media Audio.
+// Package wma contains the decoders for Windows Media Audio, and the encoders for its versions 1 and 2.
 package wma
 
 import (
@@ -49,6 +49,8 @@ const (
 	maxChannels       = 2
 	largestSuperframe = 32768 // The largest number of bytes of a frame.
 	firstExponent     = 60    // The index of the exponent 0 in the table powers.
+	firstVersion2     = 36    // The exponent before the first one in version 2.
+	smallestVersion1  = 10    // The smallest first exponent in version 1.
 )
 
 // errBlock is the error for incorrect data in a block.
@@ -431,10 +433,7 @@ func (d *decoder) readBlock(r *bitio.Reader, channels []channel, size *blockSize
 		}
 	}
 
-	scale := float32(1 / float64(block/2))
-	if d.version == 1 {
-		scale = float32(float64(scale) * math.Sqrt(float64(block/2)))
-	}
+	scale := d.scaleOf(block)
 	levelBits := gainBits(gain)
 	escape := func(r *bitio.Reader) (zeros int, level int32, err error) {
 		level = int32(r.Bits(levelBits))
@@ -525,10 +524,7 @@ func (c *channel) readNoise(r *bitio.Reader, count int) {
 //   - c: the channel.
 //   - size: the parameters for the size of the block.
 func (d *decoder) readExponents(r *bitio.Reader, c *channel, size *blockSize) error {
-	const (
-		firstVersion2 = 36
-		codeZero      = 60 // The symbol for no difference.
-	)
+	const codeZero = 60 // The symbol for no difference.
 	exponents := c.exponents[:1<<size.bits]
 	if !d.hasCodes {
 		var pairs [10]float32
@@ -546,7 +542,7 @@ func (d *decoder) readExponents(r *bitio.Reader, c *channel, size *blockSize) er
 	c.largestExponent = 0
 	for i := 0; len(exponents) > 0; i++ {
 		if i == 0 && d.version == 1 {
-			last = int(r.Bits(5)) + 10
+			last = int(r.Bits(5)) + smallestVersion1
 		} else {
 			last += int(r.VLC(aac.ScaleBook())) - codeZero
 		}

@@ -476,7 +476,7 @@ func (c *codedChannel) writeScales(w *bitio.Writer) {
 				w.Bits(9, uint32(step+noiseBias))
 				continue
 			}
-			w.Bits(int(scaleLengths[step+maxScaleStep]), scaleCodes[step+maxScaleStep])
+			WriteScale(w, step)
 		}
 	}
 }

@@ -107,6 +107,52 @@ func (f *fields) read(data []byte) bool {
 	return true
 }
 
+// write writes a frame with speech and the high rate.
+//
+// Parameters:
+//   - dst: the memory for the bytes.
+func (f *fields) write(dst []byte) []byte {
+	w := bitio.NewLittleWriter(dst)
+	w.Bits(2, 0)
+	for i := len(f.spectrumCode) - 1; i >= 0; i-- {
+		w.Bits(8, uint32(f.spectrumCode[i]))
+	}
+	for i, lag := range f.lags {
+		w.Bits(7, uint32(lag-shortestLag))
+		w.Bits(2, uint32(f.subframes[2*i+1].lagOffset))
+	}
+	for i := range f.subframes {
+		s := &f.subframes[i]
+		code := s.pitchGain*gainLevels + s.gain
+		if s.isTrain {
+			code += 1 << 11
+		}
+		w.Bits(12, uint32(code))
+	}
+	for i := range f.subframes {
+		w.Bits(1, uint32(f.subframes[i].offset))
+	}
+	w.Bits(1, 0)
+	high := uint32(0)
+	for i, base := range &positionBases {
+		high += f.subframes[i].positions >> positionBits(i) * base
+	}
+	w.Bits(13, high)
+	for i := range f.subframes {
+		w.Bits(positionBits(i), f.subframes[i].positions&(1<<positionBits(i)-1))
+	}
+	for i := range f.subframes {
+		w.Bits(pulseCounts[i], f.subframes[i].signs)
+	}
+	return w.Bytes()
+}
+
+// positionBits returns the number of low bits of the positions that are alone in the data of a frame.
+//
+// Parameters:
+//   - index: the index of the subframe.
+func positionBits(index int) int { return 14 + 2*(1-index&1) }
+
 // readPulses reads the positions and the signs of the pulses.
 //
 // Parameters:
@@ -124,13 +170,12 @@ func (f *fields) readPulses(r *bitio.LittleReader) {
 	r.Skip(1)
 	// The highest bits of the four codes are together in one number.
 	high := r.Bits(13)
-	for i, base := range [subframes]uint32{90 * 9, 90, 9, 1} {
-		size := 14 + 2*(1-i&1)
-		f.subframes[i].positions = high / base << size
+	for i, base := range &positionBases {
+		f.subframes[i].positions = high / base << positionBits(i)
 		high %= base
 	}
 	for i := range f.subframes {
-		f.subframes[i].positions += r.Bits(14 + 2*(1-i&1))
+		f.subframes[i].positions += r.Bits(positionBits(i))
 	}
 	for i := range f.subframes {
 		f.subframes[i].signs = r.Bits(pulseCounts[i])
@@ -214,7 +259,6 @@ func (s *spectrum) toFilter() {
 //   - first: the index of the first frequency.
 func (s *spectrum) polynomial(first int) (f [order/2 + 1]int32) {
 	at := func(i int) int32 { return int32(s[first+2*i]) }
-	multiply := func(a, b int32) int32 { return a>>16*b*2 + a&0xffff*b>>15 }
 	f[0] = 1 << 28
 	f[1] = (at(0) + at(1)) << 14
 	f[2] = at(0)*at(1) + 2<<28
@@ -229,3 +273,10 @@ func (s *spectrum) polynomial(first int) (f [order/2 + 1]int32) {
 	}
 	return f
 }
+
+// multiply returns a*b/32768.
+//
+// Parameters:
+//   - a: a number with 32 bits.
+//   - b: a number with 16 bits.
+func multiply(a, b int32) int32 { return a>>16*b*2 + a&0xffff*b>>15 }

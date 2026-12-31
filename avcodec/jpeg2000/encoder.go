@@ -84,12 +84,11 @@ type encoderSettings struct {
 //   - o: the options.
 func openEncoder(frames *avcodec.Parameters, o *avutil.Options) (picture.Encoding, error) {
 	const (
-		largestTile  = 1 << 30
-		mostTiles    = 1 << 16
-		lambdaScale  = 100_000_000
-		qualityScale = 118 // The option global_quality has more precision than the option q.
-		levels       = 7
-		blockBits    = 4 // The base-2 logarithm of the size of a code block.
+		largestTile = 1 << 30
+		mostTiles   = 1 << 16
+		lambdaScale = 100_000_000
+		levels      = 7
+		blockBits   = 4 // The base-2 logarithm of the size of a code block.
 	)
 	s := &encoderSettings{
 		stream: *frames, descriptor: frames.PixelFormat.Descriptor(),
@@ -105,10 +104,7 @@ func openEncoder(frames *avcodec.Parameters, o *avutil.Options) (picture.Encodin
 			"lrcp": orderLRCP, "rlcp": orderRLCP, "rpcl": orderRPCL, "pcrl": orderPCRL, "cprl": orderCPRL,
 		})),
 	}
-	quality := o.Int("global_quality", 0, math.MinInt32, math.MaxInt32)
-	if q := o.Float("q", -1, -1, math.MaxFloat32); q >= 0 {
-		quality = int(qualityScale * q)
-	}
+	quality := avcodec.ReadQuality(o)
 	s.lambda = int64(quality) * lambdaScale
 	isLossless := o.NamedInt("pred", 0, 0, 1, map[string]int{"dwt97int": 0, "dwt53": 1}) != 0
 	threads := picture.ReadThreads(o)
