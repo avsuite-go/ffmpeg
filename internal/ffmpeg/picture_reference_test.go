@@ -67,10 +67,21 @@ var pictureEncoders = map[string][]string{
 	"sgi":      {"", "-pix_fmt rgba", "-pix_fmt gray16le", "-pix_fmt rgb48be -rle 0"},
 	"tga":      {"", "-pix_fmt bgra", "-pix_fmt pal8", "-pix_fmt rgb555le -rle 0", "-pix_fmt pal8 -vf format=rgba,colorkey=red:0.3:0.5"},
 	"xface":    {"-s 48x48"},
-	"avi":      {"-c:v bmp", "-c:v bmp -pix_fmt pal8", "-c:v png", "-c:v gif", "-c:v jpeg2000 -format j2k", "-c:v tiff"},
-	"mov":      {"-c:v png", "-c:v png -pix_fmt gray", "-c:v jpeg2000 -q:v 3", "-c:v tiff -threads 3", "-c:v tiff -pix_fmt gray", "-c:v targa", "-c:v sgi", "-c:v exr"},
-	"mkv":      {"-c:v png -pix_fmt pal8", "-c:v tiff -pix_fmt yuv420p", "-c:v jpeg2000 -threads 3"},
-	"nut":      {"-c:v png -pix_fmt rgba", "-c:v png -threads 3", "-c:v targa -pix_fmt pal8", "-c:v dpx"},
+	"avi": {"-c:v bmp", "-c:v bmp -pix_fmt pal8", "-c:v png", "-c:v gif", "-c:v jpeg2000 -format j2k", "-c:v tiff",
+		"-c:v huffyuv", "-c:v huffyuv -pix_fmt rgb24 -pred plane", "-c:v ffvhuff -pred median -flags +ilme", "-c:v ffvhuff -pix_fmt yuv444p10 -context 1",
+		"-c:v utvideo", "-c:v utvideo -pix_fmt gbrap -pred median -slices 9", "-c:v utvideo -pix_fmt yuv422p -vf setparams=colorspace=bt709",
+		"-c:v magicyuv", "-c:v magicyuv -pix_fmt yuva444p -pred gradient -slices 4", "-c:v v210", "-c:v r210", "-c:v y41p -s 352x200",
+		"-c:v dvvideo -dct int -r 25 -s 720x576 -pix_fmt yuv420p -aspect 16:9",
+	},
+	"mov": {"-c:v png", "-c:v png -pix_fmt gray", "-c:v jpeg2000 -q:v 3", "-c:v tiff -threads 3", "-c:v tiff -pix_fmt gray", "-c:v targa", "-c:v sgi", "-c:v exr",
+		"-c:v qtrle", "-c:v qtrle -pix_fmt argb -g 2", "-c:v qtrle -pix_fmt gray -s 352x200", "-c:v v210", "-c:v r10k", "-c:v avrp", "-c:v yuv4",
+		"-c:v avui -strict experimental -s 720x486", "-c:v dvvideo -dct int -r 30000/1001 -s 720x480 -pix_fmt yuv411p",
+		"-c:v dvvideo -dct int -r 25 -s 1440x1080 -pix_fmt yuv422p -flags +ildct -vf setfield=tff",
+	},
+	"mkv": {"-c:v png -pix_fmt pal8", "-c:v tiff -pix_fmt yuv420p", "-c:v jpeg2000 -threads 3", "-c:v ffvhuff", "-c:v utvideo -pred none", "-c:v v210"},
+	"nut": {"-c:v png -pix_fmt rgba", "-c:v png -threads 3", "-c:v targa -pix_fmt pal8", "-c:v dpx", "-c:v magicyuv -pred median"},
+	"dv":  {"-dct int -r 25 -s 720x576 -pix_fmt yuv420p", "-dct int -r 60000/1001 -s 960x720 -pix_fmt yuv422p -threads 1"},
+	"jls": {"", "-pix_fmt gray", "-pix_fmt gray16le -pred plane"},
 }
 
 // TestPictureEncodersAgainstFFmpeg compares the files from the encoders for pictures.
@@ -82,7 +93,7 @@ func TestPictureEncodersAgainstFFmpeg(t *testing.T) {
 				if reftest.RoundsHalfFloats() && (extension == "phm" || strings.Contains(options, "-format half")) {
 					continue
 				}
-				if !slices.Contains([]string{"apng", "gif", "fits", "avi", "mov", "mkv", "nut"}, extension) {
+				if !slices.Contains([]string{"apng", "gif", "fits", "avi", "mov", "mkv", "nut", "dv"}, extension) {
 					options += " -update 1 -frames:v 1"
 				}
 				out := "out." + extension

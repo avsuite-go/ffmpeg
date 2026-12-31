@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	github.com/avsuite-go/ffmpeg v0.0.0
 	github.com/avsuite-go/kernels/base v0.0.0-20261227120216-6857dbf13264
-	github.com/avsuite-go/kernels/ffmpeg v0.0.0-20261227120638-4cc9538e51c7
+	github.com/avsuite-go/kernels/ffmpeg v0.0.0-20261231142618-b02b27ea3b8d
 )
 
 require (

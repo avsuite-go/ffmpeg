@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/utvideodec.c in FFmpeg 9.1.
 
-// Package utvideo contains the decoder for Ut Video, a lossless video codec.
+// Package utvideo contains the decoder and the encoder for Ut Video, a lossless video codec.
 package utvideo
 
 import (
@@ -128,21 +128,33 @@ func openDecoder(stream *avcodec.Parameters, options *avutil.Options) (picture.R
 		return nil, picture.Invalid("size of the extradata")
 	}
 
-	d.components = make([]component, info.Planes())
-	for i := range d.components {
-		c := &d.components[i]
-		*c = component{plane: i, width: stream.Width, height: stream.Height, step: 1, unit: 1}
-		if d.isInterlaced {
+	d.components = newComponents(v.format, stream.Width, stream.Height, d.isInterlaced)
+	return d, nil
+}
+
+// newComponents returns the sizes of the planes.
+//
+// Parameters:
+//   - format: the pixel format.
+//   - width, height: the size of the picture.
+//   - isInterlaced: true if the prediction of a row uses only the rows of the same field.
+func newComponents(format avutil.PixelFormat, width, height int, isInterlaced bool) []component {
+	info := format.Descriptor()
+	components := make([]component, info.Planes())
+	for i := range components {
+		c := &components[i]
+		*c = component{plane: i, width: width, height: height, step: 1, unit: 1}
+		if isInterlaced {
 			c.step, c.unit = 2, 2
 		}
 		if info.IsYUV() && i > 0 {
 			c.width >>= info.ChromaShiftX
 			c.height >>= info.ChromaShiftY
-		} else if v.format == avutil.PixelFormatYUV420P {
+		} else if format == avutil.PixelFormatYUV420P {
 			c.unit *= 2 // A slice of the luma has two rows for each row of the chroma.
 		}
 	}
-	return d, nil
+	return components
 }
 
 // ReadPicture implements [picture.Reader].

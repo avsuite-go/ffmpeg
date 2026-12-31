@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 // randomRow returns samples with a limited number of bits.
@@ -70,6 +71,92 @@ func TestRows(t *testing.T) {
 	testRows[uint8](t, 0xff)
 	for _, bits := range []int{9, 10, 12, 14, 16} {
 		testRows(t, uint16(1)<<bits-1)
+	}
+}
+
+// testSubtractions makes sure that the additions restore the rows, and compares the versions of the median.
+//
+// Parameters:
+//   - t: the test.
+//   - mask: the bits that a sample can have.
+//   - medians: the versions.
+func testSubtractions[T Sample](t *testing.T, mask T, medians *kernel.Table[func(dst, above, src []T, mask T)]) {
+	r := rand.New(rand.NewPCG(3, uint64(mask)))
+	for count := range 80 {
+		src, above, diffs, got := randomRow(r, count, mask), randomRow(r, count, mask), make([]T, count), make([]T, count)
+		check := func(name string) {
+			t.Helper()
+			if !slices.Equal(got, src) {
+				t.Fatalf("%s with %d samples and the mask %#x: got %d, want %d", name, count, mask, got, src)
+			}
+		}
+		SubtractLeft(diffs, src, 5&mask, mask)
+		AddLeft(got, diffs, 5&mask, mask)
+		check("SubtractLeft")
+
+		SubtractRow(diffs, src, above, mask)
+		copy(got, diffs)
+		AddRow(got, above, mask)
+		check("SubtractRow")
+
+		SubtractGradient(diffs, above, src, 0, mask)
+		AddGradient(got, above, diffs, 0, mask)
+		check("SubtractGradient")
+
+		SubtractMedian(diffs, above, src, &Neighbors[T]{Left: 7 & mask, Corner: 9 & mask}, mask)
+		AddMedian(got, above, diffs, &Neighbors[T]{Left: 7 & mask, Corner: 9 & mask}, mask, int(mask))
+		check("SubtractMedian")
+
+		if count == 0 {
+			continue
+		}
+		want := make([]T, count)
+		subtractMedianPlain(want[1:], above, src, mask)
+		for name, median := range medians.All() {
+			clear(diffs)
+			if median(diffs[1:], above, src, mask); !slices.Equal(diffs, want) {
+				t.Fatalf("the version %s with %d samples and the mask %#x: got %d, want %d", name, count, mask, diffs, want)
+			}
+		}
+	}
+}
+
+// TestSubtractions examines the subtractions for all sizes of a sample.
+func TestSubtractions(t *testing.T) {
+	testSubtractions(t, uint8(0xff), medianBytes)
+	for _, bits := range []int{9, 10, 12, 14, 16} {
+		testSubtractions(t, uint16(1)<<bits-1, medianNumbers)
+	}
+}
+
+// TestWords makes codes for symbols with different frequencies, and decodes them.
+func TestWords(t *testing.T) {
+	r := rand.New(rand.NewPCG(4, 4))
+	for _, descending := range []bool{false, true} {
+		row := make([]uint8, 5000)
+		for i := range row {
+			row[i] = uint8(r.IntN(1 + r.IntN(200))) // Small values are more frequent.
+		}
+		counts := make([]uint64, 256)
+		Count(counts, row)
+		lengths := CodeLengths(counts, false)
+		words, err := NewWords(lengths, descending)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var w bitio.Writer
+		WriteRow(&w, words, row)
+		if size := words.Size(counts); size != uint64(w.Len()) {
+			t.Errorf("the size is %d bits, not %d", w.Len(), size)
+		}
+		codes, err := NewCodes(lengths, descending)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reader, got := bitio.NewReader(append(w.Bytes(), make([]byte, 8)...)), make([]uint8, len(row))
+		if !NewTable[uint8](codes).ReadRow(&reader, got, 0) || !slices.Equal(got, row) {
+			t.Errorf("the decoder does not give the symbols (descending: %t)", descending)
+		}
 	}
 }
 
@@ -221,6 +308,11 @@ func BenchmarkRows(b *testing.B) {
 		"row":      func() { AddRow(dst, above, mask) },
 		"gradient": func() { AddGradient(dst, above, diffs, 0, mask) },
 		"median":   func() { AddMedian(dst, above, diffs, &Neighbors[uint8]{}, mask, mask) },
+
+		"subtract left":     func() { SubtractLeft(dst, diffs, 0, mask) },
+		"subtract row":      func() { SubtractRow(dst, diffs, above, mask) },
+		"subtract gradient": func() { SubtractGradient(dst, above, diffs, 0, mask) },
+		"subtract median":   func() { SubtractMedian(dst, above, diffs, &Neighbors[uint8]{}, mask) },
 	} {
 		b.Run(name, func(b *testing.B) {
 			b.SetBytes(int64(len(dst)))

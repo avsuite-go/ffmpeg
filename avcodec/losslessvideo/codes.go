@@ -37,6 +37,15 @@ var errCodes = errors.New("lossless: the lengths of the Huffman codes are not co
 //   - lengths: the number of bits for each symbol, from 0 to 32. Zero means that there is no code.
 //   - descending: true if, for codes with the same length, the largest symbol has the smallest value.
 func NewCodes(lengths []uint8, descending bool) (*bitio.VLC, error) {
+	codes, err := assignCodes(lengths, descending)
+	if err != nil {
+		return nil, err
+	}
+	return bitio.NewVLC(tableBits, codes)
+}
+
+// assignCodes makes the codes from their lengths. The parameters are the same as for [NewCodes].
+func assignCodes(lengths []uint8, descending bool) ([]bitio.Code, error) {
 	const longest = 32
 	var starts [longest + 2]int // The position of the first symbol for each length.
 	for _, n := range lengths {
@@ -71,7 +80,7 @@ func NewCodes(lengths []uint8, descending bool) (*bitio.VLC, error) {
 		c.Bits = uint32(next >> (longest - c.Length))
 		next += step
 	}
-	return bitio.NewVLC(tableBits, codes)
+	return codes, nil
 }
 
 // group has the symbols of the codes that are complete in the bits of an index.

@@ -21,6 +21,7 @@ package mpegenc
 import (
 	"math/bits"
 
+	"github.com/avsuite-go/ffmpeg/avcodec/pixeldiff"
 	"github.com/avsuite-go/kernels/base/kernel"
 	"github.com/avsuite-go/kernels/ffmpeg/blocks"
 )
@@ -98,7 +99,7 @@ func init() {
 		}},
 		compareSATD: {
 			difference: squares(func(_ *slice, a, b []byte, stride int) int { return hadamard.Best(a, b, stride) }),
-			single:     squares(func(_ *slice, a, _ []byte, stride int) int { return hadamardSingle(a, stride) }),
+			single:     squares(func(_ *slice, a, _ []byte, stride int) int { return pixeldiff.HadamardSingle(a, stride) }),
 		},
 		compareDCT:       {difference: squares((*slice).compareTransform)},
 		comparePSNR:      {difference: squares((*slice).compareQuantizer)},
@@ -117,10 +118,10 @@ func init() {
 func noDifference(*slice, []byte, []byte, int, int) int { return 0 }
 
 // absolute returns the absolute value.
-func absolute(v int) int { return max(v, -v) }
+func absolute(v int) int { return pixeldiff.Absolute(v) }
 
 // square returns the square.
-func square(v int) int { return v * v }
+func square(v int) int { return pixeldiff.Square(v) }
 
 // squares makes the functions of a method that compares squares with eight rows.
 //
@@ -277,14 +278,13 @@ func newNoiseSSE(width int) compareFunc {
 func rowDifferences(f func(int) int, single bool) (functions [blocks.Sizes]compareFunc) {
 	for i, width := range []int{16, 8} {
 		functions[i] = func(_ *slice, a, b []byte, stride, height int) int {
+			if single {
+				return pixeldiff.Rows(f, a, stride, width, height)
+			}
 			sum := 0
 			for y := range height - 1 {
 				for x := y * stride; x < y*stride+width; x++ {
-					d := int(a[x]) - int(a[x+stride])
-					if !single {
-						d -= int(b[x]) - int(b[x+stride])
-					}
-					sum += f(d)
+					sum += f(int(a[x]) - int(a[x+stride]) - int(b[x]) + int(b[x+stride]))
 				}
 			}
 			return sum
@@ -306,62 +306,8 @@ func hadamardDifference(a, b []byte, stride int) int {
 			row[x] = int32(q[x]) - int32(p[x])
 		}
 	}
-	sum, _ := sumHadamard(&v)
+	sum, _ := pixeldiff.SumHadamard(&v)
 	return sum
-}
-
-// hadamardSingle adds the absolute coefficients of a square, but not the mean value.
-//
-// Parameters:
-//   - a: the square.
-//   - stride: the distance between two rows.
-func hadamardSingle(a []byte, stride int) int {
-	var v [64]int32
-	for y := range 8 {
-		row, p := v[y*8:][:8], a[y*stride:][:8]
-		for x := range row {
-			row[x] = int32(p[x])
-		}
-	}
-	sum, mean := sumHadamard(&v)
-	return sum - absolute(mean)
-}
-
-// sumHadamard does a Hadamard transform.
-//
-// Parameters:
-//   - v: the values. The function changes them.
-//
-// It returns the sum of the absolute coefficients, and the first coefficient.
-func sumHadamard(v *[64]int32) (sum, first int) {
-	for y := range 8 {
-		butterflies(v[y*8:][:8], 1)
-	}
-	total := int32(0)
-	for x := range 8 {
-		butterflies(v[x:], 8)
-		for y := range 8 {
-			total += max(v[y*8+x], -v[y*8+x])
-		}
-	}
-	return int(total), int(v[0])
-}
-
-// butterflies does a Hadamard transform for one row or column. The order of the results is not important.
-//
-// Parameters:
-//   - v: the values.
-//   - step: the distance between two values.
-func butterflies(v []int32, step int) {
-	_ = v[7*step]
-	a0, a1 := v[0]+v[step], v[0]-v[step]
-	a2, a3 := v[2*step]+v[3*step], v[2*step]-v[3*step]
-	a4, a5 := v[4*step]+v[5*step], v[4*step]-v[5*step]
-	a6, a7 := v[6*step]+v[7*step], v[6*step]-v[7*step]
-	b0, b2, b1, b3 := a0+a2, a0-a2, a1+a3, a1-a3
-	b4, b6, b5, b7 := a4+a6, a4-a6, a5+a7, a5-a7
-	v[0], v[4*step], v[step], v[5*step] = b0+b4, b0-b4, b1+b5, b1-b5
-	v[2*step], v[6*step], v[3*step], v[7*step] = b2+b6, b2-b6, b3+b7, b3-b7
 }
 
 // sumPixels adds the pixels of a macroblock.

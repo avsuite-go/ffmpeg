@@ -133,6 +133,9 @@ func OpenEncoder(d *EncoderDescriptor, frames *Parameters, base avutil.Rational,
 	if d.Type == Video {
 		complete := *frames
 		complete.TimeBase = base
+		if complete.Width > 0 && complete.Height > 0 && avutil.CheckAspect(complete.Width, complete.Height, complete.SampleAspect) != nil {
+			complete.SampleAspect = avutil.Rational{Num: 0, Den: 1} // The shape of the pixels is impossible, thus it is not known.
+		}
 		frames = &complete
 	}
 	compliance := options.Compliance()

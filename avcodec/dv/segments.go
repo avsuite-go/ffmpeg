@@ -37,6 +37,17 @@ const lastRow1080 = 134
 // position is a position in a picture, in units of 8 pixels.
 type position struct{ x, y int }
 
+// inSecondHalf returns the position for a frame with the second half of the channels. Only pictures with 720 rows have such frames.
+// There, the macroblocks have different rows.
+func (p position) inSecondHalf() position {
+	if p.y > 17 {
+		p.y -= 18
+	} else {
+		p.y += 72
+	}
+	return p
+}
+
 // segments returns all video segments of a frame.
 func (p *Profile) segments() (list []segment) {
 	const (
