@@ -87,7 +87,7 @@ func (t *tree) findEdges(x, y, size int) {
 		}
 	}
 	all := t.picture.motion
-	if all[at].lists == 0 {
+	if all[at].lists == 0 || t.partition == partWhole {
 		return
 	}
 	for row := 0; row < count; row++ {

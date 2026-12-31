@@ -44,6 +44,7 @@ func init() {
 var byteVectors = func() kernels[uint8] {
 	bytes := plainKernels[uint8]()
 	bytes.addResidual, bytes.fillPlane = addResidualBytesAVX2, fillPlaneAVX2[uint8]
+	bytes.deblockLuma = deblockLumaAVX2[uint8]
 	return bytes
 }()
 
@@ -51,6 +52,7 @@ var byteVectors = func() kernels[uint8] {
 var wordVectors = func() kernels[uint16] {
 	words := plainKernels[uint16]()
 	words.addResidual, words.fillPlane = addResidualWordsAVX2, fillPlaneAVX2[uint16]
+	words.deblockLuma = deblockLumaAVX2[uint16]
 	return words
 }()
 

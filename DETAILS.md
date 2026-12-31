@@ -87,7 +87,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/h264` | The decoder for H.264 also has the profiles with 10 bits, 4:2:2 and 4:4:4, and fields. [The H.264 decoder](#the-h264-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/hevc` | The decoder for HEVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The HEVC decoder](#the-hevc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/vvc` | The decoder for VVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The VVC decoder](#the-vvc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
-| `avcodec/cabac` | The arithmetic decoder of HEVC |
+| `avcodec/cabac` | The arithmetic decoder of H.264 and HEVC. On amd64, it has assembly for the symbols, the flags and the levels of the coefficients |
 | `avcodec/vp3` | The decoders for VP3, VP4 and Theora, and the parser for these codecs and VP6 |
 | `avcodec/vp6` | The decoders for VP5 and VP6, also with an alpha channel. The interface `version` contains the steps that are different for each format |
 | `avcodec/vp8` | The decoders for VP7 and VP8. The interface `version` contains the steps that are different for each format |
@@ -546,7 +546,9 @@ The type `decoder` divides a packet into units and controls the pictures. The ty
 | `kernels.go`, `intra.go`, `inter.go`, `transform.go` | Make the samples. The type `samplePainter` is generic, with one version for 8 bits and one for more bits |
 | `filter.go` | Filters the edges of the blocks, and adds the sample offsets |
 
-The files `*_vector.go` have the vector code. The option `threads` sets the number of pictures that the decoder decodes at the same time. A picture waits for the necessary rows of its reference pictures. The number of threads does not change the output.
+The files `*_vector.go` have the vector code. On amd64, `transform_asm_amd64.s` has the transforms with 8, 16 and 32 rows. The painter asks the processor to load the reference samples for all planes of a block, and those at the right side of the block, before it calculates the first plane.
+
+The option `threads` sets the number of pictures that the decoder decodes at the same time. A picture waits for the necessary rows of its reference pictures. The number of threads does not change the output.
 
 ### The VVC decoder
 

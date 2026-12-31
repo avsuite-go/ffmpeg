@@ -20,7 +20,10 @@
 
 package hevc
 
-import "github.com/avsuite-go/kernels/ffmpeg/h26x"
+import (
+	"github.com/avsuite-go/ffmpeg/internal/prefetch"
+	"github.com/avsuite-go/kernels/ffmpeg/h26x"
+)
 
 // partStride is the distance between two rows of a predicted block before the last calculation.
 const partStride = 64
@@ -81,9 +84,29 @@ func (p *samplePainter[P]) paintInter(t *tree, b *predictionBlock, m *motion) {
 		// Blocks above the picture use its first row.
 		r.rows.Wait(min(max(b.y+b.height+int(m.vectors[list].y>>2)+h26x.MarginAfter<<t.shiftY[1], 1), t.height))
 		references[list] = r
+		p.request(t, b, m.vectors[list], r)
 	}
 	for plane := range t.planes {
 		p.predictPlane(t, plane, b, m, &references)
+	}
+}
+
+// request asks the processor to load the samples of another picture for all planes of a block, and also those at their right side. The
+// loads for the last planes then occur during the prediction of the first plane. The subsequent block frequently has almost the same
+// motion, thus it uses the samples at the right side. Refer to package prefetch.
+//
+// Parameters:
+//   - t: the state of the picture.
+//   - b: the block.
+//   - v: the vector.
+//   - r: the other picture.
+func (p *samplePainter[P]) request(t *tree, b *predictionBlock, v vector, r *picture) {
+	for plane, pix := range samplesOf[P](&r.samples)[:t.planes] {
+		shiftX, shiftY := t.shiftX[plane], t.shiftY[plane]
+		x, y := b.x>>shiftX+int(v.x)>>(2+shiftX), b.y>>shiftY+int(v.y)>>(2+shiftY)
+		at, rows := y*r.strides[plane]+x, b.height>>shiftY
+		prefetch.Rows(pix, at, r.strides[plane], rows)
+		prefetch.Rows(pix, at+b.width>>shiftX, r.strides[plane], rows)
 	}
 }
 
@@ -162,16 +185,24 @@ func (p *samplePainter[P]) locate(t *tree, plane int, b *predictionBlock, v vect
 	if partY != 0 {
 		filterY = &filters[partY]
 	}
-	x := b.x>>shiftX + int(v.x)>>(2+shiftX) - h26x.MarginBefore
-	y := b.y>>shiftY + int(v.y)>>(2+shiftY) - h26x.MarginBefore
-	columns, rows := b.width>>shiftX+h26x.MarginBefore+h26x.MarginAfter, b.height>>shiftY+h26x.MarginBefore+h26x.MarginAfter
+	// The position and the size are those of the samples that the filters use. The output has all margins, but only a filter uses them.
+	x, y := b.x>>shiftX+int(v.x)>>(2+shiftX), b.y>>shiftY+int(v.y)>>(2+shiftY)
+	columns, rows := b.width>>shiftX, b.height>>shiftY
+	marginX, marginY := h26x.MarginBefore, h26x.MarginBefore // The parts of the margins that no filter uses.
+	if filterX != nil {
+		x, columns, marginX = x-h26x.MarginBefore, columns+h26x.MarginBefore+h26x.MarginAfter, 0
+	}
+	if filterY != nil {
+		y, rows, marginY = y-h26x.MarginBefore, rows+h26x.MarginBefore+h26x.MarginAfter, 0
+	}
 	width, height := t.planeSize(plane)
 	pix, stride := samplesOf[P](&r.samples)[plane], r.strides[plane]
-	if x >= 0 && y >= 0 && x+columns <= width && y+rows <= height {
-		return area[P]{pix[y*stride+x:], stride}, filterX, filterY
+	start := (y-marginY)*stride + x - marginX
+	if x >= 0 && y >= 0 && x+columns <= width && y+rows <= height && start >= 0 {
+		return area[P]{pix[start:], stride}, filterX, filterY
 	}
 	src = area[P]{p.outside[:], mostSource}
-	copyOutside(src, area[P]{pix, stride}, x, y, columns, rows, width, height)
+	copyOutside(area[P]{src.pix[marginY*mostSource+marginX:], mostSource}, area[P]{pix, stride}, x, y, columns, rows, width, height)
 	return src, filterX, filterY
 }
 
