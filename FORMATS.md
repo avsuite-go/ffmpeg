@@ -48,7 +48,7 @@ The program also reads the sound of many games, telephones, dictation machines a
 
 ## Pictures
 
-The program reads JPEG, JPEG 2000, PNG, GIF, BMP, TIFF, WebP, OpenEXR, DPX, HDR, DDS, FITS, Photoshop (PSD), Amiga (IFF) and DNG pictures. It reads one picture or a numbered sequence. It writes JPEG, JPEG 2000, PNG, GIF, BMP, TIFF, OpenEXR, DPX, HDR, FITS, Targa and QOI pictures, and animations in PNG and GIF files.
+The program reads JPEG, JPEG 2000, PNG, GIF, BMP, TIFF, WebP, JPEG XL, OpenEXR, DPX, HDR, DDS, FITS, Photoshop (PSD), Amiga (IFF) and DNG pictures. It reads one picture or a numbered sequence. It writes JPEG, JPEG 2000, PNG, GIF, BMP, TIFF, WebP, JPEG XL, OpenEXR, DPX, HDR, FITS, Targa and QOI pictures, and animations in PNG, GIF, WebP and JPEG XL files.
 
 To change pictures, use [PictureMagic](https://github.com/avsuite-go/picturemagic).
 

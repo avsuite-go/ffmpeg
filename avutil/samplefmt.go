@@ -33,6 +33,7 @@ const (
 	SampleFloat
 	SampleDouble
 	SampleS64
+	SampleDSD // Bytes with 8 bits of Direct Stream Digital audio. The most significant bit is the first one.
 
 	planar // The first value of the planar formats.
 	SampleU8Planar
@@ -49,7 +50,7 @@ var sampleFormats = [...]struct {
 	size int
 }{
 	SampleU8: {"u8", 1}, SampleS16: {"s16", 2}, SampleS32: {"s32", 4},
-	SampleFloat: {"flt", 4}, SampleDouble: {"dbl", 8}, SampleS64: {"s64", 8},
+	SampleFloat: {"flt", 4}, SampleDouble: {"dbl", 8}, SampleS64: {"s64", 8}, SampleDSD: {"dsd", 1},
 	SampleU8Planar: {"u8p", 1}, SampleS16Planar: {"s16p", 2}, SampleS32Planar: {"s32p", 4},
 	SampleFloatPlanar: {"fltp", 4}, SampleDoublePlanar: {"dblp", 8}, SampleS64Planar: {"s64p", 8},
 }
@@ -116,7 +117,7 @@ func SampleFormats() []SampleFormat {
 	return []SampleFormat{
 		SampleU8, SampleS16, SampleS32, SampleFloat, SampleDouble,
 		SampleU8Planar, SampleS16Planar, SampleS32Planar, SampleFloatPlanar, SampleDoublePlanar,
-		SampleS64, SampleS64Planar,
+		SampleS64, SampleS64Planar, SampleDSD,
 	}
 }
 
@@ -125,11 +126,14 @@ func SampleFormats() []SampleFormat {
 // Parameters:
 //   - samples: the memory.
 func (f SampleFormat) Silence(samples []byte) {
-	if f.Packed() != SampleU8 {
-		clear(samples)
-		return
+	var value byte
+	switch f.Packed() {
+	case SampleU8:
+		value = 0x80
+	case SampleDSD:
+		value = 0x69 // Equal numbers of zeros and ones.
 	}
 	for i := range samples {
-		samples[i] = 0x80
+		samples[i] = value
 	}
 }
