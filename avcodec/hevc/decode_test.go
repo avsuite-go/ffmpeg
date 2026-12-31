@@ -75,38 +75,7 @@ func TestDecodeRecord(t *testing.T) {
 }
 
 // TestThreads makes sure that the number of threads does not have an effect on the frames.
-func TestThreads(t *testing.T) {
-	stream := load(t, "main.hevc")
-	var want []byte
-	codectest.DecodeVideo(t, avcodec.HEVC, stream, func(f *avutil.Frame) error {
-		want = codectest.AppendImage(want, f)
-		return ignore(f)
-	})
-	descriptor, err := avcodec.FindDecoder(avcodec.HEVC)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, threads := range []string{"1", "2", "7"} {
-		options := avutil.NewOptions(map[string]string{"threads": threads})
-		decoder, err := descriptor.New(&avcodec.Parameters{ID: avcodec.HEVC}, options)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var got []byte
-		add := func(f *avutil.Frame) error {
-			got = codectest.AppendImage(got, f)
-			return ignore(f)
-		}
-		for _, p := range append(codectest.Parse(t, avcodec.HEVC, stream, len(stream)), nil) {
-			if err := decoder.Decode(&avcodec.Packet{Data: p}, add); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if avcodec.Close(decoder); !bytes.Equal(got, want) {
-			t.Errorf("%s threads: the frames are different", threads)
-		}
-	}
-}
+func TestThreads(t *testing.T) { codectest.CheckThreads(t, avcodec.HEVC, load(t, "main.hevc")) }
 
 // TestDiscard makes sure that the decoder obeys the property Discard.
 func TestDiscard(t *testing.T) { codectest.CheckDiscard(t, avcodec.HEVC, load(t, "main.hevc")) }

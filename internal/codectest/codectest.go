@@ -82,6 +82,20 @@ func OpenEncoder(tb testing.TB, name string, format *avcodec.Parameters, options
 	return encode, packets
 }
 
+// packetMemory has the data of one packet at a time. A program also uses the memory of a packet again for the subsequent packets. Thus
+// a decoder that reads the data after the end of its method Decode makes incorrect frames in the tests.
+type packetMemory []byte
+
+// hold replaces the data of the last packet, and returns the copy.
+//
+// Parameters:
+//   - data: the data of the new packet.
+func (m *packetMemory) hold(data []byte) []byte {
+	clear(*m)
+	*m = append((*m)[:0], data...)
+	return (*m)[:len(data):len(data)]
+}
+
 // Decode gives packets to the decoder of a stream. It returns the samples of each plane.
 //
 // Parameters:
@@ -109,11 +123,14 @@ func Decode(tb testing.TB, stream *avcodec.Parameters, packets []avcodec.Packet)
 		}
 		return nil
 	}
-	for i := range packets {
-		if err := decoder.Decode(&packets[i], join); err != nil {
+	var memory packetMemory
+	for _, packet := range packets {
+		packet.Data = memory.hold(packet.Data)
+		if err := decoder.Decode(&packet, join); err != nil {
 			tb.Fatal(err)
 		}
 	}
+	clear(memory)
 	if err := decoder.Decode(nil, join); err != nil {
 		tb.Fatal(err)
 	}
