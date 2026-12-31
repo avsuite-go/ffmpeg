@@ -7,6 +7,7 @@
 
 //go:build !purego
 
+#include "funcdata.h"
 #include "textflag.h"
 
 DATA words32768<>+0(SB)/8, $0x8000800080008000
@@ -123,6 +124,7 @@ GLOBL words32768<>(SB), RODATA|NOPTR, $8
 
 // func symbolAsm(r *symbolReader, list *uint16, last int) int
 TEXT ·symbolAsm(SB), 0, $56-32
+	NO_LOCAL_POINTERS // The garbage collector needs this mark, because the function calls Go.
 	MOVQ  r+0(FP), DI
 	MOVQ  list+8(FP), SI
 	MOVQ  last+16(FP), BX
@@ -181,6 +183,7 @@ end:
 
 // func largeTokenAsm(r *symbolReader, list *[4]uint16) int
 TEXT ·largeTokenAsm(SB), 0, $56-24
+	NO_LOCAL_POINTERS // The garbage collector needs this mark, because the function calls Go.
 	MOVQ r+0(FP), DI
 	MOVQ list+8(FP), SI
 	LOADREADER
@@ -232,6 +235,7 @@ end: // Go puts the last bytes in the window.
 
 // func adaptiveBitAsm(r *symbolReader, list *[2]uint16) bool
 TEXT ·adaptiveBitAsm(SB), 0, $8-17
+	NO_LOCAL_POINTERS // The garbage collector needs this mark, because the function calls Go.
 	MOVQ    r+0(FP), DI
 	MOVQ    list+8(FP), SI
 	LOADREADER
