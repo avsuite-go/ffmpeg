@@ -114,7 +114,8 @@ func newConnection(s *socket, o *options, r settings) *connection {
 	if o.isFile {
 		c.sender.pace = newSearchedSpeed(o, r.first)
 	} else {
-		c.sender.pace = newConstantSpeed(o)
+		const probes = 5 // The number of times that the program can send the last packet again before its time.
+		c.sender.pace, c.sender.probe = newConstantSpeed(o), r.peerLatency/probes
 		if o.dropsLate && o.dropDelay >= 0 {
 			const least, more = time.Second, 20 * time.Millisecond
 			c.sender.patience = max(r.peerLatency*5/4+o.dropDelay, least) + more
@@ -363,9 +364,7 @@ func (c *connection) acceptAcknowledgement(h *header, contents []byte, now time.
 		if a.trip > 0 && c.leastTrip == 0 {
 			c.trip, c.change = a.trip, a.change // This program does not measure the round trip, because it only sends.
 		}
-		const memory = 8
-		c.speed = average(c.speed, a.speed, memory)
-		c.capacity = average(c.capacity, a.capacity, memory)
+		c.path.report(a.speed, a.capacity)
 		c.command(typeAckAck, 0, h.info, make([]byte, 4), now)
 	}
 	s.pace.onConfirm(&c.path, a.number, now)

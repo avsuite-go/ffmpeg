@@ -16,10 +16,13 @@
 
 // Ported to Go from libavcodec/jpeg2000dec.c in FFmpeg 9.1.
 
-// Package jpeg2000 has the decoder for JPEG 2000, which also reads the fast code blocks of part 15 of the standard (HTJ2K).
+// Package jpeg2000 has the decoder and the encoder for JPEG 2000. The decoder also reads the fast code blocks of part 15 of the standard (HTJ2K).
 //
 // The decoder first reads all marker segments and the sizes of all code blocks. Then it decodes the code blocks at the same time,
 // because they are independent. The last steps are the inverse wavelet transform and the color transform.
+//
+// The encoder does the wavelet transform and compresses the code blocks. Then it selects the coding passes for each layer, and writes the
+// packets.
 package jpeg2000
 
 import (

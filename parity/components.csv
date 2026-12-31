@@ -655,7 +655,7 @@ encoder,avrp,core,yes,todo,,libavcodec/r210enc.c,
 encoder,avui,core,yes,todo,,libavcodec/avuienc.c,
 encoder,bitpacked,core,yes,todo,,libavcodec/bitpacked_enc.c,
 encoder,bmp,core,yes,todo,,libavcodec/bmpenc.c,
-encoder,cfhd,core,yes,todo,,libavcodec/cfhdenc.c libavcodec/cfhddata.c libavcodec/cfhdencdsp.c,
+encoder,cfhd,core,yes,done,avcodec/cineform,libavcodec/cfhdenc.c libavcodec/cfhddata.c libavcodec/cfhdencdsp.c,
 encoder,cinepak,core,yes,todo,,libavcodec/cinepakenc.c libavcodec/elbg.c,
 encoder,cljr,core,yes,todo,,libavcodec/cljrenc.c,
 encoder,comfortnoise,core,yes,todo,,libavcodec/cngenc.c,lpc
@@ -712,7 +712,7 @@ encoder,hevc_videotoolbox,gpu,no,todo,,libavcodec/videotoolboxenc.c,pthreads ats
 encoder,hevc_vulkan,gpu,no,in_progress,gpu/vulkan/vulkancodec,libavcodec/vulkan_encode.c libavcodec/vulkan_encode_h265.c libavcodec/hw_base_encode.c libavcodec/hw_base_encode_h265.c libavcodec/h265_profile_level.c libavcodec/h2645data.c,atsc_a53 cbs_h265 vulkan_encode
 encoder,huffyuv,core,yes,todo,,libavcodec/huffyuv.c libavcodec/huffyuvenc.c,bswapdsp huffman huffyuvencdsp llvidencdsp
 encoder,ilbc_at,gpu,no,todo,,libavcodec/audiotoolboxenc.c,audiotoolbox audio_frame_queue
-encoder,jpeg2000,core,yes,todo,,libavcodec/j2kenc.c libavcodec/mqcenc.c libavcodec/mqc.c libavcodec/jpeg2000.c libavcodec/jpeg2000dwt.c,
+encoder,jpeg2000,core,yes,done,avcodec/jpeg2000,libavcodec/j2kenc.c libavcodec/mqcenc.c libavcodec/mqc.c libavcodec/jpeg2000.c libavcodec/jpeg2000dwt.c,
 encoder,jpegls,core,yes,todo,,libavcodec/jpeglsenc.c libavcodec/jpegls.c,
 encoder,libaom_av1,wrappers,no,todo,,libavcodec/libaomenc.c libavcodec/libaom.c,libaom extract_extradata_bsf dovi_rpuenc
 encoder,libastcenc,wrappers,no,todo,,libavcodec/libastcenc.c,libastcenc
@@ -849,7 +849,7 @@ encoder,sunrast,core,yes,todo,,libavcodec/sunrastenc.c,
 encoder,svq1,core,yes,todo,,libavcodec/svq1enc.c libavcodec/svq1.c libavcodec/h263data.c libavcodec/h263.c libavcodec/ituh263enc.c libavcodec/motion_est.c,hpeldsp me_cmp mpegvideoencdsp
 encoder,targa,core,yes,todo,,libavcodec/targaenc.c libavcodec/rle.c,
 encoder,text,core,yes,done,avcodec/textsub,libavcodec/srtenc.c libavcodec/ass_split.c,
-encoder,tiff,core,yes,todo,,libavcodec/tiffenc.c libavcodec/rle.c libavcodec/lzwenc.c,
+encoder,tiff,core,yes,done,avcodec/tiff,libavcodec/tiffenc.c libavcodec/rle.c libavcodec/lzwenc.c,
 encoder,truehd,core,yes,done,avcodec/mlp,libavcodec/mlpenc.c libavcodec/mlp.c,lpc audio_frame_queue
 encoder,tta,core,yes,todo,,libavcodec/ttaenc.c libavcodec/ttaencdsp.c libavcodec/ttadata.c,
 encoder,ttml,core,yes,done,avcodec/textsub,libavcodec/ttmlenc.c libavcodec/ass_split.c,

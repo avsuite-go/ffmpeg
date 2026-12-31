@@ -26,8 +26,8 @@ type number interface{ float32 | int32 }
 // A lifting adds a function of two groups of coefficients to a third group. The groups a and b must not be shorter than dst.
 type lifting[T number] func(dst, a, b []T)
 
-// These are the steps of the transforms. Each step changes the coefficients of one frequency with their neighbors of the other
-// frequency. The first step is for the low frequency, and then they alternate.
+// These are the steps of the inverse transforms. Each step changes the coefficients of one frequency with their neighbors of the
+// other frequency. The first step is for the low frequency, and then they alternate.
 var (
 	// The 9/7 transform with floating-point numbers has only different factors.
 	liftFloat = kernel.New(liftFloatPlain)
@@ -39,9 +39,10 @@ var (
 // floatFactors are the factors of the steps with floating-point numbers.
 var floatFactors = [4]float32{-0.443506852043971, -0.882911075530934, 0.052980118572961, 1.586134342059924}
 
-// A wavelet is an inverse transform.
+// A wavelet is a transform.
 type wavelet[T number] struct {
 	steps  []lifting[T]
+	first  int                      // The frequency that the first step changes: 0 for low and 1 for high.
 	single func(v T, isHigh bool) T // Calculates the result if there is only one coefficient.
 }
 
@@ -76,22 +77,31 @@ func integerWavelet() *wavelet[int32] {
 // fixedWavelet is the 9/7 transform with integers.
 func fixedWavelet() *wavelet[int32] {
 	const half = 1 << 15
-	step := func(factor, round int64) lifting[int32] {
-		return func(dst, a, b []int32) {
-			for i := range dst {
-				dst[i] += int32((factor*(int64(a[i])+int64(b[i])) + round) >> 16)
-			}
-		}
-	}
 	return &wavelet[int32]{
-		// A different rounding makes the first two steps equal to a subtraction of the usual value.
-		steps: []lifting[int32]{step(-29066, half-1), step(-57862, half-1), step(3472, half), step(103949, half)},
+		steps: []lifting[int32]{liftFixed(-29066), liftFixed(-57862), liftFixed(3472), liftFixed(103949)},
 		single: func(v int32, isHigh bool) int32 {
 			if isHigh {
 				return int32((int64(v)*80621 + 1<<16) >> 17)
 			}
 			return int32((int64(v)*53274 + half) >> 16)
 		},
+	}
+}
+
+// liftFixed returns a step of the 9/7 transform with integers.
+//
+// Parameters:
+//   - factor: the factor, which has 16 bits after the point.
+func liftFixed(factor int64) lifting[int32] {
+	round := int64(1 << 15)
+	if factor < 0 {
+		round-- // Then the step is equal to a subtraction of the usual value.
+	}
+	return func(dst, a, b []int32) {
+		a, b = a[:len(dst)], b[:len(dst)]
+		for i := range dst {
+			dst[i] += int32((factor*(int64(a[i])+int64(b[i])) + round) >> 16)
+		}
 	}
 }
 
@@ -152,20 +162,50 @@ func (w *wavelet[T]) transformRows(p plane[T], a area, from, to int) {
 		row := p.data[y*p.stride:][:width]
 		copy(low[1:], row[:lowCount])
 		copy(high[1:], row[lowCount:])
-		for i, lift := range w.steps {
-			if i&1 == 0 {
-				mirror(high)
-				lift(low[1:len(low)-1], high[odd:], high[odd+1:])
-			} else {
-				mirror(low)
-				lift(high[1:len(high)-1], low[1-odd:], low[2-odd:])
-			}
-		}
+		w.liftRow(low, high, odd)
 		first, second := low[1:len(low)-1], high[1:len(high)-1]
 		if odd != 0 {
 			first, second = second, first
 		}
 		interleave(row, first, second)
+	}
+}
+
+// liftRow does all steps for a row.
+//
+// Parameters:
+//   - low, high: the coefficients of the two frequencies, with one more on each side.
+//   - odd: one if the first coefficient of the row has a high frequency, or zero.
+func (w *wavelet[T]) liftRow(low, high []T, odd int) {
+	for i, lift := range w.steps {
+		if (i+w.first)&1 == 0 {
+			mirror(high)
+			lift(low[1:len(low)-1], high[odd:], high[odd+1:])
+		} else {
+			mirror(low)
+			lift(high[1:len(high)-1], low[1-odd:], low[2-odd:])
+		}
+	}
+}
+
+// liftColumns does all steps for columns.
+//
+// Parameters:
+//   - row: returns a row of coefficients.
+//   - height: the number of rows, which is more than one.
+//   - odd: one if the first row has a high frequency, or zero.
+func (w *wavelet[T]) liftColumns(row func(y int) []T, height, odd int) {
+	for i, lift := range w.steps {
+		for y := (i + w.first + odd) & 1; y < height; y += 2 {
+			before, after := y-1, y+1
+			if before < 0 {
+				before = after
+			}
+			if after == height {
+				after = before
+			}
+			lift(row(y), row(before), row(after))
+		}
 	}
 }
 
@@ -216,18 +256,7 @@ func (w *wavelet[T]) transformColumns(p plane[T], a area, from, to int, scratch 
 		}
 		copy(row(target), p.data[y*p.stride+from:])
 	}
-	for i, lift := range w.steps {
-		for y := (i + odd) & 1; y < height; y += 2 {
-			before, after := y-1, y+1
-			if before < 0 {
-				before = after
-			}
-			if after == height {
-				after = before
-			}
-			lift(row(y), row(before), row(after))
-		}
-	}
+	w.liftColumns(row, height, odd)
 	for y := range height {
 		copy(p.data[y*p.stride+from:][:width], row(y))
 	}

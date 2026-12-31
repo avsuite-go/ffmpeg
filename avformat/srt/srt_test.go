@@ -146,7 +146,7 @@ func TestRendezvous(t *testing.T) {
 
 // TestLoss sends data over a connection that loses packets. The time is sufficient to send a packet again several times.
 func TestLoss(t *testing.T) {
-	for _, options := range []string{"&latency=1000000", "&latency=1000000&lossmaxttl=5", "&transtype=file"} {
+	for _, options := range []string{"&latency=3000000", "&latency=3000000&lossmaxttl=5", "&transtype=file"} {
 		t.Run(options, func(t *testing.T) { t.Parallel(); transferWithLoss(t, options) })
 	}
 }

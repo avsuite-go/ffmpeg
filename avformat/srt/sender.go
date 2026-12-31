@@ -36,6 +36,7 @@ type sender struct {
 	isLive   bool
 	limit    int           // The largest number of packets in the memory.
 	patience time.Duration // The age at which a packet is not useful, or zero.
+	probe    time.Duration // For a live stream, the longest time without progress until the program sends the last packet again.
 	start    time.Time     // The time zero of the packets.
 	target   uint32
 	keys     *keys
@@ -215,10 +216,9 @@ func (s *sender) check(now time.Time, path *path) {
 			s.remove(count)
 		}
 	}
-	const extra, mostAttempts = 20 * time.Millisecond, 8
 	if s.sent == 0 {
 		s.progress = now
-	} else if len(s.missing) == 0 && now.Sub(s.progress) > path.patience()*time.Duration(min(s.attempts, mostAttempts)+1)+extra {
+	} else if len(s.missing) == 0 && now.Sub(s.progress) > s.limitWithoutProgress(path) {
 		// For a live stream, the last packet is sufficient, because then the receiver asks for the others.
 		from := 0
 		if s.isLive {
@@ -230,6 +230,21 @@ func (s *sender) check(now time.Time, path *path) {
 		s.progress = now
 		s.attempts++
 	}
+}
+
+// limitWithoutProgress returns the time without progress after which the program sends packets again.
+//
+// For a file, the time increases with each attempt, because the program sends many packets. For a live stream, it is only one packet. It
+// must arrive early, because the receiver ignores the missing packets that come after the latency.
+//
+// Parameters:
+//   - path: the state of the connection.
+func (s *sender) limitWithoutProgress(path *path) time.Duration {
+	const extra, mostAttempts = 20 * time.Millisecond, 8
+	if s.isLive {
+		return min(path.patience(), s.probe) + extra
+	}
+	return path.patience()*time.Duration(min(s.attempts, mostAttempts)+1) + extra
 }
 
 // refresher changes the key after a number of packets.

@@ -14,7 +14,7 @@
 
 // Ported to Go from libavcodec/tiff.c in FFmpeg 9.1.
 
-// Package tiff decodes TIFF pictures and DNG pictures from camera sensors.
+// Package tiff reads and writes TIFF pictures. It also reads DNG pictures from camera sensors.
 package tiff
 
 import (

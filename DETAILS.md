@@ -111,7 +111,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
 | `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats and the decoder for DV and DVCPRO video, and the decoder and the parser for the sound. The package `avcodec/prores` also has the decoders for ProRes and ProRes RAW, and the ProRes encoders. The package `avcodec/hap` also has the decoder for Hap |
 | `avcodec/dnxhd` | The decoder and the encoder for DNxHD and DNxHR |
-| `avcodec/cineform` | The decoder for GoPro CineForm HD, with groups of two pictures and pictures of camera sensors |
+| `avcodec/cineform` | GoPro CineForm HD. The decoder also reads groups of two pictures and pictures of camera sensors. [The picture encoders](#the-picture-encoders) describes the encoder |
 | `avcodec/ffv1` | The decoder and the encoder for FFV1. They process the slices of a frame at the same time |
 | `avcodec/huffyuv`, `avcodec/utvideo`, `avcodec/magicyuv` | The decoders for these lossless codecs. `avcodec/huffyuv` also has the FFmpeg variant and HuffYUV MT |
 | `avcodec/losslessvideo` | The parts that these three packages have in common: the predictions of a row, and tables that find some Huffman codes with one access to memory |
@@ -139,11 +139,11 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/cga` | The colors of the first graphics cards for personal computers |
 | `avcodec/pnm` | The decoders for PBM, PGM, PGMYUV, PPM, PAM, PFM and PHM pictures |
 | `avcodec/png`, `avcodec/gif` | The decoders and the encoders for PNG and APNG, and for GIF. [The picture encoders](#the-picture-encoders) describes the encoders |
-| `avcodec/tiff` | TIFF pictures with all types of compression that FFmpeg supports without LZMA, and DNG pictures from camera sensors. As in FFmpeg, usual TIFF files with tiles or with JPEG data give an empty picture. Unlike FFmpeg, the decoder keeps no tags from the file before, and it decodes Deflate data with 12 bits. The tests make random files and compare them with FFmpeg. |
+| `avcodec/tiff` | TIFF pictures with all types of compression that FFmpeg supports without LZMA, and DNG pictures from camera sensors. As in FFmpeg, usual TIFF files with tiles or with JPEG data give an empty picture. Unlike FFmpeg, the decoder keeps no tags from the file before, and it decodes Deflate data with 12 bits. The tests make random files and compare them with FFmpeg. [The picture encoders](#the-picture-encoders) describes the encoder |
 | `avcodec/exr` | OpenEXR pictures with all types of compression, with tiles, layers and more than one part. A cosine transform (DWA) has the colors of FFmpeg on x86. Unlike FFmpeg, the decoder accepts PIZ blocks that need very large tables. The tests make random files and compare them with FFmpeg. |
 | `internal/fax` | Decompresses the formats of facsimile machines (ITU-T T.4 and T.6), which TIFF files contain |
 | `avcodec/webp` | The decoders for WebP pictures and animations. The pictures with loss are frames of VP8, which `avcodec/vp8` decodes. The tests make random pictures without loss and random animations, and compare them with FFmpeg |
-| `avcodec/jpeg2000` | JPEG 2000 pictures, also with the fast code blocks of part 15 of the standard (HTJ2K). All goroutines decode the code blocks of a picture at the same time. The tests make pictures with random data in the code blocks and compare them with FFmpeg |
+| `avcodec/jpeg2000` | JPEG 2000 pictures, also with the fast code blocks of part 15 of the standard (HTJ2K). All goroutines decode the code blocks of a picture at the same time. The tests make pictures with random data in the code blocks and compare them with FFmpeg. [The picture encoders](#the-picture-encoders) describes the encoder |
 | `avcodec/jpegls` | The prediction and the codes of JPEG-LS. `avcodec/mjpeg` reads the pictures |
 | `avcodec/msrle` | The decoders for Microsoft RLE and Autodesk RLE. BMP pictures also use it |
 | `avcodec/cinepak`, `avcodec/msvideo1` | The decoders for Cinepak and Microsoft Video 1 |
@@ -657,6 +657,9 @@ In these formats, each packet contains one picture. The package `avcodec/picture
 | `prores_ks` | It calculates the size and the error of each slice for many quantizers. Then it finds the best sequence of quantizers for a row of slices |
 | `dnxhd` | All pictures have the same size in bytes. The encoder finds the smallest quantizer for this size, and then uses a larger one for the macroblocks with the most details. `-mbd rd` compares the errors of all quantizers instead. This is slower |
 | `ffv1` | The encoder predicts each sample from the samples near it. It writes the difference with Golomb-Rice codes (`-coder rice`) or with an arithmetic coder (`-coder range_tab`), which is slower and makes smaller files |
+| `cfhd` | A wavelet transform with three steps separates the low and the high frequencies. The option `quality` selects the quantizers of the high frequencies |
+| `tiff` | The encoder divides the picture into strips and compresses each one. The option `compression_algo` selects PackBits, LZW, Deflate or no compression |
+| `jpeg2000` | A wavelet transform makes blocks of 16x16 coefficients, and an arithmetic coder writes their bits, the highest ones first. With `-q:v`, the encoder omits the last bits if they do not decrease the error sufficiently. With `-layer_rates`, it finds the bits that make the largest decrease of the error for each size. `-pred 1` has no loss |
 
 The options `-pass 1` and `-pass 2` make FFV1 files smaller. They need `-coder range_def` or `-coder range_tab`. The first pass counts the decisions of the arithmetic coder. The second pass uses the numbers to select the first states of the coder.
 
@@ -672,6 +675,12 @@ Some results are different from FFmpeg:
 - With the format `gbrpf32`, a number in FFmpeg can become too large if a picture has much noise. Then FFmpeg writes an incorrect file, or a file that is a little larger. The port always writes a correct file.
 - The option `-remap_mode 1` gives an error if the samples are not floating-point numbers. Decoders cannot read such files.
 - For RGB formats, the FFV1 encoder ignores a value of `bits_per_raw_sample` that is less than the number of bits in the format.
+- If the height of a CineForm video is not a multiple of 8, the port repeats the last row to complete the picture. FFmpeg uses rows with unrelated values. The files of the port are smaller, and the lowest rows are more accurate.
+- For some sizes, such as a width of 144 with `yuv422p10`, decoders cannot read the CineForm files of FFmpeg because two bytes are missing. The port writes these bytes.
+- If the width of a CineForm video is less than 48 (YUV) or 32 (RGB), the port gives an error. Decoders cannot read such files.
+- A very large CineForm coefficient becomes zero in FFmpeg. The port writes the largest possible coefficient.
+- JPEG 2000 coefficients of noise can need more bits than FFmpeg permits. The port then increases the number of guard bits in the header.
+- With `-layer_rates`, JPEG 2000 files have a small loss, also with `-pred 1`. This is the same in FFmpeg.
 
 To add an encoder, put its checksums in a list for `codectest.CheckVideoEncoders`. This function also compares the packets with those of FFmpeg.
 
@@ -2085,6 +2094,8 @@ These parts have a different behaviour:
 - The protocol `rtmpe` finds the key of the server also if the server puts it in the other half of the handshake.
 - At the end of a live stream, the protocol `srt` waits until the receiver has all data. FFmpeg closes the connection immediately, and the receiver loses the last packets.
 - After the other program closes an SRT connection, the input ends without an error. FFmpeg shows an error.
+- For a file, the protocol `srt` does not calculate a lower speed from a packet that is lost before the receiver measured the speed. libsrt makes a guess, and the transfer can stay slow for seconds.
+- If all packets at the end of a live stream are lost, the protocol `srt` sends the last packet again after a fifth of the latency or earlier. libsrt uses only the time of the round trip, which can be too late.
 - The protocol `srt` has the option `localaddr` for the mode `rendezvous`. FFmpeg uses the address of the other computer for the local socket, and thus this mode operates only on one computer.
 - The modes of libsrt for groups of connections and for packet filters are not available. FFmpeg does not have options for them.
 - At the end of a stream, the protocol `rist` waits until the receivers have all data, and then sends the message BYE of RTCP. The input ends when it gets this message. FFmpeg loses the last packets, and its input never ends.

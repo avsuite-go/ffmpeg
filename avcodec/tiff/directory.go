@@ -46,10 +46,12 @@ const (
 	tagResolutionX    = 0x11A
 	tagResolutionY    = 0x11B
 	tagPlanar         = 0x11C
+	tagResolutionUnit = 0x128
 	tagResponseCurve  = 0x123
 	tagGroup3Options  = 0x124
 	tagGroup4Options  = 0x125
 	tagPageNumber     = 0x129
+	tagSoftware       = 0x131
 	tagPredictor      = 0x13D
 	tagPalette        = 0x140
 	tagTileWidth      = 0x142
@@ -57,7 +59,10 @@ const (
 	tagTileOffsets    = 0x144
 	tagTileSizes      = 0x145
 	tagSubdirectories = 0x14A
+	tagExtraSamples   = 0x152
 	tagSubsampling    = 0x212
+	tagPositioning    = 0x213 // The position of the chroma samples.
+	tagReference      = 0x214 // The values for black and white.
 	tagSensorSize     = 0x828D
 	tagSensorPattern  = 0x828E
 	tagICCProfile     = 0x8773
