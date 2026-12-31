@@ -53,6 +53,11 @@ func UsesAssembly() bool {
 	return runtime.GOARCH != "arm64" && strings.Contains(runtime.Version(), "simd") // The version contains the experiments of the build.
 }
 
+// RoundsHalfFloats tells if the C ffmpeg program rounds a floating-point number to the nearest number with 16 bits. FFmpeg does this on
+// ARM, where the processor has an instruction for it. On x86, FFmpeg removes the last bits, and the port does that on all machines.
+// Thus the tests on ARM do not compare the encoders that write such numbers.
+func RoundsHalfFloats() bool { return runtime.GOARCH == "arm64" }
+
 // Probe prepares the C ffprobe program, which is in the same directory. Refer to [Command].
 //
 // Parameters:

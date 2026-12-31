@@ -16,6 +16,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/avsuite-go/ffmpeg/internal/reftest"
 )
 
 // pictureEncoders has the options for the encoders in [TestPictureEncodersAgainstFFmpeg]. The first word is the extension of the
@@ -77,6 +79,9 @@ func TestPictureEncodersAgainstFFmpeg(t *testing.T) {
 	for extensions, list := range pictureEncoders {
 		for _, extension := range strings.Fields(extensions) {
 			for _, options := range list {
+				if reftest.RoundsHalfFloats() && (extension == "phm" || strings.Contains(options, "-format half")) {
+					continue
+				}
 				if !slices.Contains([]string{"apng", "gif", "fits", "avi", "mov", "mkv", "nut"}, extension) {
 					options += " -update 1 -frames:v 1"
 				}

@@ -222,7 +222,7 @@ func parseVideoEncoders(tb testing.TB, list string) (cases []videoEncoderCase) {
 
 // CheckVideoEncoders encodes frames from [Pictures] for each line of a list. A line has the encoder, the pixel format, the size and
 // the options as in the command. The checksum of all packets follows after " = " as a hexadecimal number. If the C version is
-// available, the function also compares all bytes with it.
+// available, the function also compares all bytes with it, if the result does not depend on the processor.
 //
 // Parameters:
 //   - t: the test.
@@ -244,7 +244,8 @@ func CheckVideoEncoders(t *testing.T, list string, count int) {
 			if len(packets) != count {
 				t.Errorf("got %d packets, want %d", len(packets), count)
 			}
-			if os.Getenv(reftest.EnvFFmpeg) != "" {
+			hasHalfFloats := c.name == "phm" || strings.Contains(c.options, "-format half")
+			if os.Getenv(reftest.EnvFFmpeg) != "" && !(hasHalfFloats && reftest.RoundsHalfFloats()) {
 				compareVideoEncoder(t, &c, frames, got)
 			}
 		})

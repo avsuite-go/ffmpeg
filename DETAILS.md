@@ -686,6 +686,7 @@ Some results are different from FFmpeg:
 - A very large CineForm coefficient becomes zero in FFmpeg. The port writes the largest possible coefficient.
 - JPEG 2000 coefficients of noise can need more bits than FFmpeg permits. The port then increases the number of guard bits in the header.
 - The `pgmyuv` encoder accepts only an even width and an even height. With 16 bits, FFmpeg also accepts an odd size, but then the file is not complete.
+- If `exr` or `phm` writes numbers with 16 bits, FFmpeg on ARM rounds them to the nearest number. On x86, it removes the last bits. The port gives the x86 result on all processors.
 - With `-layer_rates`, JPEG 2000 files have a small loss, also with `-pred 1`. This is the same in FFmpeg.
 
 To add an encoder, put its checksums in a list for `codectest.CheckVideoEncoders`. This function also compares the packets with those of FFmpeg. If the encoder has no loss, put its formats in a list for `codectest.CheckLossless`, which decodes the packets.
