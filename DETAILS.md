@@ -2091,6 +2091,7 @@ These parts have a different behaviour:
 - The protocol `rtmpe` finds the key of the server also if the server puts it in the other half of the handshake.
 - At the end of a live stream, the protocol `srt` waits until the receiver has all data. FFmpeg closes the connection immediately, and the receiver loses the last packets.
 - After the other program closes an SRT connection, the input ends without an error. FFmpeg shows an error.
+- For a file, the protocol `srt` does not calculate a lower speed from a packet that is lost before the receiver measured the speed. libsrt makes a guess, and the transfer can stay slow for seconds.
 - The protocol `srt` has the option `localaddr` for the mode `rendezvous`. FFmpeg uses the address of the other computer for the local socket, and thus this mode operates only on one computer.
 - The modes of libsrt for groups of connections and for packet filters are not available. FFmpeg does not have options for them.
 - At the end of a stream, the protocol `rist` waits until the receivers have all data, and then sends the message BYE of RTCP. The input ends when it gets this message. FFmpeg loses the last packets, and its input never ends.

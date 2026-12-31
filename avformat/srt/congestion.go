@@ -44,6 +44,26 @@ func (p *path) measure(trip time.Duration, first bool) {
 	p.trip = (7*p.trip + trip) / 8
 }
 
+// report adds the speeds that the receiver measured. A speed of zero is not known.
+//
+// Parameters:
+//   - speed: the number of packets in a second that the receiver gets.
+//   - capacity: the number of packets in a second that the network could transport.
+func (p *path) report(speed, capacity float64) {
+	add := func(mean *float64, value float64) {
+		const memory = 8
+		switch {
+		case value <= 0:
+		case *mean == 0:
+			*mean = value
+		default:
+			*mean = average(*mean, value, memory)
+		}
+	}
+	add(&p.speed, speed)
+	add(&p.capacity, capacity)
+}
+
 // patience is the time after which an answer is late.
 func (p *path) patience() time.Duration { return p.trip + 4*p.change }
 
@@ -208,6 +228,9 @@ func (s *searchedSpeed) onConfirm(p *path, number uint32, now time.Time) {
 func (s *searchedSpeed) onLoss(p *path, first, sent uint32, count int) {
 	const permitted, slower, memory, mostReductions = 0.02, 1.03, 0.03, 5
 	if s.starting {
+		if p.speed == 0 {
+			return // The receiver did not measure a speed yet. A guess can make the whole transfer slow. The small window is a sufficient limit.
+		}
 		s.finish(p)
 	}
 	s.hasLoss = true

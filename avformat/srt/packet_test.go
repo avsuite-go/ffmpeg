@@ -19,6 +19,7 @@ import (
 	"bytes"
 	"crypto/aes"
 	"encoding/hex"
+	"math"
 	"net"
 	"net/netip"
 	"slices"
@@ -168,5 +169,37 @@ func TestAddresses(t *testing.T) {
 	}
 	if _, err := parseGreeting(b[:len(b)-1]); err == nil {
 		t.Error("no error for a short message")
+	}
+}
+
+// TestRate makes sure that a pause has no effect on the measured speed.
+func TestRate(t *testing.T) {
+	r := rate{size: 16}
+	if got := r.value(); got != 0 {
+		t.Errorf("got the speed %v without a packet", got)
+	}
+	const want = 1000.0
+	for i := range 3 * r.size {
+		interval := time.Millisecond
+		if i%r.size == 5 {
+			interval = 700 * time.Millisecond
+		}
+		r.add(interval)
+		if got := r.value(); i > 0 && math.Abs(got-want) > 1 {
+			t.Fatalf("got the speed %v after %d packets, want %v", got, i+1, want)
+		}
+	}
+}
+
+// TestEarlyLoss makes sure that a loss before the first measurement of the speed does not make the transfer slow.
+func TestEarlyLoss(t *testing.T) {
+	s, p := newSearchedSpeed(&options{segment: 1500}, 1), path{trip: usualTrip}
+	before := s.interval()
+	if s.onLoss(&p, 5, 16, 1); s.interval() != before {
+		t.Errorf("got the interval %v after an early loss, want %v", s.interval(), before)
+	}
+	p.report(1000, 0)
+	if s.onLoss(&p, 20, 32, 1); s.interval() < time.Millisecond {
+		t.Errorf("got the interval %v after a loss at 1000 packets in a second", s.interval())
 	}
 }

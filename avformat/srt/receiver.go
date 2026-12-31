@@ -16,6 +16,7 @@
 package srt
 
 import (
+	"slices"
 	"time"
 )
 
@@ -62,7 +63,7 @@ type lateSpan struct {
 //   - size: the largest number of packets in the memory.
 //   - first: the number of the first packet.
 func newReceiver(size int, first uint32) *receiver {
-	return &receiver{ring: make([]incoming, size), first: first, next: first, have: first}
+	return &receiver{ring: make([]incoming, size), first: first, next: first, have: first, arrivals: newArrivals()}
 }
 
 // at returns the place of a packet.
@@ -272,13 +273,63 @@ func (r *receiver) adjust(stamp uint32, now time.Time, later time.Duration) {
 	}
 }
 
+// rate measures how many packets arrive in a second. It keeps the times between the last packets.
+type rate struct {
+	intervals []float64 // The times in seconds. When the memory is full, the new times replace the oldest times.
+	oldest    int
+	size      int // The largest number of times.
+}
+
+// add adds the time between two packets.
+//
+// Parameters:
+//   - interval: the time.
+func (r *rate) add(interval time.Duration) {
+	seconds := max(interval, time.Microsecond).Seconds()
+	if len(r.intervals) < r.size {
+		r.intervals = append(r.intervals, seconds)
+		return
+	}
+	r.intervals[r.oldest] = seconds
+	r.oldest = (r.oldest + 1) % r.size
+}
+
+// value returns the number of packets in a second, or zero if it is not known. Refer to section 5.2 of the specification of SRT.
+//
+// The function ignores the times that are very different from the median. Thus a pause of a busy computer has no effect on the result.
+func (r *rate) value() float64 {
+	const largestFactor = 8
+	if len(r.intervals) == 0 {
+		return 0
+	}
+	sorted := slices.Sorted(slices.Values(r.intervals))
+	median := sorted[len(sorted)/2]
+	sum, count := 0.0, 0
+	for _, v := range sorted {
+		if v > median/largestFactor && v < median*largestFactor {
+			sum += v
+			count++
+		}
+	}
+	if count <= len(sorted)/2 {
+		return 0
+	}
+	return float64(count) / sum
+}
+
 // arrivals measures the speed of the packets.
 type arrivals struct {
 	last       time.Time
-	interval   float64 // The mean time between two packets in seconds.
+	all        rate // The times between all packets.
 	pair       time.Time
 	pairNumber uint32
-	gap        float64 // The mean time between two packets that the sender sent immediately after each other.
+	pairs      rate // The times between two packets that the sender sent immediately after each other.
+}
+
+// newArrivals makes an [arrivals].
+func newArrivals() arrivals {
+	const packets, pairs = 16, 64
+	return arrivals{all: rate{size: packets}, pairs: rate{size: pairs}}
 }
 
 // add measures a packet.
@@ -288,15 +339,9 @@ type arrivals struct {
 //   - now: the present time.
 //   - isAgain: true if the sender sent the packet again.
 func (a *arrivals) add(number uint32, now time.Time, isAgain bool) {
-	const memory, pairMask, longest = 16, 15, 1.0
-	mean := func(value *float64, passed float64) {
-		if *value == 0 {
-			*value = passed
-		}
-		*value = average(*value, passed, memory)
-	}
-	if passed := now.Sub(a.last).Seconds(); !a.last.IsZero() && passed < longest {
-		mean(&a.interval, passed)
+	const pairMask = 15
+	if !a.last.IsZero() {
+		a.all.add(now.Sub(a.last))
 	}
 	a.last = now
 	if isAgain {
@@ -306,18 +351,9 @@ func (a *arrivals) add(number uint32, now time.Time, isAgain bool) {
 	if number&pairMask == 0 {
 		a.pair, a.pairNumber = now, number
 	} else if number&pairMask == 1 && number == a.pairNumber+1 {
-		mean(&a.gap, now.Sub(a.pair).Seconds())
+		a.pairs.add(now.Sub(a.pair))
 	}
 }
 
 // speeds returns the number of packets in a second, and the number that the network could transport.
-func (a *arrivals) speeds() (speed, capacity float64) {
-	const fastest = 1e6
-	if a.interval > 0 {
-		speed = min(1/a.interval, fastest)
-	}
-	if a.gap > 0 {
-		capacity = min(1/a.gap, fastest)
-	}
-	return speed, capacity
-}
+func (a *arrivals) speeds() (speed, capacity float64) { return a.all.value(), a.pairs.value() }

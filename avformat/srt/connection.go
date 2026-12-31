@@ -363,9 +363,7 @@ func (c *connection) acceptAcknowledgement(h *header, contents []byte, now time.
 		if a.trip > 0 && c.leastTrip == 0 {
 			c.trip, c.change = a.trip, a.change // This program does not measure the round trip, because it only sends.
 		}
-		const memory = 8
-		c.speed = average(c.speed, a.speed, memory)
-		c.capacity = average(c.capacity, a.capacity, memory)
+		c.path.report(a.speed, a.capacity)
 		c.command(typeAckAck, 0, h.info, make([]byte, 4), now)
 	}
 	s.pace.onConfirm(&c.path, a.number, now)
