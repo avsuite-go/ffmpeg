@@ -57,7 +57,7 @@ var (
 	powers43 = func() *[largestValue + 2]float32 {
 		t := new([largestValue + 2]float32)
 		for i := range t {
-			t[i] = float32(math.Pow(float64(i), 4.0/3))
+			t[i] = float32(libm.QuickPow(float64(i), 4.0/3))
 		}
 		return t
 	}()
@@ -67,7 +67,7 @@ var (
 	roundings = func() *[largestValue + 2]float32 {
 		t := new([largestValue + 2]float32)
 		for i := 1; i < len(t); i++ {
-			t[i] = float32(float64(i) - 0.5 - math.Pow(0.5*float64(powers43[i-1]+powers43[i]), 0.75))
+			t[i] = float32(float64(i) - 0.5 - libm.QuickPow(0.5*float64(powers43[i-1]+powers43[i]), 0.75))
 		}
 		return t
 	}()
@@ -76,7 +76,7 @@ var (
 	stepSizes = func() *[257 + gainsBelowZero + 1]float32 {
 		t := new([257 + gainsBelowZero + 1]float32)
 		for i := range t {
-			t[i] = float32(math.Pow(2, float64(i-middleGain-gainsBelowZero)*0.25))
+			t[i] = float32(libm.QuickPow(2, float64(i-middleGain-gainsBelowZero)*0.25))
 		}
 		return t
 	}()
@@ -85,7 +85,7 @@ var (
 	inverseSteps = func() *[257]float32 {
 		t := new([257]float32)
 		for i := range t {
-			t[i] = float32(math.Pow(2, float64(i-middleGain)*-0.1875))
+			t[i] = float32(libm.QuickPow(2, float64(i-middleGain)*-0.1875))
 		}
 		return t
 	}()
@@ -157,8 +157,8 @@ func (s *settings) quietLevel(f float32) float32 {
 	}
 	x := float64(f)
 	square := func(v float64) float64 { return float64(v * v) }
-	return float32(float64(3.640*math.Pow(x, -0.8)) - float64(6.800*math.Exp(-0.6*square(x-3.4))) +
-		float64(6.000*math.Exp(-0.15*square(x-8.7))) + float64((0.6+float64(0.04*float64(s.quietCurve)))*0.001*square(square(x))))
+	return float32(float64(3.640*libm.QuickPow(x, -0.8)) - float64(6.800*libm.QuickExp(-0.6*square(x-3.4))) +
+		float64(6.000*libm.QuickExp(-0.15*square(x-8.7))) + float64((0.6+float64(0.04*float64(s.quietCurve)))*0.001*square(square(x))))
 }
 
 // quietEnergy calculates the threshold in quiet for a line of the MDCT. It is ATHmdct in LAME.

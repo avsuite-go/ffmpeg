@@ -131,7 +131,7 @@ func lightTable(f func(pow powerFunction, v float64) float64, clip bool) *[1 << 
 		// As in FFmpeg, the function has a different result only for the first values below 0 and above 1.
 		if i >= -lightBlack && i < 1<<15-lightBlack || i == math.MinInt16 {
 			position := float64(max(i, -lightBlack)) / lightUnit
-			v := float64(f(math.Pow, position) * lightUnit)
+			v := float64(f(libm.QuickPow, position) * lightUnit)
 			if fraction := v - math.Floor(v); math.Abs(fraction-0.5) < 1e-6 {
 				v = f(libm.Pow, position) * lightUnit // The slow function is always exact.
 			}

@@ -769,6 +769,7 @@ To change a shared function, change that repository first. After the merge, use 
 These rules prevent slow vector code on amd64:
 
 - If a function uses only 128-bit vectors, call `pixelvec.PrepareSmallVectors` at its start. If it uses 256-bit vectors, call `vec.ClearUpperHalves` at its end. If it uses the package `simd`, call `kernel.FinishVectors` after its last vector operation.
+- Go 1.27 can write the upper halves of the vector registers when it interrupts a calculation that is longer than 10 ms. After that, fused operations are very slow on Intel processors. This also occurs in code without vectors, because `math.FMA` and `math.Exp` use fused operations, and `math.Pow` and `math.Tanh` use `math.Exp`. In loops, use the functions of `internal/libm`, such as `QuickPow` and `QuickExp`, or call `kernel.FinishVectors` first. To find this fault, compare the time of a command on one core with its time when `GODEBUG=asyncpreemptoff=1` is set. The development version of Go saves these registers in a different way, so examine this again with Go 1.28.
 - Use a broadcast of zero, and not an empty vector such as `vec.Uint8x16{}`. Go makes an empty vector with an SSE instruction.
 - Do not put vectors in an array or in a structure after the first 256-bit instruction. Do not copy arrays there.
 - Use `pixelvec.View` to read and write the rows of a block. It examines the size of the block one time. A slice needs a check for each row.

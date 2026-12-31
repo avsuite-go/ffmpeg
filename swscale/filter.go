@@ -295,7 +295,7 @@ func (a *axis) kernel(one int64) func(d int64) int64 {
 			if x < 1 {
 				c = libm.Cos(x * math.Pi)
 			}
-			return float64(math.Copysign(math.Pow(math.Abs(c), power), c)*0.5) + 0.5
+			return float64(math.Copysign(libm.QuickPow(math.Abs(c), power), c)*0.5) + 0.5
 		})
 	case Area:
 		return func(d int64) int64 {

@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/kernels/base/kernel"
 )
 
 const (
@@ -194,6 +195,14 @@ type builtin struct {
 	run         func(e *Expression, n *node) float64
 }
 
+// fused prepares a function of the package math that uses fused operations. Refer to the comment of the package libm.
+func fused(f func(float64) float64) func(float64) float64 {
+	return func(x float64) float64 {
+		kernel.FinishVectors()
+		return f(x)
+	}
+}
+
 // unary makes a function with one parameter.
 func unary(f func(x float64) float64) builtin {
 	return builtin{1, 1, func(e *Expression, n *node) float64 { return f(n.parameters[0].eval(e)) }}
@@ -212,7 +221,7 @@ var (
 	add      = binary(func(a, b float64) float64 { return a + b })
 	multiply = binary(func(a, b float64) float64 { return a * b })
 	divide   = binary(quotient)
-	power    = binary(math.Pow)
+	power    = binary(libm.QuickPow)
 	last     = binary(func(_, b float64) float64 { return b })
 )
 
@@ -240,7 +249,7 @@ var builtins map[string]builtin
 
 func init() {
 	builtins = map[string]builtin{
-		"sinh": unary(math.Sinh), "cosh": unary(math.Cosh), "tanh": unary(math.Tanh),
+		"sinh": unary(fused(math.Sinh)), "cosh": unary(fused(math.Cosh)), "tanh": unary(fused(math.Tanh)),
 		"sin": unary(libm.Sin), "cos": unary(libm.Cos), "tan": unary(math.Tan),
 		"atan": unary(math.Atan), "asin": unary(math.Asin), "acos": unary(math.Acos),
 		"exp": unary(libm.Exp), "log": unary(math.Log), "abs": unary(math.Abs),
@@ -406,7 +415,7 @@ func root(e *Expression, n *node) float64 {
 	for i := -1; i < 1024; i++ {
 		x := float64(bits.Reverse8(uint8(i))) * maximum / 255
 		if i >= 255 {
-			x = maximum * math.Pow(0.9, float64(i-255))
+			x = maximum * libm.QuickPow(0.9, float64(i-255))
 			if i&1 != 0 {
 				x = -x
 			}
@@ -703,14 +712,14 @@ func ParseNumber(s string) (float64, string) {
 		return 0, s
 	}
 	if after, ok := strings.CutPrefix(rest, "dB"); ok {
-		return math.Pow(10, v/20), after
+		return libm.QuickPow(10, v/20), after
 	}
 	if rest != "" {
 		if exponent := prefixes[rest[0]]; exponent != 0 {
 			rest = rest[1:]
 			if after, ok := strings.CutPrefix(rest, "i"); ok {
 				rest = after
-				v *= math.Pow(2, float64(exponent)*10/3)
+				v *= libm.QuickPow(2, float64(exponent)*10/3)
 			} else {
 				scale, _ := strconv.ParseFloat("1e"+strconv.Itoa(exponent), 64)
 				v *= scale

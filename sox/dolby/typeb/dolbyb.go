@@ -23,6 +23,7 @@ package typeb
 import (
 	"math"
 
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"github.com/avsuite-go/ffmpeg/sox/effect"
 )
 
@@ -93,7 +94,7 @@ func (e *dolbyB) Start(c *effect.Context) ([]effect.Processor, error) {
 //
 // Parameters:
 //   - level: the level.
-func decibels(level float64) float64 { return math.Pow(10, level/20) }
+func decibels(level float64) float64 { return libm.QuickPow(10, level/20) }
 
 // process returns a processor for one channel. The samples have only 16 bits, as in the C version.
 //

@@ -21,6 +21,7 @@ import (
 	"encoding/binary"
 
 	"github.com/avsuite-go/kernels/base/vec"
+	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
 func init() { blockDifference.Add(vec.NameAVX2, blockDifferenceAVX2, vec.HasAVX2()) }
@@ -30,6 +31,7 @@ func init() { blockDifference.Add(vec.NameAVX2, blockDifferenceAVX2, vec.HasAVX2
 // Parameters: refer to blockDifferencePlain. The size must be a power of two that is not smaller than 8.
 func blockDifferenceAVX2(a, b []uint8, strideA, strideB, size int, limit uint64) uint64 {
 	const group = 4 // The function compares the sum with the limit after this number of rows.
+	pixelvec.PrepareSmallVectors()
 	sum := vec.Uint64x2{}
 	for y := 0; y < size; y += group {
 		for i := y; i < y+group; i++ {

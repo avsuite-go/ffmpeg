@@ -12,7 +12,11 @@
 
 package libm
 
-import "math"
+import (
+	"math"
+
+	"github.com/avsuite-go/kernels/base/kernel"
+)
 
 // The methods and the constants in this file are from the files s_sinf.c, sincosf_data.c and s_cbrtf.c in the version 2.39
 // of the GNU C Library, which is Copyright (C) 1997-2024 Free Software Foundation, Inc. Its license is the LGPL, version 2.1
@@ -53,6 +57,7 @@ func sine(x float32, quarters int) float32 {
 		if math.Abs(v) < 120 {
 			v -= float64(float64(turns) * (math.Pi / 2))
 		} else { // Use pi/2 with 106 bits. The function math.FMA gives the exact first product.
+			kernel.FinishVectors()
 			const rest = 0x1.1a62633145c07p-54
 			v = math.FMA(-float64(turns), rest, math.FMA(-float64(turns), math.Pi/2, v))
 		}

@@ -16,7 +16,11 @@
 
 package typeb
 
-import "math"
+import (
+	"math"
+
+	"github.com/avsuite-go/ffmpeg/internal/libm"
+)
 
 // The parts of the control circuit in ohms and farads. It has two low-pass filters, each with a diode.
 const (
@@ -44,7 +48,7 @@ func diodeCurrent(v float64) float64 {
 		saturation = 1e-12
 		thermal    = 0.02585
 	)
-	return saturation * math.Pow(e, v/thermal-1)
+	return saturation * libm.QuickPow(e, v/thermal-1)
 }
 
 // gateTables has the factors for the control circuit.

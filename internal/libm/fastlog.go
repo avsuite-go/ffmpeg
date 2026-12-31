@@ -12,7 +12,11 @@
 
 package libm
 
-import "math"
+import (
+	"math"
+
+	"github.com/avsuite-go/kernels/base/kernel"
+)
 
 // logSteps is the number of parts between 1 and 2 in the table for [FastLog].
 const logSteps = 128
@@ -43,6 +47,7 @@ var logParts = func() (table [logSteps*3/4 + 1]logPart) {
 // Parameters:
 //   - x: the argument.
 func FastLog(x float64) float64 {
+	kernel.FinishVectors()
 	const smallest = 0x1p-1022
 	if !(x >= smallest && x <= math.MaxFloat64) {
 		return math.Log(x)
@@ -56,6 +61,7 @@ func FastLog(x float64) float64 {
 // Parameters:
 //   - x: the argument.
 func FastLog2(x float64) float64 {
+	kernel.FinishVectors()
 	const smallest = 0x1p-1022
 	if !(x >= smallest && x <= math.MaxFloat64) {
 		return math.Log2(x)
@@ -70,6 +76,7 @@ func FastLog2(x float64) float64 {
 //   - x: the base. It is not negative.
 //   - y: the exponent.
 func FastPow(x, y float64) float64 {
+	kernel.FinishVectors()
 	const smallest = 0x1p-1022
 	if !(x >= smallest && x <= math.MaxFloat64) {
 		return math.Pow(x, y)

@@ -19,6 +19,7 @@ package dca
 import (
 	"math"
 
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"github.com/avsuite-go/kernels/base/kernel"
 )
 
@@ -71,7 +72,7 @@ type levelSums struct {
 // newLevelSums calculates the tables.
 func newLevelSums() (t levelSums) {
 	for i := range t.increase {
-		v := int16(100 * math.Log10(1+math.Pow(10, -0.01*float64(i))))
+		v := int16(100 * math.Log10(1+libm.QuickPow(10, -0.01*float64(i))))
 		t.increase[i] = v
 		if group := i / 16; group < len(t.groups) {
 			t.groups[group][i%16], t.groups[group][16+i%16] = uint8(v), uint8(v)

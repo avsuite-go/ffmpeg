@@ -18,9 +18,18 @@
 //
 // The sine and the cosine are fast enough for each sample. The other functions are slow. Use them to make tables. For each sample,
 // use [FastExp], [FastLog] and similar functions, or the functions for float32.
+//
+// Go 1.27 can write the upper halves of the vector registers when it interrupts a long calculation. After that, fused operations
+// are up to 50 times slower on some processors. The assembly code of [math.Exp] and [math.FMA] use them, and also [math.Pow],
+// [math.Tanh] and others through math.Exp. Thus the functions here that use fused operations call kernel.FinishVectors first,
+// which clears the upper halves. For the same reason, use [QuickExp] and [QuickPow] in loops, and not math.Exp and math.Pow.
 package libm
 
-import "math"
+import (
+	"math"
+
+	"github.com/avsuite-go/kernels/base/kernel"
+)
 
 // double is the sum of two numbers. The low part is smaller than the last bit of the high part. This gives
 // approximately 106 bits of precision.
@@ -198,6 +207,7 @@ func (a *phase) exact() double {
 
 // turnedSine returns the sine of x + turns*pi/2. Refer to [quadrant] for the parameters.
 func turnedSine(x float64, turns int) float64 {
+	kernel.FinishVectors()
 	if math.IsNaN(x) || math.IsInf(x, 0) {
 		return math.NaN()
 	}
@@ -246,6 +256,7 @@ func Cos(x float64) float64 { return turnedSine(x, 1) }
 // Parameters:
 //   - x: the angle in radians.
 func Tan(x float64) float64 {
+	kernel.FinishVectors()
 	if x == 0 {
 		return x // Keep the sign of zero.
 	}
@@ -261,6 +272,7 @@ func Tan(x float64) float64 {
 // Parameters:
 //   - y, x: the coordinates of the point.
 func Atan2(y, x float64) float64 {
+	kernel.FinishVectors()
 	angle := math.Atan2(y, x)
 	if y == 0 || x == 0 || math.IsNaN(angle) || math.IsInf(y, 0) || math.IsInf(x, 0) {
 		return angle
@@ -277,6 +289,7 @@ func Atan2(y, x float64) float64 {
 // Parameters:
 //   - x, y: the lengths of two sides of a triangle with a right angle.
 func Hypot(x, y float64) float64 {
+	kernel.FinishVectors()
 	square := twoProduct(x, x).add(twoProduct(y, y))
 	root := math.Sqrt(square.high)
 	if root == 0 || math.IsInf(root, 0) || math.IsNaN(root) {
@@ -305,6 +318,7 @@ func exponential(x float64) (fraction double, exponent int) {
 // Parameters:
 //   - x: the exponent.
 func Exp(x float64) float64 {
+	kernel.FinishVectors()
 	if !(math.Abs(x) < 700) {
 		return math.Exp(x) // The result is near a limit, or x is not a number.
 	}
@@ -317,6 +331,7 @@ func Exp(x float64) float64 {
 // Parameters:
 //   - x: the exponent.
 func Exp2(x float64) float64 {
+	kernel.FinishVectors()
 	if !(math.Abs(x) < 1000) {
 		return math.Exp2(x) // The result is near a limit, or x is not a number.
 	}
@@ -343,6 +358,7 @@ func Exp1032(x float32) float32 { return Exp232(float32(math.Ln10 / math.Ln2 * f
 // Parameters:
 //   - x: the argument.
 func Sinh(x float64) float64 {
+	kernel.FinishVectors()
 	if x == 0 || !(math.Abs(x) < 300) {
 		return math.Sinh(x)
 	}
@@ -355,13 +371,19 @@ func Sinh(x float64) float64 {
 //
 // Parameters:
 //   - x: the argument, from -300 to 300.
-func Cosh(x float64) float64 { return series(double{1, 0}, twoProduct(x, x), 1, 2).high }
+func Cosh(x float64) float64 {
+	kernel.FinishVectors()
+	return series(double{1, 0}, twoProduct(x, x), 1, 2).high
+}
 
 // Log returns the natural logarithm of x.
 //
 // Parameters:
 //   - x: the argument.
-func Log(x float64) float64 { return logarithmOf(x).high }
+func Log(x float64) float64 {
+	kernel.FinishVectors()
+	return logarithmOf(x).high
+}
 
 // Log10 returns the logarithm of x to the base 10. The method is the same as in the C library of GNU, thus the last bit is
 // also the same.
@@ -386,6 +408,7 @@ func Log10(x float64) float64 {
 //   - x: the base.
 //   - y: the exponent.
 func Pow(x, y float64) float64 {
+	kernel.FinishVectors()
 	power := logarithmOf(x).mul(double{y, 0})
 	if !(x > 0 && math.Abs(power.high) < 700) {
 		return math.Pow(x, y)
@@ -395,12 +418,32 @@ func Pow(x, y float64) float64 {
 	return math.Ldexp(series(double{1, 0}, rest, 1, 1).high, int(n))
 }
 
+// QuickPow returns the same result as [math.Pow]. It is always fast, but its last bits can be different on other processors.
+//
+// Parameters:
+//   - x: the base.
+//   - y: the exponent.
+func QuickPow(x, y float64) float64 {
+	kernel.FinishVectors()
+	return math.Pow(x, y)
+}
+
+// QuickExp returns the same result as [math.Exp]. Refer to [QuickPow].
+//
+// Parameters:
+//   - x: the exponent.
+func QuickExp(x float64) float64 {
+	kernel.FinishVectors()
+	return math.Exp(x)
+}
+
 // Pow64To32 returns [Pow] as a float32. It is much faster than Pow.
 //
 // Parameters:
 //   - x: the base.
 //   - y: the exponent.
 func Pow64To32(x, y float64) float32 {
+	kernel.FinishVectors()
 	v := math.Pow(x, y)
 	return narrow(x, v, float64(v*0x1p-46), func(x float64) float64 { return Pow(x, y) })
 }
@@ -410,6 +453,7 @@ func Pow64To32(x, y float64) float32 {
 // Parameters:
 //   - x: the argument.
 func Log2(x float64) float64 {
+	kernel.FinishVectors()
 	fraction, exponent := math.Frexp(x)
 	if fraction == 0.5 || !(x > 0 && x <= math.MaxFloat64) {
 		return math.Log2(x)
@@ -439,6 +483,7 @@ func logarithmOf(x float64) double {
 // Parameters:
 //   - x: the exponent.
 func Exp64To32(x float64) float32 {
+	kernel.FinishVectors()
 	v := math.Exp(x)
 	return narrow(x, v, float64(v*0x1p-48), Exp)
 }
