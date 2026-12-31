@@ -58,12 +58,13 @@ func init() {
 	for _, f := range encoderFormats {
 		formats = append(formats, f.pixels)
 	}
+	alphas := []avutil.AlphaMode{avutil.AlphaStraight}
 	options := []string{"compression_level", "dpi", "dpm", "pred", "flags"}
 	picture.RegisterEncoder(
 		avcodec.Descriptor{
 			Name: "png", LongName: "PNG (Portable Network Graphics) image", Options: append(slices.Clone(options), "threads"),
 		},
-		avcodec.VideoSupport{PixelFormats: formats},
+		avcodec.VideoSupport{PixelFormats: formats, Alphas: alphas},
 		func(frames *avcodec.Parameters, o *avutil.Options) (picture.Encoding, error) {
 			s, err := readSettings(frames, o)
 			if err != nil {
@@ -78,7 +79,7 @@ func init() {
 			Name: "apng", LongName: "APNG (Animated Portable Network Graphics) image", ID: "apng", Type: avcodec.Video,
 			Options: options,
 		},
-		VideoSupport: avcodec.VideoSupport{PixelFormats: formats[:len(formats)-1]},
+		VideoSupport: avcodec.VideoSupport{PixelFormats: formats[:len(formats)-1], Alphas: alphas},
 		New:          newAnimationEncoder,
 	})
 }

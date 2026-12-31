@@ -45,10 +45,30 @@ var pictureEncoders = map[string][]string{
 		"", "-pred 1", "-q:v 5", "-pix_fmt pal8", "-pix_fmt gray16 -pred dwt53", "-pix_fmt rgba64 -q:v 2", "-pix_fmt yuv420p -layer_rates 40,10 -prog rpcl",
 		"-format j2k -pix_fmt yuv422p10 -sop 1 -eph 1", "-pix_fmt yuv444p -tile_width 100 -tile_height 90 -pred 1",
 	},
-	"avi": {"-c:v png", "-c:v gif", "-c:v jpeg2000 -format j2k", "-c:v tiff"},
-	"mov": {"-c:v png", "-c:v png -pix_fmt gray", "-c:v jpeg2000 -q:v 3", "-c:v tiff -threads 3", "-c:v tiff -pix_fmt gray"},
-	"mkv": {"-c:v png -pix_fmt pal8", "-c:v tiff -pix_fmt yuv420p", "-c:v jpeg2000 -threads 3"},
-	"nut": {"-c:v png -pix_fmt rgba", "-c:v png -threads 3"},
+	"alias.pix qoi y.ras xbm xwd": {"", "-pix_fmt gray"},
+	"bmp pcx":                     {"", "-pix_fmt pal8", "-pix_fmt monob", "-pix_fmt rgb8", "-aspect 4:3"},
+	"dpx": {
+		"", "-pix_fmt gbrp10le -color_trc bt709", "-pix_fmt gbrp12be -color_primaries smpte170m", "-pix_fmt rgb48be -bits_per_raw_sample 10",
+		"-pix_fmt abgr -aspect 4:3",
+	},
+	"exr": {
+		"", "-pix_fmt gbrapf32le -vf format=rgba,colorkey=red:0.3:0.5", "-compression rle -aspect 4:3", "-compression zip1 -format half -gamma 2.2",
+		"-compression zip16 -pix_fmt grayf32le",
+	},
+	"fits":     {"", "-pix_fmt gray", "-pix_fmt gbrap16be"},
+	"hdr":      {"", "-aspect 4:3"},
+	"pam":      {"", "-pix_fmt rgba64be", "-pix_fmt ya8", "-pix_fmt monob"},
+	"pbm wbmp": {""},
+	"pfm phm":  {"", "-pix_fmt grayf32le"},
+	"pgm ppm":  {"", "-pix_fmt gray16be", "-pix_fmt rgb48be"},
+	"pgmyuv":   {"", "-pix_fmt yuv420p16be"},
+	"sgi":      {"", "-pix_fmt rgba", "-pix_fmt gray16le", "-pix_fmt rgb48be -rle 0"},
+	"tga":      {"", "-pix_fmt bgra", "-pix_fmt pal8", "-pix_fmt rgb555le -rle 0", "-pix_fmt pal8 -vf format=rgba,colorkey=red:0.3:0.5"},
+	"xface":    {"-s 48x48"},
+	"avi":      {"-c:v bmp", "-c:v bmp -pix_fmt pal8", "-c:v png", "-c:v gif", "-c:v jpeg2000 -format j2k", "-c:v tiff"},
+	"mov":      {"-c:v png", "-c:v png -pix_fmt gray", "-c:v jpeg2000 -q:v 3", "-c:v tiff -threads 3", "-c:v tiff -pix_fmt gray", "-c:v targa", "-c:v sgi", "-c:v exr"},
+	"mkv":      {"-c:v png -pix_fmt pal8", "-c:v tiff -pix_fmt yuv420p", "-c:v jpeg2000 -threads 3"},
+	"nut":      {"-c:v png -pix_fmt rgba", "-c:v png -threads 3", "-c:v targa -pix_fmt pal8", "-c:v dpx"},
 }
 
 // TestPictureEncodersAgainstFFmpeg compares the files from the encoders for pictures.
@@ -57,7 +77,7 @@ func TestPictureEncodersAgainstFFmpeg(t *testing.T) {
 	for extensions, list := range pictureEncoders {
 		for _, extension := range strings.Fields(extensions) {
 			for _, options := range list {
-				if slices.Contains([]string{"png", "tif", "jp2", "j2k"}, extension) {
+				if !slices.Contains([]string{"apng", "gif", "fits", "avi", "mov", "mkv", "nut"}, extension) {
 					options += " -update 1 -frames:v 1"
 				}
 				out := "out." + extension

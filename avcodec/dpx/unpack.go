@@ -1,4 +1,4 @@
-// x
+// DPX pictures: the pixels
 // Copyright (c) 2009 Jimmy Christensen
 //
 // This file is part of ffmpeg-go.

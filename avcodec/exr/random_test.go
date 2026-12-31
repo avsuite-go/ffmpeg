@@ -1,4 +1,4 @@
-// x
+// Random OpenEXR pictures for the tests
 // Copyright (c) 2006 Industrial Light & Magic, a division of Lucas Digital Ltd. LLC
 // Copyright (c) 2009 Jimmy Christensen
 //
@@ -49,11 +49,11 @@ func little(values ...any) (data []byte) {
 	return data
 }
 
-// deflate compresses data in the format of zlib.
+// zipBytes compresses data in the format of zlib.
 //
 // Parameters:
 //   - data: the data.
-func deflate(data []byte) []byte {
+func zipBytes(data []byte) []byte {
 	var out bytes.Buffer
 	w := zlib.NewWriter(&out)
 	_, _ = w.Write(data)
@@ -178,13 +178,13 @@ func (r *randomPicture) block(width, height, size int) []byte {
 	case compressionRLE:
 		return packRuns(r.bytes(size))
 	case compressionZIP1, compressionZIP16:
-		return deflate(r.bytes(size))
+		return zipBytes(r.bytes(size))
 	case compressionPXR24:
 		size = 0
 		for _, c := range r.channels {
 			size += width * height * c.packedSize()
 		}
-		return deflate(r.bytes(size))
+		return zipBytes(r.bytes(size))
 	case compressionB44, compressionB44A:
 		var data []byte
 		for _, c := range r.channels {
@@ -248,7 +248,7 @@ func (r *randomPicture) cosine(width, height int) []byte {
 		for range count {
 			ac = little(ac, symbols[r.IntN(len(symbols))])
 		}
-		ac = deflate(ac)
+		ac = zipBytes(ac)
 	}
 	// The first coefficients are also small, because the result must not depend on the type of an infinite or undefined number.
 	low, high := make([]byte, squares*3), make([]byte, squares*3)
@@ -260,14 +260,14 @@ func (r *randomPicture) cosine(width, height int) []byte {
 	for i := len(averages) - 1; i > 0; i-- {
 		averages[i] += 128 - averages[i-1]
 	}
-	dc := deflate(averages)
+	dc := zipBytes(averages)
 	var runs []byte
 	runsSize, alphaSize := 0, 0
 	if len(r.channels) > 3 {
 		alphaSize = width * height * 2
 		runs = packRuns(r.bytes(alphaSize))
 		runsSize = len(runs)
-		runs = deflate(runs)
+		runs = zipBytes(runs)
 	}
 	other := r.bytes(r.IntN(5))
 	return little([]uint64{2, uint64(len(other)), uint64(len(other)), uint64(len(ac)), uint64(len(dc)), uint64(len(runs)),

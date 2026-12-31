@@ -1,4 +1,4 @@
-// x
+// OpenEXR pictures: the other methods
 // Copyright (c) 2006 Industrial Light & Magic, a division of Lucas Digital Ltd. LLC
 // Copyright (c) 2009 Jimmy Christensen
 //

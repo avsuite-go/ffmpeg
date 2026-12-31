@@ -10,7 +10,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Package still decodes the picture files of many programs, computers and devices. Most of them have a short header and pixels with a
+// Package still decodes and encodes the picture files of many programs, computers and devices. Most of them have a short header and pixels with a
 // simple compression.
 package still
 

@@ -42,6 +42,10 @@ const (
 	faceSize      = 48  // The number of rows and of columns.
 	faceBlock     = 16  // The size of a block.
 	faceMostChars = 666 // The largest number of characters.
+
+	// The digits of the number are the visible characters.
+	faceFirstDigit = '!'
+	faceLastDigit  = '~'
 )
 
 // faceReader decodes the small pictures in the header of an e-mail.
@@ -130,23 +134,22 @@ func (n *faceNumber) squares(bitmap []byte, size int) {
 
 // ReadPicture implements [picture.Reader].
 func (d *faceReader) ReadPicture(packet *avcodec.Packet) (*avutil.Frame, error) {
-	const first, last = '!', '~' // The digits of the number are the visible characters.
 	f, err := d.NewFrame()
 	if err != nil {
 		return nil, err
 	}
 	var number faceNumber
-	digits, base := 0, big.NewInt(last-first+1)
+	digits, base := 0, big.NewInt(faceLastDigit-faceFirstDigit+1)
 	for _, c := range packet.Data {
 		if c == 0 || digits == faceMostChars {
 			break
 		}
-		if c < first || c > last {
+		if c < faceFirstDigit || c > faceLastDigit {
 			continue
 		}
 		digits++
 		number.Mul(&number.Int, base)
-		number.Add(&number.Int, big.NewInt(int64(c-first)))
+		number.Add(&number.Int, big.NewInt(int64(c-faceFirstDigit)))
 	}
 	var bitmap faceBitmap
 	for i := range 9 {
@@ -162,34 +165,47 @@ func (d *faceReader) ReadPicture(packet *avcodec.Packet) (*avutil.Frame, error) 
 	return f, nil
 }
 
-// predict changes the difference of each pixel to its value. The decoder gets a pixel from the 12 pixels before it: two in the same row,
-// and five in each of the two rows above it.
+// predict changes the difference of each pixel to its value.
 func (b *faceBitmap) predict() {
-	for y := range faceSize {
-		for x := range faceSize {
-			pixels := 0
-			for column := x - 2; column <= x+2; column++ {
-				for row := y - 2; row <= y; row++ {
-					// As in FFmpeg, the first row and the first column have no effect.
-					if column > 0 && column <= faceSize && row > 0 && (column < x || row < y) {
-						pixels = pixels<<1 | int(b[row*faceSize+column])
-					}
-				}
+	for i := range b {
+		b[i] ^= b.prediction(i%faceSize, i/faceSize)
+	}
+}
+
+// unpredict changes the value of each pixel to its difference. It starts with the last pixel, because a prediction uses the values of the
+// pixels before it.
+func (b *faceBitmap) unpredict() {
+	for i := len(b) - 1; i >= 0; i-- {
+		b[i] ^= b.prediction(i%faceSize, i/faceSize)
+	}
+}
+
+// prediction gets a pixel from the 12 pixels before it: two in the same row, and five in each of the two rows above it.
+//
+// Parameters:
+//   - x, y: the position of the pixel.
+func (b *faceBitmap) prediction(x, y int) byte {
+	pixels := 0
+	for column := x - 2; column <= x+2; column++ {
+		for row := y - 2; row <= y; row++ {
+			// As in FFmpeg, the first row and the first column have no effect.
+			if column > 0 && column <= faceSize && row > 0 && (column < x || row < y) {
+				pixels = pixels<<1 | int(b[row*faceSize+column])
 			}
-			kind := 3
-			switch x {
-			case 1, 2:
-				kind = x - 1
-			case faceSize - 1:
-				kind = 2
-			}
-			table := facePredictions[kind][2]
-			if y == 1 || y == 2 {
-				table = facePredictions[kind][y-1]
-			}
-			b[y*faceSize+x] ^= table[pixels>>3] >> (7 - pixels&7) & 1
 		}
 	}
+	kind := 3
+	switch x {
+	case 1, 2:
+		kind = x - 1
+	case faceSize - 1:
+		kind = 2
+	}
+	table := facePredictions[kind][2]
+	if y == 1 || y == 2 {
+		table = facePredictions[kind][y-1]
+	}
+	return table[pixels>>3] >> (7 - pixels&7) & 1
 }
 
 // facePredictions has one bit for each combination of the pixels before a pixel. The first index is the column. The second index is the

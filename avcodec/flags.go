@@ -71,3 +71,12 @@ func ReadFlags(o *avutil.Options) Flags { return ReadFlagsFrom(o, 0) }
 func ReadFlagsFrom(o *avutil.Options, value Flags) Flags {
 	return avutil.Flags(o, "flags", value, flagNames)
 }
+
+// IsBitExact tells if the user selected the flag [FlagBitExact], or the option "bitexact" that the program sets for all codecs.
+//
+// Parameters:
+//   - o: the options of the codec.
+func IsBitExact(o *avutil.Options) bool {
+	hasOption := o.Bool("bitexact", false)
+	return ReadFlags(o).Has(FlagBitExact) || hasOption
+}

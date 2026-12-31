@@ -415,6 +415,7 @@ type VideoSupport struct {
 	Ranges       []avutil.ColorRange
 	// UnofficialRanges replaces the field Ranges if the option strict permits formats that are not standard. It can be empty.
 	UnofficialRanges []avutil.ColorRange
+	Alphas           []avutil.AlphaMode
 	Location         avutil.ChromaLocation
 	Location422      avutil.ChromaLocation // The location for the pixel format yuv422p, if it is different.
 }
