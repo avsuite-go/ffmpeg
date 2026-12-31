@@ -62,9 +62,9 @@ func distanceFor(quality float32) float32 {
 	case quality >= 90:
 		return (100 - quality) * 0.10
 	case quality >= 30:
-		return 0.1 + (100-quality)*0.09
+		return 0.1 + float32((100-quality)*0.09)
 	case quality > 0:
-		return 15 + (59*quality-4350)*quality/9000
+		return 15 + float32((float32(59*quality)-4350)*quality)/9000
 	}
 	return 15
 }
