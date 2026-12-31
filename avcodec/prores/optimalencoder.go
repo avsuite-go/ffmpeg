@@ -92,9 +92,9 @@ type optimalEncoder struct {
 //   - o: the options.
 func openOptimal(frames *avcodec.Parameters, o *avutil.Options) (picture.Encoding, error) {
 	const (
-		automatic, qpToLambda = -1, 118
-		largestFixed          = 64
-		smallestRate          = 128
+		automatic    = -1
+		largestFixed = 64
+		smallestRate = 128
 	)
 	s, err := newSettings(frames, o, "Lavc")
 	if err != nil {
@@ -138,11 +138,8 @@ func openOptimal(frames *avcodec.Parameters, o *avutil.Options) (picture.Encodin
 		}
 	}
 
-	quality := o.Int("global_quality", 0, math.MinInt32, math.MaxInt32)
-	if q := o.Float("q", -1, -1, math.MaxFloat32); q >= 0 {
-		quality = int(qpToLambda * q)
-	}
-	switch own.fixed = quality / qpToLambda; {
+	quality := avcodec.ReadQuality(o)
+	switch own.fixed = quality / avcodec.QualityScale; {
 	case own.fixed < 0 || own.fixed > largestFixed:
 		return picture.Encoding{}, errors.New("the quantizer must be a number from 1 to 64")
 	case own.fixed == 0 && own.rate == 0:

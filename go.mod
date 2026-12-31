@@ -8,7 +8,7 @@ require (
 	github.com/avsuite-go/imagelibs/harfbuzz v0.0.0-20261231122245-7657f8ecefec
 	github.com/avsuite-go/kernels/base v0.0.0-20261227120216-6857dbf13264
 	github.com/avsuite-go/kernels/dav1d v0.0.0-20261227120216-6857dbf13264
-	github.com/avsuite-go/kernels/ffmpeg v0.0.0-20261227120638-4cc9538e51c7
+	github.com/avsuite-go/kernels/ffmpeg v0.0.0-20261231142618-b02b27ea3b8d
 	github.com/pion/dtls/v3 v3.1.16
 	github.com/quic-go/quic-go v0.66.0
 	github.com/quic-go/webtransport-go v0.14.0

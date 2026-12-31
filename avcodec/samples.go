@@ -107,8 +107,14 @@ type framer struct {
 	Encoder
 	queue SampleQueue
 	size  int
-	pad   bool            // Fill the last frame with silence.
+	pad   int             // Fill the last frame with silence to a multiple of this number of samples. Zero if this is not necessary.
 	base  avutil.Rational // The time base of the caller.
+}
+
+// Padder is an audio encoder that does not need a full last frame. [OpenEncoder] then adds only the silence that the encoder needs.
+type Padder interface {
+	// PadSamples returns the number of samples of which the last frame must be a multiple. FrameSize must also be a multiple.
+	PadSamples() int
 }
 
 // OpenEncoder makes an encoder that accepts audio frames of all sizes. If the encoder needs frames of a constant size, the
@@ -133,6 +139,9 @@ func OpenEncoder(d *EncoderDescriptor, frames *Parameters, base avutil.Rational,
 	if d.Type == Video {
 		complete := *frames
 		complete.TimeBase = base
+		if complete.Width > 0 && complete.Height > 0 && avutil.CheckAspect(complete.Width, complete.Height, complete.SampleAspect) != nil {
+			complete.SampleAspect = avutil.Rational{Num: 0, Den: 1} // The shape of the pixels is impossible, thus it is not known.
+		}
 		frames = &complete
 	}
 	compliance := options.Compliance()
@@ -149,7 +158,13 @@ func OpenEncoder(d *EncoderDescriptor, frames *Parameters, base avutil.Rational,
 		return nil, fmt.Errorf("the encoder %q is experimental. To use it, give the option -strict experimental: %w", d.Name, avutil.ErrUnsupported)
 	}
 	if size := e.Parameters().FrameSize; size > 0 && d.Type == Audio {
-		return &framer{Encoder: e, size: size, pad: !d.SmallLastFrame, base: base}, nil
+		f := &framer{Encoder: e, size: size, base: base}
+		if padder, ok := e.(Padder); ok {
+			f.pad = padder.PadSamples()
+		} else if !d.SmallLastFrame {
+			f.pad = size
+		}
+		return f, nil
 	}
 	return e, nil
 }
@@ -215,12 +230,12 @@ func (e *framer) Encode(frame *avutil.Frame, emit func(*Packet) error) error {
 func (e *framer) encodeNext(count int, emit func(*Packet) error) error {
 	f := e.queue.Pop(count)
 	defer func() { f.Release() }()
-	if count < e.size && e.pad {
-		short := f
-		f = &avutil.Frame{SampleFormat: short.SampleFormat, SampleRate: short.SampleRate, Layout: short.Layout, Samples: e.size}
+	if e.pad > 0 && count%e.pad != 0 {
+		short, size := f, (count+e.pad-1)/e.pad*e.pad
+		f = &avutil.Frame{SampleFormat: short.SampleFormat, SampleRate: short.SampleRate, Layout: short.Layout, Samples: size}
 		f.AllocateAudio()
 		f.CopyProperties(short)
-		f.RawBits, f.Padding = short.RawBits, e.size-count
+		f.RawBits, f.Padding = short.RawBits, size-count
 		for p, plane := range f.Data {
 			f.SampleFormat.Silence(plane[copy(plane, short.Data[p]):])
 		}

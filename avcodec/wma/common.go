@@ -44,6 +44,17 @@ const (
 type coefficientBook struct {
 	codes *bitio.VLC
 	runs  []run
+
+	// These fields are for the encoder.
+	lengths []uint8
+	bits    []uint32
+	levels  []levelCodes // The first entry is for level 1.
+}
+
+// levelCodes has the codes for one level.
+type levelCodes struct {
+	first int32 // The symbol for the level without zeros before it.
+	count int32 // The number of symbols. Each one has one zero more.
 }
 
 // newCoefficientBook makes a table.
@@ -52,8 +63,11 @@ type coefficientBook struct {
 //   - lengths, codes: the variable-length codes.
 //   - counts: the number of codes for each level. The first code of a level has no zeros, the second one has one zero.
 func newCoefficientBook(lengths []uint8, codes []uint32, counts []uint16) coefficientBook {
-	b := coefficientBook{bitio.MustVLC(9, bitio.Codes(lengths, codes)), make([]run, firstRun, len(codes))}
+	b := coefficientBook{
+		codes: bitio.MustVLC(9, bitio.Codes(lengths, codes)), runs: make([]run, firstRun, len(codes)), lengths: lengths, bits: codes,
+	}
 	for i, count := range counts {
+		b.levels = append(b.levels, levelCodes{int32(len(b.runs)), int32(count)})
 		for zeros := range min(count, uint16(len(codes)-len(b.runs))) {
 			b.runs = append(b.runs, run{zeros, float32(i + 1)})
 		}
@@ -101,6 +115,42 @@ func (b *coefficientBook) read(r *bitio.Reader, dst []float32, start, count int,
 		return errCoefficients
 	}
 	return nil
+}
+
+// write writes the coefficients of a block. It returns false if a coefficient is too large.
+//
+// Parameters:
+//   - w: the writer.
+//   - values: the coefficients.
+//   - levelBits, zeroBits: the size of a coefficient without a code, and of the number of zeros before it.
+func (b *coefficientBook) write(w *bitio.Writer, values []int32, levelBits, zeroBits int) bool {
+	zeros := int32(0)
+	for _, v := range values {
+		if v == 0 {
+			zeros++
+			continue
+		}
+		symbol, level := int32(symbolEscape), max(v, -v)
+		if int(level) <= len(b.levels) {
+			if c := b.levels[level-1]; zeros < c.count {
+				symbol = c.first + zeros
+			}
+		}
+		w.Bits(int(b.lengths[symbol]), b.bits[symbol])
+		if symbol == symbolEscape {
+			if level>>levelBits != 0 {
+				return false
+			}
+			w.Bits(levelBits, uint32(level))
+			w.Bits(zeroBits, uint32(zeros))
+		}
+		w.Flag(v < 0)
+		zeros = 0
+	}
+	if zeros > 0 {
+		w.Bits(int(b.lengths[symbolEnd]), b.bits[symbolEnd])
+	}
+	return true
 }
 
 // frameBits returns the binary logarithm of the number of samples in a frame.

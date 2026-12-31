@@ -63,19 +63,43 @@ func AddCenteredRow[T Sample](dst, src []T, mask T) { addRow(dst, src, mask, mas
 //   - flip: the bit that changes, or zero. For the highest bit, this is equal to a subtraction of the middle of the range.
 func addRow[T Sample](dst, src []T, mask, flip T) {
 	const step = 8
-	size := int(unsafe.Sizeof(mask))
 	a, b := avutil.Bytes(dst), avutil.Bytes(src[:len(dst)])
-	ones := ^uint64(0) / uint64(^T(0)) // The value 1 for each sample.
-	low := ones * uint64(mask>>1)
-	high := ones*uint64(mask) - low
-	flips := ones * uint64(flip)
+	low, high := packedMasks(mask)
+	flips := packedOnes(mask) * uint64(flip)
 	for i := 0; i+step <= len(a); i += step {
 		sum := addPacked(binary.LittleEndian.Uint64(a[i:]), binary.LittleEndian.Uint64(b[i:]), low, high)
 		binary.LittleEndian.PutUint64(a[i:], sum^flips)
 	}
-	for i := len(a) &^ (step - 1) / size; i < len(dst); i++ {
+	for i := packedCount(dst); i < len(dst); i++ {
 		dst[i] = (dst[i]+src[i])&mask ^ flip
 	}
+}
+
+// packedOnes returns the value 1 for each sample in 8 bytes.
+//
+// Parameters:
+//   - v: the function uses only its type.
+func packedOnes[T Sample](v T) uint64 { return ^uint64(0) / uint64(^(v & 0)) }
+
+// packedMasks returns the masks for calculations with all samples in 8 bytes.
+//
+// Parameters:
+//   - mask: the bits that a sample can have.
+//
+// The result high has the highest bit of each sample, and low has the other bits.
+func packedMasks[T Sample](mask T) (low, high uint64) {
+	ones := packedOnes(mask)
+	low = ones * uint64(mask>>1)
+	return low, ones*uint64(mask) - low
+}
+
+// packedCount returns the number of samples in the complete groups of 8 bytes.
+//
+// Parameters:
+//   - row: the samples.
+func packedCount[T Sample](row []T) int {
+	group := 8 / int(unsafe.Sizeof(T(0)))
+	return len(row) / group * group
 }
 
 // addPacked adds the pairs of samples in two numbers. A carry does not go to the next sample.
@@ -85,6 +109,11 @@ func addRow[T Sample](dst, src []T, mask, flip T) {
 //   - low: the bits of the samples without the highest bit of each sample.
 //   - high: the highest bit of each sample.
 func addPacked(a, b, low, high uint64) uint64 { return (a&low + b&low) ^ (a^b)&high }
+
+// subtractPacked subtracts the samples in a number from those in a different number. The parameters are the same as for [addPacked].
+func subtractPacked(a, b, low, high uint64) uint64 {
+	return ((a | high - b&low) ^ (a^b^high)&high) & (low | high)
+}
 
 // AddGradient adds the sample above and the left sample to each sample, and subtracts the sample to the left above.
 // It returns the last value of the sum in left.

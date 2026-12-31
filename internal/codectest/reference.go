@@ -14,11 +14,13 @@
 package codectest
 
 import (
+	"bytes"
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"hash/fnv"
 	"maps"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -195,7 +197,8 @@ func CheckEncodeSummary(t *testing.T, want, encoder string, format avcodec.Param
 }
 
 // CheckEncodeList calls [CheckEncodeSummary] for each line of a list. A line has the encoder, the number of channels, the
-// sample rate, the number of samples for each channel, and options such as trellis=3. The result follows after " = ".
+// sample rate, the number of samples for each channel, and options such as trellis=3. The option format=fltp selects the format of
+// the samples, layout=5.1(side) selects the layout, and raw=24 gives the number of bits with information in each sample. The result follows after " = ".
 //
 // Parameters:
 //   - t: the test.
@@ -234,13 +237,88 @@ func parseEncoderCase(tb testing.TB, arguments string) encoderCase {
 	if n, err := fmt.Sscan(strings.Join(fields[1:], " "), &channels, &rate, &count); n != 3 {
 		tb.Fatalf("%q: %v", arguments, err)
 	}
-	return encoderCase{
+	c := encoderCase{
 		encoder: d.Name,
 		format: avcodec.Parameters{
 			Type: avcodec.Audio, SampleRate: rate, SampleFormat: d.SampleFormats[0], Layout: avutil.DefaultLayout(channels),
 		},
-		samples: testmedia.Audio(rate, channels)[:2*count*channels],
 		options: parseOptions(fields[4:]),
+	}
+	take := func(name string, set func(text string) error) {
+		if text, ok := c.options[name]; ok {
+			delete(c.options, name)
+			if err := set(text); err != nil {
+				tb.Fatal(err)
+			}
+		}
+	}
+	take("raw", func(text string) (err error) {
+		c.format.BitsPerRawSample, err = strconv.Atoi(text)
+		return err
+	})
+	take("layout", func(text string) (err error) {
+		c.format.Layout, err = avutil.ParseLayout(text)
+		return err
+	})
+	c.samples = testmedia.Audio(rate, channels)[:2*count*channels]
+	take("format", func(text string) (err error) {
+		c.format.SampleFormat, err = avutil.ParseSampleFormat(text)
+		c.samples = convertSamples(c.samples, &c.format)
+		return err
+	})
+	return c
+}
+
+// convertSamples changes samples with 16 bits to a different format. The larger formats also get low bits that are not zero.
+//
+// Parameters:
+//   - samples: the samples.
+//   - format: the format of the result.
+func convertSamples(samples []byte, format *avcodec.Parameters) (result []byte) {
+	size, isFloat := format.SampleFormat.Size(), format.SampleFormat == avutil.SampleFloat || format.SampleFormat == avutil.SampleFloatPlanar
+	if size == 2 {
+		return samples
+	}
+	for i := 0; i < len(samples); i += 2 {
+		v := int32(int16(binary.LittleEndian.Uint16(samples[i:])))
+		switch {
+		case size == 1:
+			result = append(result, byte(v>>8+0x80))
+		case isFloat:
+			result = binary.LittleEndian.AppendUint32(result, math.Float32bits(float32(v)/32768))
+		default:
+			wide := v<<16 | int32(i*40503)&0xFFFF
+			if raw := format.BitsPerRawSample; raw > 0 {
+				wide &= -1 << (32 - raw)
+			}
+			result = binary.LittleEndian.AppendUint32(result, uint32(wide))
+		}
+	}
+	return result
+}
+
+// CheckLosslessList encodes and decodes the samples for each line of a list, and compares them.
+//
+// Parameters:
+//   - t: the test.
+//   - list: refer to [CheckEncodeList]. The results in the list are not important.
+func CheckLosslessList(t *testing.T, list string) {
+	for line := range strings.Lines(list) {
+		arguments, _, _ := strings.Cut(strings.TrimSpace(line), " = ")
+		t.Run(strings.ReplaceAll(arguments, " ", "_"), func(t *testing.T) {
+			c := parseEncoderCase(t, arguments)
+			want := planes(&c.format, c.samples)
+			packets := Encode(t, c.encoder, &c.format, c.options, want...)
+			got := Decode(t, &c.format, packets)
+			if len(got) != len(want) {
+				t.Fatalf("got %d planes, want %d", len(got), len(want))
+			}
+			for i := range got {
+				if !bytes.Equal(got[i], want[i]) {
+					t.Errorf("the samples of plane %d changed", i)
+				}
+			}
+		})
 	}
 }
 

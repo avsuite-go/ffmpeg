@@ -101,6 +101,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/msvideo1"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/musepack"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/nellymoser"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/null"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/on2avc"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/opus"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/packed"

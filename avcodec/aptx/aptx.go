@@ -16,7 +16,7 @@
 
 // Ported to Go from libavcodec/aptxdec.c, libavcodec/aptx.c and libavcodec/aptx.h in FFmpeg 9.1.
 
-// Package aptx contains the decoders for aptX and aptX HD, two codecs of Bluetooth headsets.
+// Package aptx contains the decoders and the encoders for aptX and aptX HD, two codecs of Bluetooth headsets.
 package aptx
 
 import (
@@ -52,29 +52,59 @@ type variant struct {
 var standard = variant{
 	name: "aptx", longName: "aptX", wordSize: 2, bits: [bandCount]uint{7, 4, 2, 3},
 	bands: [bandCount]quantizer{
-		{levelsLow[:], dithersLow[:], changesLow[:], 0x11FF, 24},
-		{levelsMiddleLow[:], dithersMiddleLow[:], changesMiddleLow[:], 0x14FF, 12},
-		{levelsMiddleHigh[:], dithersMiddleHigh[:], changesMiddleHigh[:], 0x16FF, 6},
-		{levelsHigh[:], dithersHigh[:], changesHigh[:], 0x15FF, 12},
+		{levelsLow[:], dithersLow[:], shapesLow[:], changesLow[:], 0x11FF, 24},
+		{levelsMiddleLow[:], dithersMiddleLow[:], shapesMiddleLow[:], changesMiddleLow[:], 0x14FF, 12},
+		{levelsMiddleHigh[:], dithersMiddleHigh[:], shapesMiddleHigh[:], changesMiddleHigh[:], 0x16FF, 6},
+		{levelsHigh[:], dithersHigh[:], shapesHigh[:], changesHigh[:], 0x15FF, 12},
 	},
 }
 
 var highDefinition = variant{
 	name: "aptx_hd", longName: "aptX HD", wordSize: 3, bits: [bandCount]uint{9, 6, 4, 5},
 	bands: [bandCount]quantizer{
-		{levelsHDLow[:], dithersHDLow[:], changesHDLow[:], 0x11FF, 24},
-		{levelsHDMiddleLow[:], dithersHDMiddleLow[:], changesHDMiddleLow[:], 0x14FF, 12},
-		{levelsHDMiddleHigh[:], dithersHDMiddleHigh[:], changesHDMiddleHigh[:], 0x16FF, 6},
-		{levelsHDHigh[:], dithersHDHigh[:], changesHDHigh[:], 0x15FF, 12},
+		{levelsHDLow[:], dithersHDLow[:], shapesHDLow[:], changesHDLow[:], 0x11FF, 24},
+		{levelsHDMiddleLow[:], dithersHDMiddleLow[:], shapesHDMiddleLow[:], changesHDMiddleLow[:], 0x14FF, 12},
+		{levelsHDMiddleHigh[:], dithersHDMiddleHigh[:], shapesHDMiddleHigh[:], changesHDMiddleHigh[:], 0x16FF, 6},
+		{levelsHDHigh[:], dithersHDHigh[:], shapesHDHigh[:], changesHDHigh[:], 0x15FF, 12},
 	},
 }
 
 // decoder is the decoder for aptX and aptX HD.
 type decoder struct {
 	audiodec.Base
+	coder
+	filters [channelCount]synthesis
+}
+
+// coder is the part that the decoder and the encoder have in common.
+type coder struct {
 	*variant
 	position int // The position in a group of 8 blocks. The parity bit of the last one is different.
 	channels [channelCount]channel
+}
+
+// newCoder returns the initial state.
+//
+// Parameters:
+//   - v: the variant of the codec.
+func newCoder(v *variant) coder {
+	c := coder{variant: v}
+	for i := range c.channels {
+		for j := range c.channels[i].bands {
+			c.channels[i].bands[j] = newBand(&v.bands[j])
+		}
+	}
+	return c
+}
+
+// nextParity returns the parity that the next block must have.
+func (c *coder) nextParity() int32 {
+	isLast := c.position == 7
+	c.position = (c.position + 1) & 7
+	if isLast {
+		return 1
+	}
+	return 0
 }
 
 // channel contains the state of a channel.
@@ -82,7 +112,6 @@ type channel struct {
 	history int32 // The last codes, which give the noise for the next block.
 	codes   [bandCount]int32
 	bands   [bandCount]band
-	filter  synthesis
 }
 
 // newDecoder creates a decoder.
@@ -91,14 +120,9 @@ type channel struct {
 //   - stream: the format of the stream.
 //   - v: the variant of the codec.
 func newDecoder(stream *avcodec.Parameters, v *variant) (avcodec.Decoder, error) {
-	d := &decoder{Base: audiodec.NewBase(stream, avutil.SampleS32Planar), variant: v}
+	d := &decoder{Base: audiodec.NewBase(stream, avutil.SampleS32Planar), coder: newCoder(v)}
 	if d.Channels() != channelCount {
 		return nil, audiodec.ErrChannels
-	}
-	for i := range d.channels {
-		for j := range d.channels[i].bands {
-			d.channels[i].bands[j] = newBand(&v.bands[j])
-		}
 	}
 	return d, nil
 }
@@ -128,11 +152,9 @@ func (d *decoder) packet(data []byte) (used int, err error) {
 			}
 			data = data[d.wordSize:]
 			parity ^= c.decode(word, &d.bits)
-			c.filter.run((*[bandCount]int32)(out[j][i*bandCount:]), &c.bands)
+			d.filters[j].run((*[bandCount]int32)(out[j][i*bandCount:]), &c.bands)
 		}
-		isLast := d.position == 7
-		d.position = (d.position + 1) & 7
-		if parity != 0 != isLast {
+		if parity != d.nextParity() {
 			return 0, audiodec.ErrPacket // The packet is not synchronous.
 		}
 	}
@@ -144,13 +166,8 @@ func (d *decoder) packet(data []byte) (used int, err error) {
 // Parameters:
 //   - word: the data. The codes start with the lowest bits.
 //   - bits: the number of bits for each band.
-func (c *channel) decode(word uint32, bits *[bandCount]uint) (parity int32) {
-	recent := c.codes[0]&3 | c.codes[1]&2<<1 | c.codes[2]&1<<3
-	c.history = recent<<8 + c.history<<4
-	product := 5184443 * int64(c.history>>7)
-	noise := int32(product*4 + product>>22)
-	parity = noise >> 25 & 1
-
+func (c *channel) decode(word uint32, bits *[bandCount]uint) int32 {
+	noise, parity := c.nextNoise()
 	for i, n := range bits {
 		c.codes[i] = int32(word<<(32-n)) >> (32 - n)
 		word >>= n
@@ -160,7 +177,20 @@ func (c *channel) decode(word uint32, bits *[bandCount]uint) (parity int32) {
 	last := &c.codes[bandCount-1]
 	*last, parity = *last&^1|parity, *last&1
 	for i := range c.bands {
-		c.bands[i].decode(c.codes[i], noise<<(23-5*i))
+		c.bands[i].decode(c.codes[i], noise[i])
 	}
 	return parity
+}
+
+// nextNoise returns the noise for each band of the next block, which depends on the last codes. The second result is the bit with
+// which the parity of the block starts.
+func (c *channel) nextNoise() (noise [bandCount]int32, parity int32) {
+	recent := c.codes[0]&3 | c.codes[1]&2<<1 | c.codes[2]&1<<3
+	c.history = recent<<8 + c.history<<4
+	product := 5184443 * int64(c.history>>7)
+	random := int32(product*4 + product>>22)
+	for i := range noise {
+		noise[i] = random << (23 - 5*i)
+	}
+	return noise, random >> 25 & 1
 }

@@ -15,7 +15,7 @@
 // Ported to Go from libavcodec/null.c in FFmpeg 9.1.
 
 // Package simpleaudio decodes small audio codecs that do not have parts in common with other codecs. Most of them come from games
-// and from old computers.
+// and from old computers. The package also has the encoder for DFPWM.
 package simpleaudio
 
 import (
@@ -42,20 +42,6 @@ func newDecoder(stream *avcodec.Parameters, samples avutil.SampleFormat) decoder
 // Decode implements [avcodec.Decoder].
 func (d *decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error) error {
 	return d.Run(packet, emit, d.decode)
-}
-
-func init() {
-	audiodec.Register(audiodec.Codec{Name: "anull", LongName: "null audio", New: newNull})
-}
-
-// newNull makes a decoder that ignores the packets.
-//
-// Parameters:
-//   - stream: the format of the stream.
-func newNull(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder, error) {
-	d := newDecoder(stream, avutil.SampleNone)
-	d.decode = audiodec.Whole(func([]byte) error { return nil })
-	return &d, nil
 }
 
 // clip8 limits a sample to 8 bits without a sign.

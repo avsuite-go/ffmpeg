@@ -13,14 +13,15 @@ These tables show the most important formats. The commands `ffmpeg -formats`, `f
 | Common | MPEG-1, MPEG-2, MPEG-4 (DivX and Xvid), H.263, H.261, Motion JPEG | Yes | Yes |
 | | WMV 7 and 8, Flash, RealVideo 1 and 2 | Yes | Yes |
 | | WMV 9 (VC-1), RealVideo 3, 4 and 6, VP8, VP6, VP3, Theora | Yes | No |
-| Editing | ProRes, DNxHD, DNxHR, CineForm | Yes | Yes |
-| | DV, Canopus HQ, Apple Intermediate Codec, VC-2 | Yes | No |
+| Editing | ProRes, DNxHD, DNxHR, CineForm, DV | Yes | Yes |
+| | Canopus HQ, Apple Intermediate Codec, VC-2 | Yes | No |
 | | SpeedHQ | Yes | Yes |
 | Open | Dirac, Snow | Yes | No |
 | Television in China | AVS | Yes | No |
-| Lossless | FFV1 | Yes | Yes |
-| | HuffYUV, Lagarith, Ut Video, MagicYUV | Yes | No |
-| Old | Cinepak, Indeo, Sorenson Video, QuickTime Animation, and many screen recorders | Yes | No |
+| Lossless | FFV1, HuffYUV, Ut Video, MagicYUV, and uncompressed video | Yes | Yes |
+| | Lagarith | Yes | No |
+| Old | QuickTime Animation | Yes | Yes |
+| | Cinepak, Indeo, Sorenson Video, and many screen recorders | Yes | No |
 | Games | Bink, Smacker, and the videos of many old computer games and game consoles | Yes | No |
 
 ## Sound
@@ -28,14 +29,16 @@ These tables show the most important formats. The commands `ffmpeg -formats`, `f
 | Group | Formats | Read | Write |
 | --- | --- | --- | --- |
 | Common | MP3, MP2, AAC, Opus, Vorbis, WAV and other PCM, ADPCM | Yes | Yes |
-| | HE-AAC, xHE-AAC, Windows Media Audio | Yes | No |
-| Lossless | FLAC, ALAC, Dolby TrueHD, MLP | Yes | Yes |
-| | Monkey's Audio, WavPack, TTA, TAK, DSD | Yes | No |
+| | Windows Media Audio | Yes | Versions 1 and 2 |
+| | HE-AAC, xHE-AAC | Yes | No |
+| Lossless | FLAC, ALAC, WavPack, TTA, Dolby TrueHD, MLP | Yes | Yes |
+| | Monkey's Audio, TAK, DSD | Yes | No |
 | Film and television | AC-3, E-AC-3 (Dolby Digital), DTS | Yes | Yes |
 | | Dolby AC-4 | [With a separate command](EXAMPLES.md#read-dolby-ac-4-sound) | No |
 | | Dolby Atmos objects in Dolby TrueHD and E-AC-3 | With [Dolby Atmos](atmos/README.md) | No |
 | | Dolby Atmos master files | No | With Dolby Atmos |
-| Speech and devices | AMR, Speex, G.723.1, G.729, GSM, ATRAC, aptX, SBC, RealAudio, Musepack | Yes | No |
+| Speech and devices | aptX, SBC, G.723.1, Nellymoser, RealAudio 14.4 | Yes | Yes |
+| | AMR, Speex, G.729, GSM, ATRAC, other RealAudio, Musepack | Yes | No |
 | Music | MIDI, with a SoundFont file, and the music of Doom | Yes | No |
 | | Commodore 64 music (SID) | With the GPL parts | No |
 

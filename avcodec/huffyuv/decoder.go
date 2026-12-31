@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/huffyuvdec.c in FFmpeg 9.1.
 
-// Package huffyuv contains the decoders for HuffYUV, for its FFmpeg variant and for HuffYUV MT.
+// Package huffyuv contains the decoders and the encoders for HuffYUV and for its FFmpeg variant, and the decoder for HuffYUV MT.
 package huffyuv
 
 import (

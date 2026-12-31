@@ -84,7 +84,31 @@ const (
 	levelBits  = 9   // A symbol has the level in the lowest bits.
 	levelStart = 1 << (levelBits - 1)
 	tableBits  = 10
+
+	levelLength = 15 // The number of bits of the longest codes, which are only for a level.
 )
+
+// eachCode calls a function for each code. The codes are in ascending order.
+//
+// Parameters:
+//   - add: gets the number of bits of the code, the number of zeros, and the absolute level after them. If the level is not zero, one
+//     more bit with the sign follows the code.
+func eachCode(add func(length int8, run, level int)) {
+	const runLength = 13
+	next := 0
+	for i, count := range [...]int{0, 1, 1, 4, 4, 4, 8, 16, 16, 7, 8, 20} {
+		for _, c := range commonCodes[next:][:count] {
+			add(int8(i+1), int(c[0]), int(c[1]))
+		}
+		next += count
+	}
+	for run := range 64 {
+		add(runLength, run, 0)
+	}
+	for level := range levelStart {
+		add(levelLength, 0, level)
+	}
+}
 
 // coefficientCodes has the codes for a number of zeros and the level after them. A symbol is the number of zeros plus one, and the
 // level plus levelStart.
@@ -96,29 +120,17 @@ var coefficientCodes = sync.OnceValue(func() *bitio.VLC {
 	// add adds a code. If the level is not zero, the last bit is the sign.
 	add := func(length int8, run, level int) {
 		symbol := (run+1)<<levelBits + levelStart
-		if level == 0 {
+		switch {
+		case level == 0 && length == levelLength: // This code has no sign, but the decoder ignores one more bit. No encoder uses it.
+			lengths, symbols = append(lengths, length+1, length+1), append(symbols, int32(symbol), int32(symbol))
+			return
+		case level == 0:
 			lengths, symbols = append(lengths, length), append(symbols, int32(symbol))
 			return
 		}
 		lengths, symbols = append(lengths, length+1, length+1), append(symbols, int32(symbol+level), int32(symbol-level))
 	}
-	next := 0
-	for i, count := range [...]int{0, 1, 1, 4, 4, 4, 8, 16, 16, 7, 8, 20} {
-		for _, c := range commonCodes[next:][:count] {
-			add(int8(i+1), int(c[0]), int(c[1]))
-		}
-		next += count
-	}
-	const runLength, levelLength = 13, 15
-	for run := range 64 {
-		add(runLength, run, 0)
-	}
-	// The code for level zero has no sign, but the decoder ignores one more bit. No encoder uses this code.
-	add(levelLength+1, 0, 0)
-	add(levelLength+1, 0, 0)
-	for level := 1; level < levelStart; level++ {
-		add(levelLength, 0, level)
-	}
+	eachCode(add)
 	return bitio.MustVLC(tableBits, bitio.CodesFromLengths(lengths, symbols))
 })
 
@@ -131,22 +143,31 @@ const (
 	classes      = 4  // The number of classes of blocks.
 )
 
+// quantizerShifts has the shifts of a quantizer for each area of a block. Refer to areaEnds.
+var quantizerShifts = [quantizers][classes]uint8{
+	{3, 3, 4, 4}, {3, 3, 4, 4}, {2, 3, 3, 4}, {2, 3, 3, 4}, {2, 2, 3, 3}, {2, 2, 3, 3}, {1, 2, 2, 3}, {1, 2, 2, 3},
+	{1, 1, 2, 2}, {1, 1, 2, 2}, {0, 1, 1, 2}, {0, 1, 1, 2}, {0, 0, 1, 1}, {0, 0, 1, 1}, {0, 0, 0, 1},
+}
+
+// classQuantizers has the number that the class of a block adds to the number of its quantizer.
+var classQuantizers = [classes]int{6, 3, 0, 1}
+
+// areaEnds has the positions after the last coefficient of each area. All coefficients of an area have the same shift.
+var areaEnds = [classes]int{6, 21, 43, 64}
+
+// highSteps has the steps of the quantizers for high resolution.
+var highSteps = [quantizersHD]uint32{1, 1, 2, 3, 4, 5, 6, 7, 8, 16, 18, 20, 22, 24, 28, 52}
+
 // standardFactors returns the factors for frames with standard resolution. The table has a part for usual blocks and one for blocks
 // with two fields. The same two parts follow with larger factors.
 var standardFactors = sync.OnceValue(func() (table factorTable) {
-	// These are the shifts of a quantizer for each area of a block. The areas end at these positions.
-	shifts := [quantizers][classes]uint8{
-		{3, 3, 4, 4}, {3, 3, 4, 4}, {2, 3, 3, 4}, {2, 3, 3, 4}, {2, 2, 3, 3}, {2, 2, 3, 3}, {1, 2, 2, 3}, {1, 2, 2, 3},
-		{1, 1, 2, 2}, {1, 1, 2, 2}, {0, 1, 1, 2}, {0, 1, 1, 2}, {0, 0, 1, 1}, {0, 0, 1, 1}, {0, 0, 0, 1},
-	}
-	ends := [classes]int{6, 21, 43, 64}
 	for extra := uint8(1); extra <= 2; extra++ {
 		for _, w := range [2]*[64]uint32{&weights, &fieldWeights} {
-			for _, shift := range shifts {
+			for _, shift := range quantizerShifts {
 				area := 0
 				var factors [64]uint32
 				for i, v := range w {
-					if i == ends[area] {
+					if i == areaEnds[area] {
 						area++
 					}
 					factors[i] = v << (shift[area] + extra)
@@ -165,10 +186,9 @@ var standardFactors = sync.OnceValue(func() (table factorTable) {
 //   - luma, chroma: the weights.
 func newHighFactors(luma, chroma *[64]uint32) (table factorTable) {
 	const shift = 9
-	steps := [quantizersHD]uint32{1, 1, 2, 3, 4, 5, 6, 7, 8, 16, 18, 20, 22, 24, 28, 52}
 	for _, w := range [2]*[64]uint32{luma, chroma} {
 		for class := range classes {
-			for _, step := range steps {
+			for _, step := range highSteps {
 				var factors [64]uint32
 				for i, v := range w {
 					factors[i] = step << (class + shift) * v

@@ -16,7 +16,8 @@
 // Ported to Go from libavcodec/pcm-bluray.c in FFmpeg 9.1.
 
 // Package discpcm decodes samples without compression whose packets have a header: those of Blu-ray, DVD-Video, DVD-Audio,
-// SMPTE 302M and Leitch LXF. The header of a packet can change the format of the samples.
+// SMPTE 302M and Leitch LXF. The header of a packet can change the format of the samples. The package also has encoders for Blu-ray,
+// DVD-Video and SMPTE 302M.
 package discpcm
 
 import (

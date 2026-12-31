@@ -181,6 +181,12 @@ func (s *encodedStream) audioOptions(g *outputOptions) error {
 	g.sampleFormats, g.sampleRates, g.layouts = s.descriptor.SampleFormats, s.descriptor.SampleRates, s.descriptor.Layouts
 	if channels := int(o.integer("ac", 0)); channels > 0 {
 		g.layout = avutil.DefaultLayout(channels)
+		for _, layout := range g.layouts {
+			if layout.Channels == channels {
+				g.layout = layout // The first layout that the encoder accepts is better than the usual one.
+				break
+			}
+		}
 	}
 	if text, given := o.text("ch_layout"); given {
 		layout, err := avutil.ParseLayout(text)
