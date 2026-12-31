@@ -17,6 +17,20 @@ GLOBL words8<>(SB), RODATA|NOPTR, $8
 	MOVE from, (DI)         \
 	MOVE other, (DI)(R12*1)
 
+// CHANGE limits the difference between the samples at one side and the block. D gets the change, and Y1 and Y2 get the smallest and the
+// largest samples. Y0 is the block, Y13 is the strength, and X14 is the shift.
+#define CHANGE(from, X, Y, D) \
+	VMOVDQU     (from), X                    \
+	VINSERTI128 $1, (from)(BX*1), Y, Y       \
+	VPMINUW     Y, Y1, Y1                    \
+	VPMAXSW     Y, Y2, Y2                    \
+	VPSUBW      Y0, Y, Y                     \
+	VPABSW      Y, D                         \
+	VPSRLW      X14, D, Y7                   \
+	VPSUBUSW    Y7, Y13, Y7                  \
+	VPMINUW     Y7, D, D                     \
+	VPSIGNW     Y, D, D
+
 // func filterAlongAsm(dst *uint8, stride int, src *int16, from int, taps *alongTap, count, width, height, size int)
 TEXT ·filterAlongAsm(SB), NOSPLIT, $0-72
 	MOVQ dst+0(FP), DI
@@ -39,23 +53,18 @@ rows: // Two rows of the block are in one vector.
 	MOVQ AX, R8
 	MOVQ CX, R9
 tap:
-	MOVQ (R8), R10
-	ADDQ SI, R10
-	VMOVDQU (R10), X4
-	VINSERTI128 $1, (R10)(BX*1), Y4, Y4
-	VPMINUW Y4, Y1, Y1
-	VPMAXSW Y4, Y2, Y2
-	VPSUBW Y0, Y4, Y5
-	VPABSW Y5, Y6
-	VMOVQ 8(R8), X7
-	VPSRLW X7, Y6, Y7
-	VPBROADCASTW 16(R8), Y8
-	VPSUBUSW Y7, Y8, Y8
-	VPMINUW Y8, Y6, Y6
-	VPSIGNW Y5, Y6, Y6
+	MOVQ (R8), R11
+	LEAQ (SI)(R11*1), R10
+	NEGQ R11
+	ADDQ SI, R11
+	VMOVQ 8(R8), X14
+	VPBROADCASTW 16(R8), Y13
+	CHANGE(R10, X4, Y4, Y5)
+	CHANGE(R11, X6, Y6, Y8)
+	VPADDW Y8, Y5, Y5
 	VPBROADCASTW 18(R8), Y8
-	VPMULLW Y8, Y6, Y6
-	VPADDW Y6, Y3, Y3
+	VPMULLW Y8, Y5, Y5
+	VPADDW Y5, Y3, Y3
 	ADDQ $24, R8
 	DECQ R9
 	JNZ  tap

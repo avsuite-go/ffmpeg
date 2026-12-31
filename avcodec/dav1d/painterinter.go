@@ -7,6 +7,12 @@
 
 package dav1d
 
+import (
+	"unsafe"
+
+	"github.com/avsuite-go/ffmpeg/internal/prefetch"
+)
+
 // area is a part of a plane of a reference.
 type area struct {
 	left, right, bottom int // The first column, and the columns and rows after the end.
@@ -42,6 +48,41 @@ func (p *samplePainter[P]) source(reference *picture, plane, x, y, width, height
 	return p.outside[:], outsideStride
 }
 
+// prefetchDistance is the number of blocks between the request for the samples of a reference and their use.
+const prefetchDistance = 4
+
+// request asks the processor to load the samples of the references for a later block. Refer to package prefetch.
+//
+// Parameters:
+//   - b: the block.
+func (p *samplePainter[P]) request(b *block) {
+	if b.intra || p.header.isIntra() {
+		return
+	}
+	extent := &blockExtents[b.size]
+	line := 64 / int(unsafe.Sizeof(P(0))) // The number of samples in a part of the cache.
+	for i, reference := range b.references {
+		if reference < 0 || i > 0 && b.mix == mixNone {
+			break
+		}
+		picture := p.references[reference]
+		for plane := range picture.planes {
+			if plane > 0 && !b.hasChroma {
+				break
+			}
+			smallX, smallY := p.small(plane)
+			x := 4*int(b.x)>>smallX + int(b.vectors[i].x)>>(3+smallX) - 3
+			y := 4*int(b.y)>>smallY + int(b.vectors[i].y)>>(3+smallY) - 3
+			width, height := 4*int(extent.width)>>smallX+7, 4*int(extent.height)>>smallY+7
+			stride := picture.strides[plane]
+			pix := samplesOf[P](&picture.samples)[plane]
+			for column := x &^ (line - 1); column < x+width; column += line {
+				prefetch.Rows(pix, y*stride+column, stride, height)
+			}
+		}
+	}
+}
+
 // predictBlock makes the prediction of a block from one reference.
 //
 // Parameters:
@@ -52,7 +93,8 @@ func (p *samplePainter[P]) source(reference *picture, plane, x, y, width, height
 //   - reference: the index of the reference, or -1 for the current frame.
 //   - filter: the pair of filters.
 //   - to: receives the samples.
-func (p *samplePainter[P]) predictBlock(plane, x, y, width, height int, v vector, reference int8, filter uint8, to target[P]) {
+//   - prepared: receives the values for a mix of two predictions. If it is nil, the function writes samples.
+func (p *samplePainter[P]) predictBlock(plane, x, y, width, height int, v vector, reference int8, filter uint8, to target[P], prepared []int16) {
 	smallX, smallY := p.small(plane)
 	x, y = 4*x>>smallX, 4*y>>smallY
 	kinds := &filterParts[filter]
@@ -62,12 +104,12 @@ func (p *samplePainter[P]) predictBlock(plane, x, y, width, height int, v vector
 		a.left = 0
 		a.right, a.bottom = picture.planeSize(plane)
 		if scales := &p.scales[reference]; *scales != [2]scaling{} {
-			p.predictScaled(plane, x<<4+int(v.x)<<(1-smallX), y<<4+int(v.y)<<(1-smallY), width, height, reference, kinds, a, to)
+			p.predictScaled(plane, x<<4+int(v.x)<<(1-smallX), y<<4+int(v.y)<<(1-smallY), width, height, reference, kinds, a, to, prepared)
 			return
 		}
 	}
 	s := &p.interpolation // The memory for a local variable would be slow, because the compiler does not know the called function.
-	*s = interpolation[P]{width: width, height: height, most: p.most}
+	s.width, s.height, s.most, s.across, s.down = width, height, p.most, nil, nil
 	x, y = x+int(v.x)>>(3+smallX), y+int(v.y)>>(3+smallY)
 	if position := int(v.x) << (1 - smallX) & 15; position != 0 {
 		s.across = tapsFor(kinds[1], width, position)
@@ -78,8 +120,8 @@ func (p *samplePainter[P]) predictBlock(plane, x, y, width, height int, v vector
 		y, height = y-3, height+7
 	}
 	s.src, s.stride = p.source(picture, plane, x, y, width, height, a)
-	if to.prepared != nil {
-		p.kernels.prepare(to.prepared, s, &p.middle)
+	if prepared != nil {
+		p.kernels.prepare(prepared, s, &p.middle)
 	} else {
 		p.kernels.interpolate(to.pix, to.stride, s, &p.middle)
 	}
@@ -95,7 +137,8 @@ func (p *samplePainter[P]) predictBlock(plane, x, y, width, height int, v vector
 //   - kinds: the vertical and the horizontal filter.
 //   - a: the available part of the reference.
 //   - to: receives the samples.
-func (p *samplePainter[P]) predictScaled(plane, x, y, width, height int, reference int8, kinds *[2]uint8, a area, to target[P]) {
+//   - prepared: receives the values for a mix of two predictions. If it is nil, the function writes samples.
+func (p *samplePainter[P]) predictScaled(plane, x, y, width, height int, reference int8, kinds *[2]uint8, a area, to target[P], prepared []int16) {
 	scales := &p.scales[reference]
 	x, y = scales[0].position(x), scales[1].position(y)
 	s := scaledBlock[P]{
@@ -105,7 +148,7 @@ func (p *samplePainter[P]) predictScaled(plane, x, y, width, height int, referen
 	left, top := x>>10, y>>10
 	right, bottom := (x+(width-1)*s.stepX)>>10+1, (y+(height-1)*s.stepY)>>10+1
 	s.src, s.stride = p.source(p.references[reference], plane, left-3, top-3, right-left+7, bottom-top+7, a)
-	p.scale(&s, to)
+	p.scale(&s, to, prepared)
 }
 
 // predictWarp makes the prediction of a block with a warped motion.
@@ -116,7 +159,8 @@ func (p *samplePainter[P]) predictScaled(plane, x, y, width, height int, referen
 //   - w: the motion.
 //   - reference: the index of the reference.
 //   - to: receives the samples.
-func (p *samplePainter[P]) predictWarp(b *block, plane int, w *warp, reference int8, to target[P]) {
+//   - prepared: receives the values for a mix of two predictions. If it is nil, the function writes samples.
+func (p *samplePainter[P]) predictWarp(b *block, plane int, w *warp, reference int8, to target[P], prepared []int16) {
 	smallX, smallY := p.small(plane)
 	extent := &blockExtents[b.size]
 	width, height := 4*int(extent.width)>>smallX, 4*int(extent.height)>>smallY
@@ -124,10 +168,6 @@ func (p *samplePainter[P]) predictWarp(b *block, plane int, w *warp, reference i
 	var a area
 	a.right, a.bottom = picture.planeSize(plane)
 	m := &w.matrix
-	prepared := to.prepared
-	if prepared != nil {
-		to.stride = width
-	}
 	for y := 0; y < height; y += 8 {
 		middleY := int64(4*int(b.y) + (y+4)<<smallY)
 		for x := 0; x < width; x += 8 {
@@ -140,13 +180,11 @@ func (p *samplePainter[P]) predictWarp(b *block, plane int, w *warp, reference i
 				y: (int32(atY&0xffff) - 4*int32(w.shear[2]) - 4*int32(w.shear[3])) &^ 0x3f,
 			}
 			s.src, s.stride = p.source(picture, plane, int(atX>>16)-7, int(atY>>16)-7, 15, 15, a)
-			block := to
 			if prepared != nil {
-				block.prepared = prepared[y*width+x:]
+				p.warp8(&s, target[P]{stride: width}, prepared[y*width+x:])
 			} else {
-				block.pix = to.pix[y*to.stride+x:]
+				p.warp8(&s, to.from(x, y), nil)
 			}
-			p.warp8(&s, block)
 		}
 	}
 }
@@ -213,9 +251,9 @@ func (p *samplePainter[P]) predictPlane(b *block, plane int, w *warp, reference 
 	c := p.partOf(b, plane)
 	to := p.to(plane, &c)
 	if w != nil && min(c.width, c.height) > 4 {
-		p.predictWarp(b, plane, w, reference, to)
+		p.predictWarp(b, plane, w, reference, to, nil)
 	} else {
-		p.predictBlock(plane, c.x, c.y, c.width, c.height, b.vectors[0], reference, filter, to)
+		p.predictBlock(plane, c.x, c.y, c.width, c.height, b.vectors[0], reference, filter, to, nil)
 	}
 }
 
@@ -269,8 +307,8 @@ func (p *samplePainter[P]) predictShared(b *block, plane int, others []adjacentM
 	offsetX, offsetY := 2*number(isNarrow), 2*number(isLow)
 	// add predicts one block. The parameters columns and rows are the distance to the last block.
 	add := func(m *adjacentMotion, columns, rows int) {
-		p.predictBlock(plane, int(b.x)-columns, int(b.y)-rows, width, height, m.vector, m.reference, m.filter,
-			to.from(offsetX-2*columns, offsetY-2*rows))
+		to := to.from(offsetX-2*columns, offsetY-2*rows)
+		p.predictBlock(plane, int(b.x)-columns, int(b.y)-rows, width, height, m.vector, m.reference, m.filter, to, nil)
 	}
 	if isNarrow && isLow {
 		add(&others[0], 1, 1)
@@ -310,13 +348,13 @@ func (p *samplePainter[P]) overlap(b *block, plane int, adjacent []adjacentMotio
 		if size < 4 {
 			rows = size
 		}
-		p.predictBlock(plane, x+int(m.offset), y, width, rows, m.vector, m.reference, m.filter, mixed)
+		p.predictBlock(plane, x+int(m.offset), y, width, rows, m.vector, m.reference, m.filter, mixed, nil)
 		p.kernels.blend(to.pix[4*int(m.offset)>>smallX:], to.stride, p.mixed[:], overlapWeights[size:], width, size*3>>2, 128, 0, 1)
 	}
 	for i := range left {
 		m := &left[i]
 		size, height := 4*(int(min(extent.width, 16))>>1)>>smallX, 4*int(m.length)>>smallY
-		p.predictBlock(plane, x, y+int(m.offset), size, height, m.vector, m.reference, m.filter, mixed)
+		p.predictBlock(plane, x, y+int(m.offset), size, height, m.vector, m.reference, m.filter, mixed, nil)
 		p.kernels.blend(to.pix[4*int(m.offset)>>smallY*to.stride:], to.stride, p.mixed[:], overlapWeights[size:], size*3>>2, height, 128, 1, 0)
 	}
 }
@@ -357,18 +395,17 @@ func (p *samplePainter[P]) predictPair(b *block, planes int) {
 		smallX, smallY := p.small(plane)
 		c := p.partOf(b, plane)
 		for i, reference := range b.references {
-			to := target[P]{prepared: p.prepared[i][:]}
+			prepared := p.prepared[i][:]
 			if b.interMode == pairGlobalGlobal && p.warps[reference] && min(c.width, c.height) > 4 {
-				p.predictWarp(b, plane, &p.header.global[reference], reference, to)
+				p.predictWarp(b, plane, &p.header.global[reference], reference, target[P]{}, prepared)
 			} else {
-				p.predictBlock(plane, c.x, c.y, c.width, c.height, b.vectors[i], reference, b.filter, to)
+				p.predictBlock(plane, c.x, c.y, c.width, c.height, b.vectors[i], reference, b.filter, target[P]{}, prepared)
 			}
 		}
 		to := p.to(plane, &c)
 		m := &p.mixture
-		*m = mixture[P]{
-			dst: to.pix, stride: to.stride, first: p.prepared[0][:], second: p.prepared[1][:], width: c.width, height: c.height, most: p.most,
-		}
+		m.dst, m.stride, m.width, m.height, m.most = to.pix, to.stride, c.width, c.height, p.most
+		m.first, m.second = p.prepared[0][:], p.prepared[1][:]
 		if b.mix == mixAverage || b.mix == mixWeighted {
 			weight := int32(8)
 			if b.mix == mixWeighted {

@@ -21,6 +21,7 @@ func addAssembly() {
 	bytes.interpolate, words.interpolate = interpolateInSteps[uint8], interpolateInSteps[uint16]
 	bytes.prepare, words.prepare = prepareInSteps[uint8], prepareInSteps[uint16]
 	bytes.filterAlong, words.filterAlong = filterAlongBlock[uint8], filterAlongBlock[uint16]
+	bytes.findDirection, words.findDirection = directionAssembly, directionAssembly
 	bytes.average, words.average = averageBlock[uint8], averageBlock[uint16]
 	byteKernels.Add("asm", bytes, cpu.HasAssembly())
 	wordKernels.Add("asm", words, cpu.HasAssembly())
@@ -105,7 +106,7 @@ func bestStoreRows[P sample](dst []P, stride int, src []int16, from, width, heig
 //
 // Parameters: refer to filterAlong.
 func filterAlongBlock[P sample](b *directionalBlock[P]) {
-	var list [12]alongTap
+	var list [6]alongTap
 	taps := b.alongTaps(&list)
 	if len(taps) == 0 {
 		othersOf[P]().filterAlong(b)

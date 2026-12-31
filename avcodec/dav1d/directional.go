@@ -196,22 +196,25 @@ func (s *sampleFilter[P]) filterDirection(x, y int, luma, chroma strengths) {
 				angle = chromaDirections[angle]
 			}
 		}
-		if used.primary == 0 {
+		primary := used.primary
+		if primary == 0 {
 			angle = 0
 		} else if plane == 0 {
-			used.primary = used.adjusted(variance)
+			primary = used.adjusted(variance)
 		}
-		if used.primary|used.secondary == 0 {
+		if primary|used.secondary == 0 {
 			continue
 		}
 		smallX, smallY := s.small(plane)
 		stride, from := s.picture.strides[plane], &s.strips[plane]
-		s.block = directionalBlock[P]{
-			dst: s.planes[plane][4*y>>smallY*stride+4*x>>smallX:], stride: stride, src: from.values, start: 2*from.stride + 2 + 4*x>>smallX,
-			sourceStride: from.stride, steps: from.steps[angle:], width: 8 >> smallX, height: 8 >> smallY, strengths: used,
-			depth: uint(s.sequence.depth),
-		}
-		s.kernels.filterAlong(&s.block)
+		// The code writes each field in its final position, because the processor is slow when it copies a structure immediately
+		// after the writes to its fields.
+		b := &s.block
+		b.dst, b.stride = s.planes[plane][4*y>>smallY*stride+4*x>>smallX:], stride
+		b.src, b.start, b.sourceStride = from.values, 2*from.stride+2+4*x>>smallX, from.stride
+		b.steps, b.width, b.height, b.depth = from.steps[angle:], 8>>smallX, 8>>smallY, uint(s.sequence.depth)
+		b.primary, b.secondary, b.damping = primary, used.secondary, used.damping
+		s.kernels.filterAlong(b)
 	}
 }
 
@@ -361,9 +364,10 @@ func filterAlong[P sample](b *directionalBlock[P]) {
 	}
 }
 
-// alongTap is a tap of the directional filter. The assembly code uses the positions of the fields.
+// alongTap is a pair of taps of the directional filter, on the two sides of a sample. The assembly code uses the positions of the
+// fields.
 type alongTap struct {
-	step             int
+	step             int    // The distance to the two samples.
 	shift            uint64 // The number of low bits to remove from the difference before it decreases the strength.
 	strength, weight int16
 }
@@ -372,15 +376,13 @@ type alongTap struct {
 //
 // Parameters:
 //   - list: the memory for the taps.
-func (b *directionalBlock[P]) alongTaps(list *[12]alongTap) []alongTap {
+func (b *directionalBlock[P]) alongTaps(list *[6]alongTap) []alongTap {
 	count := 0
-	// add puts the two taps at a distance in the list.
+	// add puts a pair of taps in the list.
 	add := func(step int, weight, strength int32, shift uint) {
-		t := alongTap{step, uint64(shift), int16(strength), int16(weight)}
-		list[count] = t
-		t.step = -step
-		list[count+1] = t
-		count += 2
+		t := &list[count]
+		t.step, t.shift, t.strength, t.weight = step, uint64(shift), int16(strength), int16(weight)
+		count++
 	}
 	primaryShift, secondaryShift := b.shiftFor(b.primary), b.shiftFor(b.secondary)
 	for k, weight := range b.tapsAlong() {

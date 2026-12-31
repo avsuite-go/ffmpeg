@@ -616,6 +616,8 @@ The type `decoder` divides a packet into units and keeps the reference frames. T
 
 The vector code has one implementation for the transforms of all sizes. `network_vector.go` makes a list of simple operations for each transform: rotations, and sums with differences. Each operation changes two vectors with one value for each column. Some lists are for blocks where only the first half, quarter or eighth of the coefficients can have values. The code uses 16-bit values. For video with 10 bits, it first examines if the coefficients are small. If they are not, or if the video has 12 bits, it uses the plain code.
 
+On amd64, `transform_asm_amd64.s` replaces the operations of the cosine transforms for 8, 16 and 32 values, and `entropy_asm_amd64.s` has the arithmetic decoder. Each function of the arithmetic decoder agrees with a plain function. `readSquareAsm` and `readSignsAsm` read all tokens and all signs of a transform. They stop 64 bytes before the end of the data, and the plain code reads the other tokens.
+
 The option `threads` sets the number of cores, and `max_frame_delay` sets the number of frames that the decoder decodes at the same time. A frame waits for the necessary rows of its reference frames. The number of threads does not change the output.
 
 The tests also decode random streams. `generate_test.go` makes these streams with almost all tools of the format. The file `testdata/random.txt` has the results of dav1d for them.
@@ -1600,8 +1602,9 @@ These measurements show why the port is slower than FFmpeg with its assembly cod
 - Checks of the bounds of slices do not have an effect that is possible to measure. A build without them (`-gcflags=-B`) was not more than 6% faster, which is less than the difference between runs. Thus more `unsafe` code does not help.
 - Without assembly code, FFmpeg needs approximately the same time as the port.
 - In H.264, the largest part of the difference is the control code, such as the decisions about the edges. In VP9 and in the encoders, it is the code for samples and transforms.
-- The control code can wait for the memory of its own structures. If the code writes the fields of a structure and immediately copies the structure, the copy reads 16 bytes that come from two writes, and the processor stops for approximately 15 cycles. In the H.264 decoder, this was 5% of the time. Write the fields in their final place, or give a pointer to the function that calculates them.
+- The control code can wait for the memory of its own structures. If the code writes the fields of a structure and immediately copies the structure, the copy reads 16 bytes that come from two writes, and the processor stops for approximately 15 cycles. This was 5% of the time of the H.264 decoder and 8% of the time of the AV1 decoder. Write the fields in their final place, or give a pointer to the function that calculates them. The compiler keeps a structure with a maximum of four words in registers, thus such a copy is not slow.
 - The positions of the reference samples are difficult to predict. `internal/prefetch` loads them approximately four macroblocks before the H.264 decoder uses them, as FFmpeg does. This made the motion compensation 1.3 times faster.
+- The AV1 decoder reads the modes of a full row of superblocks before it makes the samples. Thus it loads the reference samples of the correct position four blocks before it uses them.
 - The Go runtime needs approximately 1% of the time. But an allocation for each block needed 20% of the time of the VP9 decoder.
 
 A vector shift by a variable number of bits is very slow in Go 1.27, because it mixes SSE and AVX instructions. Use `ShiftRight` with a vector of shifts. This change made the scaler 3 to 7 times faster.
