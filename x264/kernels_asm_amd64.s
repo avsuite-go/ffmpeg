@@ -567,3 +567,130 @@ row4:
 	DECQ   CX
 	JNE    row4
 	RET
+
+// The signs of the first horizontal step for four samples, which are two times in eight bytes.
+DATA signsOf4<>+0(SB)/8, $0xFF01FF0101010101
+GLOBL signsOf4<>(SB), RODATA|NOPTR, $8
+
+// The orders of the samples for a 4x4 block that has its four rows in 16 bytes: each row two times.
+DATA rowTwice<>+0(SB)/8, $0x0302010003020100
+DATA rowTwice<>+8(SB)/8, $0x0706050407060504
+DATA rowTwice<>+16(SB)/8, $0x0B0A09080B0A0908
+DATA rowTwice<>+24(SB)/8, $0x0F0E0D0C0F0E0D0C
+GLOBL rowTwice<>(SB), RODATA|NOPTR, $32
+
+// The order that makes the line of neighbors from the samples above the block (0 to 7), the corner (8) and the left column (9 to 12).
+DATA neighborLine<>+0(SB)/8, $0x010008090A0B0C0C
+DATA neighborLine<>+8(SB)/8, $0x0707070605040302
+GLOBL neighborLine<>(SB), RODATA|NOPTR, $16
+
+// The four samples at the left and the four samples above the block in the line of neighbors.
+DATA meanLine<>+0(SB)/8, $0x0908070604030201
+DATA meanLine<>+8(SB)/8, $0x8080808080808080
+GLOBL meanLine<>(SB), RODATA|NOPTR, $16
+DATA oneBytes<>+0(SB)/4, $0x01010101
+GLOBL oneBytes<>(SB), RODATA|NOPTR, $4
+DATA oneWords<>+0(SB)/4, $0x00010001
+GLOBL oneWords<>(SB), RODATA|NOPTR, $4
+DATA four<>+0(SB)/8, $4
+GLOBL four<>(SB), RODATA|NOPTR, $8
+
+// DIRECTION writes a prediction to P. The parts from Y1 have the mean values of two samples, and the parts from Y2 those of three
+// samples. The offset selects the orders of the mode.
+#define DIRECTION(offset, P, T) \
+	VPSHUFB offset+0(BX), Y1, P  \
+	VPSHUFB offset+32(BX), Y2, T \
+	VPOR    T, P, P
+
+// PAIR4 compares the predictions P and Q with the source in Y4. It writes four numbers with 32 bits for each prediction to P: the lower
+// lane is for P, and the upper lane is for Q. Their sum is the result.
+#define PAIR4(P, Q, T, U) \
+	VPMADDUBSW  Y3, P, P       \
+	VPMADDUBSW  Y3, Q, Q       \
+	VPSUBW      Y4, P, P       \
+	VPSUBW      Y4, Q, Q       \
+	VPERM2I128  $0x20, Q, P, T \
+	VPERM2I128  $0x31, Q, P, U \
+	VPADDW      U, T, P        \
+	VPSUBW      U, T, Q        \
+	VPUNPCKLQDQ Q, P, T        \
+	VPUNPCKHQDQ Q, P, U        \
+	VPADDW      U, T, P        \
+	VPSUBW      U, T, Q        \
+	VPABSW      P, P           \
+	VPABSW      Q, Q           \
+	VPSRLD      $16, P, T      \ // The larger absolute value replaces the last step.
+	VPSLLD      $16, Q, U      \
+	VPMAXSW     T, P, P        \
+	VPMAXSW     U, Q, Q        \
+	VPBLENDW    $0xAA, Q, P, P \
+	VPMADDWD    Y5, P, P
+
+// func satdModes4Asm(source, p *uint8, orders *[9][2][32]uint8, results *[12]uint32)
+TEXT ·satdModes4Asm(SB), NOSPLIT, $0-32
+	MOVQ source+0(FP), SI
+	MOVQ p+8(FP), DI
+	MOVQ orders+16(FP), BX
+	MOVQ results+24(FP), DX
+
+	// The stores of the neighbors have four samples. A larger load must wait for them.
+	VMOVD          1(DI), X0
+	VPINSRD        $1, 5(DI), X0, X0
+	VPINSRB        $8, (DI), X0, X0
+	VPINSRB        $9, 32(DI), X0, X0
+	VPINSRB        $10, 64(DI), X0, X0
+	VPINSRB        $11, 96(DI), X0, X0
+	VPINSRB        $12, 128(DI), X0, X0
+	VPSHUFB        neighborLine<>(SB), X0, X0
+	VPSRLDQ        $1, X0, X1
+	VPSLLDQ        $1, X0, X2
+	VPBROADCASTD   oneBytes<>(SB), X3
+	VPXOR          X1, X2, X4
+	VPAND          X3, X4, X4
+	VPAVGB         X1, X2, X2
+	VPSUBB         X4, X2, X2
+	VPAVGB         X0, X2, X2
+	VPAVGB         X0, X1, X1
+	VPSHUFB        meanLine<>(SB), X0, X13
+	VPXOR          X5, X5, X5
+	VPSADBW        X5, X13, X13
+	VPADDW         four<>(SB), X13, X13
+	VPSRLW         $3, X13, X13
+	VPBROADCASTB   X13, Y13                // The mean value.
+	VINSERTI128    $1, X0, Y0, Y0          // The line.
+	VINSERTI128    $1, X1, Y1, Y1
+	VINSERTI128    $1, X2, Y2, Y2
+	VPBROADCASTQ   signsOf4<>(SB), Y3
+	VPBROADCASTD   oneWords<>(SB), Y5
+	VMOVD          (SI), X4
+	VPINSRD        $1, 16(SI), X4, X4
+	VPINSRD        $2, 32(SI), X4, X4
+	VPINSRD        $3, 48(SI), X4, X4
+	VINSERTI128    $1, X4, Y4, Y4
+	VPSHUFB        rowTwice<>(SB), Y4, Y4
+	VPMADDUBSW     Y3, Y4, Y4
+
+	// The modes N and N+4 are a pair.
+	VPSHUFB (BX), Y0, Y6
+	DIRECTION(256, Y7, Y14)
+	PAIR4(Y6, Y7, Y14, Y15)
+	VPSHUFB 64(BX), Y0, Y7
+	DIRECTION(320, Y8, Y14)
+	PAIR4(Y7, Y8, Y14, Y15)
+	DIRECTION(384, Y9, Y14)
+	PAIR4(Y13, Y9, Y14, Y15)
+	DIRECTION(192, Y9, Y14)
+	DIRECTION(448, Y10, Y14)
+	PAIR4(Y9, Y10, Y14, Y15)
+	DIRECTION(512, Y10, Y14)
+	VMOVDQA Y10, Y11
+	PAIR4(Y10, Y11, Y14, Y15)
+	VPHADDD Y7, Y6, Y6
+	VPHADDD Y9, Y13, Y13
+	VPHADDD Y13, Y6, Y6
+	VPHADDD X10, X10, X10
+	VPHADDD X10, X10, X10
+	VMOVDQU Y6, (DX)
+	VMOVDQU X10, 32(DX)
+	VZEROUPPER
+	RET

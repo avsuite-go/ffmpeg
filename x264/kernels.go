@@ -30,6 +30,10 @@ type kernels[P sample] struct {
 	// The same comparisons for more than one position in a picture.
 	sadMany, satdMany [blockSizes]compareManyFunc[P]
 
+	// satdModes4 compares the predictions of a 4x4 block for all modes with the source, as satd does. It is nil if there is no fast
+	// version. The parameters are the source, the output from the corner of the block, and the results.
+	satdModes4 func(source, p []P, costs *[9]int)
+
 	texture         [size8x8 + 1]func(pix []P, stride int) texture
 	sums            [size8x8 + 1]func(pix []P, stride int) (sum, squares uint32)
 	similarityBlock func(a []P, strideA int, b []P, strideB int) similaritySums
