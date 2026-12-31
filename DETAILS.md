@@ -294,6 +294,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/cmdutil` | The parts that the commands have in common, such as stream specifiers and messages |
 | `internal/components` | Imports all components, so that a command has them |
 | `internal/ffmpeg` | The code of the `ffmpeg` command. [The command](#the-command) describes its parts |
+| `transcode` | Does the work of the `ffmpeg` command inside a different program. The files can be in memory. Refer to [The command](#the-command) |
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands, with the core module only |
 | `gpl/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the modules `gpl`, `x264`, `gpu/nvidia` and `gpu/vulkan` |
 | `gpl3/cmd/ffmpeg` | The same command with the module `gpl3` |
@@ -496,7 +497,9 @@ To add a transition to the filter `xfade`, write its name in `transitionNames`. 
 
 ### The command
 
-The code is in `internal/ffmpeg`. Several commands use it, and the only difference is the list of modules that they import. `cmd/ffmpeg` has the licence LGPL, `gpl/cmd/ffmpeg` has the licence GPL, version 2 or later, `gpl3/cmd/ffmpeg` has the licence GPL, version 3 or later, and `atmos/cmd/ffmpeg` has the licence LGPL 3. To make a command with other components, import their packages and call `ffmpeg.Main`.
+The code is in `internal/ffmpeg`. Several commands use it, and the only difference is the list of modules that they import. `cmd/ffmpeg` has the licence LGPL, `gpl/cmd/ffmpeg` has the licence GPL, version 2 or later, `gpl3/cmd/ffmpeg` has the licence GPL, version 3 or later, and `atmos/cmd/ffmpeg` has the licence LGPL 3. The package itself has no components. `internal/components` imports those of the core module. To make a command with other components, import their packages and call `ffmpeg.Main`.
+
+Other Go programs can use the package `transcode`. A `transcode.Job` has the arguments of the command, and files in memory with addresses such as `job:in.mp4`. The program imports only the components that it needs, which keeps it small. A playlist or a script in memory cannot open files of the computer or network addresses.
 
 If a program has an encoder for H.264, the muxers for MP4, MOV, PSP and Matroska select H.264 as the usual codec. If not, they select MPEG-4. This is the same as in FFmpeg. Refer to `PreferredVideoCodec` in `avformat.MuxerDescriptor`.
 

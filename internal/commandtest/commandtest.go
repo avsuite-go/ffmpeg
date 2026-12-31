@@ -22,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 	"github.com/avsuite-go/ffmpeg/internal/ffmpeg"
 )
 

@@ -156,7 +156,7 @@ func (c *conversion) openOutput(o *fileOptions) error {
 	}
 	o.privateFor(&f.format.Descriptor, avformat.OutputOptionNames)
 	// An interrupt stops the attempt to open the file, but after that the program must be able to complete the file.
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(context.WithoutCancel(c.context))
 	f.cancel = cancel
 	defer context.AfterFunc(c.context, cancel)()
 	f.out.Access = avformat.Access{

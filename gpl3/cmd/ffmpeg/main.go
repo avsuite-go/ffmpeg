@@ -17,6 +17,7 @@ package main
 import (
 	_ "github.com/avsuite-go/ffmpeg/gpl/all"
 	_ "github.com/avsuite-go/ffmpeg/gpl3/ac4"
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 	"github.com/avsuite-go/ffmpeg/internal/ffmpeg"
 )
 

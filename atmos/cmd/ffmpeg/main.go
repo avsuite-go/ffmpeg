@@ -23,6 +23,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/atmos/eac3"
 	_ "github.com/avsuite-go/ffmpeg/atmos/render"
 	_ "github.com/avsuite-go/ffmpeg/atmos/truehd"
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 	"github.com/avsuite-go/ffmpeg/internal/ffmpeg"
 )
 
