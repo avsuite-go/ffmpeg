@@ -588,6 +588,28 @@ func (h *coder[P]) search(m *motion[P], candidates []vector, threshold *int) {
 	}
 }
 
+// measurePlane compares the source with the prediction for a vector.
+//
+// Parameters:
+//   - m: the search.
+//   - buffer: memory for a block.
+//   - compare, compareMean: the comparison, and its version for the mean of two blocks.
+//   - plane: the plane, which has the size of the luma.
+//   - x, y: the vector.
+func (h *coder[P]) measurePlane(m *motion[P], buffer []P, compare compareFunc[P], compareMean compareMeanFunc[P], plane, x, y int) int {
+	source, r, w := h.mb.source(plane, m.sourceAt[plane]), &m.references[plane], &m.weights[plane]
+	x, y = x+4*m.x, y+4*m.y
+	if compareMean != nil && !w.active {
+		first, second := r.find(x, y)
+		if second != nil {
+			return compareMean(source, first, second, r.stride)
+		}
+		return compare(source, sourceStride, first, r.stride)
+	}
+	pix, stride := h.k.getLuma(buffer, 16, r, x, y, blockWidths[m.size], blockHeights[m.size], w)
+	return compare(source, sourceStride, pix, stride)
+}
+
 // measureVector returns the cost of a vector with the comparison for complete pixels.
 //
 // Parameters:
@@ -595,10 +617,7 @@ func (h *coder[P]) search(m *motion[P], candidates []vector, threshold *int) {
 //   - buffer: memory for a block.
 //   - x, y: the vector.
 func (h *coder[P]) measureVector(m *motion[P], buffer []P, x, y int) int {
-	pix, stride := h.k.getLuma(
-		buffer, 16, &m.references[0], x+4*m.x, y+4*m.y, blockWidths[m.size], blockHeights[m.size], &m.weights[0],
-	)
-	return h.compareWhole[m.size](h.mb.source(0, m.sourceAt[0]), sourceStride, pix, stride) + m.costOf(x, y)
+	return h.measurePlane(m, buffer, h.compareWhole[m.size], h.compareWholeMean[m.size], 0, x, y) + m.costOf(x, y)
 }
 
 // refine improves the vector of the selected type.
@@ -645,13 +664,9 @@ func (s *subpixelSearch[P]) try(x, y, direction int) {
 		return
 	}
 	h, m := s.h, s.motion
-	width, height := blockWidths[m.size], blockHeights[m.size]
-	compare := h.compare[m.size]
 	buffer := &h.block
-	blockX, blockY := x+4*m.x, y+4*m.y
 	measure := func(plane int) int {
-		pix, stride := h.k.getLuma(buffer[:], 16, &m.references[plane], blockX, blockY, width, height, &m.weights[plane])
-		return compare(h.mb.source(plane, m.sourceAt[plane]), sourceStride, pix, stride)
+		return h.measurePlane(m, buffer[:], h.compare[m.size], h.compareMean[m.size], plane, x, y)
 	}
 	cost := measure(0) + m.costOf(x, y)
 	if s.chroma && cost < s.cost {
@@ -660,8 +675,8 @@ func (s *subpixelSearch[P]) try(x, y, direction int) {
 				cost += measure(2)
 			}
 		} else {
-			rows := height >> h.chromaShiftY
-			h.moveChroma(buffer[:], buffer[8:], 16, &m.references[1], m.index, blockX, blockY, width/2, rows)
+			width, rows := blockWidths[m.size], blockHeights[m.size]>>h.chromaShiftY
+			h.moveChroma(buffer[:], buffer[8:], 16, &m.references[1], m.index, x+4*m.x, y+4*m.y, width/2, rows)
 			for plane := 1; plane < 3 && cost < s.cost; plane++ {
 				pix := buffer[8*(plane-1):]
 				if w := &m.weights[plane]; w.active {

@@ -37,6 +37,18 @@ GLOBL lowWords<>(SB), RODATA|NOPTR, $4
 	LEAQ (R8)(R8*2), R10    \
 	LEAQ (R9)(R9*2), R11
 
+// MEANARGUMENTS puts the address of the source in SI, the addresses of the two blocks in DI and DX, the distances between the rows in R8
+// and R9, three times these distances in R10 and R11, and the number of rows in CX.
+#define MEANARGUMENTS \
+	MOVQ source+0(FP), SI  \
+	MOVQ a+8(FP), DI       \
+	MOVQ b+16(FP), DX      \
+	MOVQ stride+24(FP), R9 \
+	MOVQ height+32(FP), CX \
+	MOVQ $16, R8           \
+	MOVQ $48, R10          \
+	LEAQ (R9)(R9*2), R11
+
 // NEXT moves the addresses by four rows.
 #define NEXT \
 	LEAQ (SI)(R8*4), SI \
@@ -567,3 +579,256 @@ row4:
 	DECQ   CX
 	JNE    row4
 	RET
+
+// The signs of the first horizontal step for four samples, which are two times in eight bytes.
+DATA signsOf4<>+0(SB)/8, $0xFF01FF0101010101
+GLOBL signsOf4<>(SB), RODATA|NOPTR, $8
+
+// The orders of the samples for a 4x4 block that has its four rows in 16 bytes: each row two times.
+DATA rowTwice<>+0(SB)/8, $0x0302010003020100
+DATA rowTwice<>+8(SB)/8, $0x0706050407060504
+DATA rowTwice<>+16(SB)/8, $0x0B0A09080B0A0908
+DATA rowTwice<>+24(SB)/8, $0x0F0E0D0C0F0E0D0C
+GLOBL rowTwice<>(SB), RODATA|NOPTR, $32
+
+// The order that makes the line of neighbors from the samples above the block (0 to 7), the corner (8) and the left column (9 to 12).
+DATA neighborLine<>+0(SB)/8, $0x010008090A0B0C0C
+DATA neighborLine<>+8(SB)/8, $0x0707070605040302
+GLOBL neighborLine<>(SB), RODATA|NOPTR, $16
+
+// The four samples at the left and the four samples above the block in the line of neighbors.
+DATA meanLine<>+0(SB)/8, $0x0908070604030201
+DATA meanLine<>+8(SB)/8, $0x8080808080808080
+GLOBL meanLine<>(SB), RODATA|NOPTR, $16
+DATA oneBytes<>+0(SB)/4, $0x01010101
+GLOBL oneBytes<>(SB), RODATA|NOPTR, $4
+DATA oneWords<>+0(SB)/4, $0x00010001
+GLOBL oneWords<>(SB), RODATA|NOPTR, $4
+DATA four<>+0(SB)/8, $4
+GLOBL four<>(SB), RODATA|NOPTR, $8
+
+// DIRECTION writes a prediction to P. The parts from Y1 have the mean values of two samples, and the parts from Y2 those of three
+// samples. The offset selects the orders of the mode.
+#define DIRECTION(offset, P, T) \
+	VPSHUFB offset+0(BX), Y1, P  \
+	VPSHUFB offset+32(BX), Y2, T \
+	VPOR    T, P, P
+
+// PAIR4 compares the predictions P and Q with the source in Y4. It writes four numbers with 32 bits for each prediction to P: the lower
+// lane is for P, and the upper lane is for Q. Their sum is the result.
+#define PAIR4(P, Q, T, U) \
+	VPMADDUBSW  Y3, P, P       \
+	VPMADDUBSW  Y3, Q, Q       \
+	VPSUBW      Y4, P, P       \
+	VPSUBW      Y4, Q, Q       \
+	VPERM2I128  $0x20, Q, P, T \
+	VPERM2I128  $0x31, Q, P, U \
+	VPADDW      U, T, P        \
+	VPSUBW      U, T, Q        \
+	VPUNPCKLQDQ Q, P, T        \
+	VPUNPCKHQDQ Q, P, U        \
+	VPADDW      U, T, P        \
+	VPSUBW      U, T, Q        \
+	VPABSW      P, P           \
+	VPABSW      Q, Q           \
+	VPSRLD      $16, P, T      \ // The larger absolute value replaces the last step.
+	VPSLLD      $16, Q, U      \
+	VPMAXSW     T, P, P        \
+	VPMAXSW     U, Q, Q        \
+	VPBLENDW    $0xAA, Q, P, P \
+	VPMADDWD    Y5, P, P
+
+// func satdModes4Asm(source, p *uint8, orders *[9][2][32]uint8, results *[12]uint32)
+TEXT ·satdModes4Asm(SB), NOSPLIT, $0-32
+	MOVQ source+0(FP), SI
+	MOVQ p+8(FP), DI
+	MOVQ orders+16(FP), BX
+	MOVQ results+24(FP), DX
+
+	// The stores of the neighbors have four samples. A larger load must wait for them.
+	VMOVD          1(DI), X0
+	VPINSRD        $1, 5(DI), X0, X0
+	VPINSRB        $8, (DI), X0, X0
+	VPINSRB        $9, 32(DI), X0, X0
+	VPINSRB        $10, 64(DI), X0, X0
+	VPINSRB        $11, 96(DI), X0, X0
+	VPINSRB        $12, 128(DI), X0, X0
+	VPSHUFB        neighborLine<>(SB), X0, X0
+	VPSRLDQ        $1, X0, X1
+	VPSLLDQ        $1, X0, X2
+	VPBROADCASTD   oneBytes<>(SB), X3
+	VPXOR          X1, X2, X4
+	VPAND          X3, X4, X4
+	VPAVGB         X1, X2, X2
+	VPSUBB         X4, X2, X2
+	VPAVGB         X0, X2, X2
+	VPAVGB         X0, X1, X1
+	VPSHUFB        meanLine<>(SB), X0, X13
+	VPXOR          X5, X5, X5
+	VPSADBW        X5, X13, X13
+	VPADDW         four<>(SB), X13, X13
+	VPSRLW         $3, X13, X13
+	VPBROADCASTB   X13, Y13                // The mean value.
+	VINSERTI128    $1, X0, Y0, Y0          // The line.
+	VINSERTI128    $1, X1, Y1, Y1
+	VINSERTI128    $1, X2, Y2, Y2
+	VPBROADCASTQ   signsOf4<>(SB), Y3
+	VPBROADCASTD   oneWords<>(SB), Y5
+	VMOVD          (SI), X4
+	VPINSRD        $1, 16(SI), X4, X4
+	VPINSRD        $2, 32(SI), X4, X4
+	VPINSRD        $3, 48(SI), X4, X4
+	VINSERTI128    $1, X4, Y4, Y4
+	VPSHUFB        rowTwice<>(SB), Y4, Y4
+	VPMADDUBSW     Y3, Y4, Y4
+
+	// The modes N and N+4 are a pair.
+	VPSHUFB (BX), Y0, Y6
+	DIRECTION(256, Y7, Y14)
+	PAIR4(Y6, Y7, Y14, Y15)
+	VPSHUFB 64(BX), Y0, Y7
+	DIRECTION(320, Y8, Y14)
+	PAIR4(Y7, Y8, Y14, Y15)
+	DIRECTION(384, Y9, Y14)
+	PAIR4(Y13, Y9, Y14, Y15)
+	DIRECTION(192, Y9, Y14)
+	DIRECTION(448, Y10, Y14)
+	PAIR4(Y9, Y10, Y14, Y15)
+	DIRECTION(512, Y10, Y14)
+	VMOVDQA Y10, Y11
+	PAIR4(Y10, Y11, Y14, Y15)
+	VPHADDD Y7, Y6, Y6
+	VPHADDD Y9, Y13, Y13
+	VPHADDD Y13, Y6, Y6
+	VPHADDD X10, X10, X10
+	VPHADDD X10, X10, X10
+	VMOVDQU Y6, (DX)
+	VMOVDQU X10, 32(DX)
+	VZEROUPPER
+	RET
+
+// NEXTMEAN moves the three addresses by four rows.
+#define NEXTMEAN \
+	NEXT                \
+	LEAQ (DX)(R9*4), DX
+
+// JOINEDMEAN8 calculates the mean of two rows with 8 samples. X has the first row in its lower half.
+#define JOINEDMEAN8(rowA, lowerA, rowB, lowerB, X, T) \
+	VMOVQ   rowA, X         \
+	VMOVHPS lowerA, X, X    \
+	VMOVQ   rowB, T         \
+	VMOVHPS lowerB, T, T    \
+	VPAVGB  T, X, X
+
+// func sadMean16Asm(source, a, b *uint8, stride, height int) int
+TEXT ·sadMean16Asm(SB), NOSPLIT, $0-48
+	MEANARGUMENTS
+	VPXOR X0, X0, X0
+loop:
+	VMOVDQU (DI), X1
+	VMOVDQU (DI)(R9*1), X2
+	VMOVDQU (DI)(R9*2), X3
+	VMOVDQU (DI)(R11*1), X4
+	VPAVGB  (DX), X1, X1
+	VPAVGB  (DX)(R9*1), X2, X2
+	VPAVGB  (DX)(R9*2), X3, X3
+	VPAVGB  (DX)(R11*1), X4, X4
+	VPSADBW (SI), X1, X1
+	VPSADBW (SI)(R8*1), X2, X2
+	VPSADBW (SI)(R8*2), X3, X3
+	VPSADBW (SI)(R10*1), X4, X4
+	VPADDD  X1, X2, X1
+	VPADDD  X3, X4, X3
+	VPADDD  X1, X0, X0
+	VPADDD  X3, X0, X0
+	NEXTMEAN
+	SUBQ    $4, CX
+	JNE     loop
+	VPSHUFD $0x4E, X0, X1
+	VPADDD  X1, X0, X0
+	VMOVD   X0, AX
+	MOVQ    AX, ret+40(FP)
+	RET
+
+// func sadMean8Asm(source, a, b *uint8, stride, height int) int
+TEXT ·sadMean8Asm(SB), NOSPLIT, $0-48
+	MEANARGUMENTS
+	VPXOR X0, X0, X0
+loop:
+	JOINEDMEAN8((DI), (DI)(R9*1), (DX), (DX)(R9*1), X1, X3)
+	JOINEDMEAN8((DI)(R9*2), (DI)(R11*1), (DX)(R9*2), (DX)(R11*1), X2, X3)
+	VMOVQ   (SI), X3
+	VMOVHPS (SI)(R8*1), X3, X3
+	VMOVQ   (SI)(R8*2), X4
+	VMOVHPS (SI)(R10*1), X4, X4
+	VPSADBW X3, X1, X1
+	VPSADBW X4, X2, X2
+	VPADDD  X1, X0, X0
+	VPADDD  X2, X0, X0
+	NEXTMEAN
+	SUBQ    $4, CX
+	JNE     loop
+	VPSHUFD $0x4E, X0, X1
+	VPADDD  X1, X0, X0
+	VMOVD   X0, AX
+	MOVQ    AX, ret+40(FP)
+	RET
+
+// MEANDIFFERENCE calculates the first step for a row of the source, and a row of the mean of the two blocks. The result is in A.
+#define MEANDIFFERENCE(row, rowA, rowB, A) \
+	VMOVDQU        rowA, X4      \
+	VPAVGB         rowB, X4, X4  \
+	VINSERTI128    $1, X4, Y4, Y4 \
+	VBROADCASTI128 row, A        \
+	VPMADDUBSW     Y7, A, A      \
+	VPMADDUBSW     Y7, Y4, Y4    \
+	VPSUBW         Y4, A, A
+
+// func satdMean16Asm(source, a, b *uint8, stride, height int) int
+TEXT ·satdMean16Asm(SB), NOSPLIT, $0-48
+	MEANARGUMENTS
+	VMOVDQU firstStep<>(SB), X6
+	VPERMQ  $0x50, Y6, Y7
+	VPXOR   Y8, Y8, Y8
+loop:
+	MEANDIFFERENCE((SI), (DI), (DX), Y0)
+	MEANDIFFERENCE((SI)(R8*1), (DI)(R9*1), (DX)(R9*1), Y1)
+	MEANDIFFERENCE((SI)(R8*2), (DI)(R9*2), (DX)(R9*2), Y2)
+	MEANDIFFERENCE((SI)(R10*1), (DI)(R11*1), (DX)(R11*1), Y3)
+	VERTICAL4(Y8)
+	NEXTMEAN
+	SUBQ $4, CX
+	JNE  loop
+	FINISH4
+
+// MEANDIFFERENCE8 is MEANDIFFERENCE for two rows with 8 samples.
+#define MEANDIFFERENCE8(row, lower, rowA, lowerA, rowB, lowerB, X, Y) \
+	JOINEDMEAN8(rowA, lowerA, rowB, lowerB, X4, X5) \
+	VMOVQ      row, X         \
+	VMOVHPS    lower, X, X    \
+	VPERMQ     $0x50, Y4, Y4  \
+	VPERMQ     $0x50, Y, Y    \
+	VPMADDUBSW Y7, Y, Y       \
+	VPMADDUBSW Y7, Y4, Y4     \
+	VPSUBW     Y4, Y, Y
+
+// func satdMean8Asm(source, a, b *uint8, stride, height int) int
+TEXT ·satdMean8Asm(SB), NOSPLIT, $0-48
+	MEANARGUMENTS
+	VBROADCASTI128 firstStep<>(SB), Y7
+	VPXOR          Y8, Y8, Y8
+loop:
+	LEAQ (SI)(R8*4), AX
+	LEAQ (DI)(R9*4), BX
+	LEAQ (DX)(R9*4), R12
+	MEANDIFFERENCE8((SI), (AX), (DI), (BX), (DX), (R12), X0, Y0)
+	MEANDIFFERENCE8((SI)(R8*1), (AX)(R8*1), (DI)(R9*1), (BX)(R9*1), (DX)(R9*1), (R12)(R9*1), X1, Y1)
+	MEANDIFFERENCE8((SI)(R8*2), (AX)(R8*2), (DI)(R9*2), (BX)(R9*2), (DX)(R9*2), (R12)(R9*2), X2, Y2)
+	MEANDIFFERENCE8((SI)(R10*1), (AX)(R10*1), (DI)(R11*1), (BX)(R11*1), (DX)(R11*1), (R12)(R11*1), X3, Y3)
+	VERTICAL4(Y8)
+	LEAQ (AX)(R8*4), SI
+	LEAQ (BX)(R9*4), DI
+	LEAQ (R12)(R9*4), DX
+	SUBQ $8, CX
+	JNE  loop
+	FINISH4

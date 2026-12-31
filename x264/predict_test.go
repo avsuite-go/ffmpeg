@@ -189,6 +189,78 @@ func TestPredictions(t *testing.T) {
 	testPredictions[uint16](t, 1023)
 }
 
+// newModeBlocks returns the source and the neighbors of a block for the tests of [kernels.satdModes4].
+//
+// Parameters:
+//   - next: returns the next sample.
+func newModeBlocks(next func() uint8) (source, around []uint8) {
+	source, around = make([]uint8, 4*sourceStride), make([]uint8, 5*outputStride)
+	for _, list := range [][]uint8{source, around} {
+		for i := range list {
+			list[i] = next()
+		}
+	}
+	return source, around
+}
+
+// modeCosts compares the predictions of a 4x4 block with the source one after the other. It returns the result of each mode.
+//
+// Parameters:
+//   - source, around: refer to [kernels.satdModes4]. The function changes the block in around.
+//   - predictions: the predictions.
+//   - compare: the comparison.
+func modeCosts(source, around []uint8, predictions *[12]predictFunc[uint8], compare compareFunc[uint8]) (costs [9]int) {
+	for mode := range costs {
+		predictions[mode](around)
+		costs[mode] = compare(source, sourceStride, around[predictBlock:], outputStride)
+	}
+	return costs
+}
+
+// TestModeCosts compares the fast comparison of all modes with a comparison for each mode.
+func TestModeCosts(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 2))
+	fills := []func() uint8{
+		func() uint8 { return uint8(random.Uint32()) }, func() uint8 { return uint8(random.Uint32()&1) * 255 },
+	}
+	predictions := newPredictions4[uint8]()
+	for version, k := range byteKernels.All() {
+		if k.satdModes4 == nil {
+			continue
+		}
+		for i := range 5000 {
+			source, around := newModeBlocks(fills[i&1])
+			var got [9]int
+			k.satdModes4(source, around, &got)
+			if want := modeCosts(source, around, &predictions, k.satd[size4x4]); got != want {
+				t.Fatalf("%s: the results are %d, want %d", version, got, want)
+			}
+		}
+	}
+}
+
+// BenchmarkModeCosts measures the comparison of all modes of a 4x4 block, in one function and one after the other.
+func BenchmarkModeCosts(b *testing.B) {
+	value := uint8(0)
+	source, around := newModeBlocks(func() uint8 { value = value*5 + 3; return value })
+	predictions := newPredictions4[uint8]()
+	for version, k := range byteKernels.All() {
+		b.Run("one by one/"+version, func(b *testing.B) {
+			for b.Loop() {
+				modeCosts(source, around, &predictions, k.satd[size4x4])
+			}
+		})
+		if k.satdModes4 != nil {
+			b.Run("together/"+version, func(b *testing.B) {
+				var costs [9]int
+				for b.Loop() {
+					k.satdModes4(source, around, &costs)
+				}
+			})
+		}
+	}
+}
+
 // TestPlane compares the vector code for a slope with the plain code.
 func TestPlane(t *testing.T) {
 	if !hasVectors {

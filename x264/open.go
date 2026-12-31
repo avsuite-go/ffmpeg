@@ -77,10 +77,12 @@ func (h *coder[P]) selectComparisons() {
 	h.mb.psyRD, h.mb.psyTrellis = h.param.detailFactors()
 	transform := !h.param.lossless && a.Subpixel > 1
 	h.compare, h.compareWhole, h.compareMany = &h.k.sad, &h.k.sad, &h.k.sadMany
+	h.compareMean, h.compareWholeMean = &h.k.sadMean, &h.k.sadMean
 	if transform {
-		h.compare = &h.k.satd
+		h.compare, h.compareMean = &h.k.satd, &h.k.satdMean
 		if a.Motion == MotionTransformExhaustive {
 			h.compareWhole, h.compareMany = &h.k.satd, &h.k.satdMany
+			h.compareWholeMean = &h.k.satdMean
 		}
 	}
 	h.compareSATD = h.compare != h.compareWhole

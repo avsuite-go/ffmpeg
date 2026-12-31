@@ -353,6 +353,10 @@ func (a *analysis[P]) decideIntra4(costInter int) {
 	if h.header.kind == sliceB {
 		cost += a.lambda * int(typeBitsB[typeI4x4])
 	}
+	compareModes := h.k.satdModes4
+	if !h.compareSATD {
+		compareModes = nil
+	}
 	index := 0
 	for ; ; index++ {
 		best := mostCost
@@ -364,6 +368,11 @@ func (a *analysis[P]) decideIntra4(costInter int) {
 			return h.compareOutput(h.compare, size4x4, 0, 4*blockX[index], 4*blockY[index])
 		}
 		if !mb.lossless && len(modes) >= 6 {
+			if compareModes != nil {
+				var all [9]int
+				compareModes(mb.source(0, 4*blockX[index]+4*blockY[index]*sourceStride), mb.around(0, outputOffset[index]), &all)
+				measure = func(mode int8) int { return all[mode] }
+			}
 			var costs [3]int
 			costs, modes = a.quickModes(modes, expected, measure)
 			best, a.modes4[index] = costs[predictDC], predictDC
