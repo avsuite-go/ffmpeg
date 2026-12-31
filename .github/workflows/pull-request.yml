@@ -92,6 +92,37 @@ jobs:
           sox-reference: ${{ needs.select.outputs.sox-reference }}
           x264-reference: ${{ needs.select.outputs.x264-reference }}
 
+  # Temporary: this job measures the assembly on an ARM processor. The merge does not contain it.
+  measure:
+    name: Measure on ARM
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: base
+      - uses: ./.github/actions/setup
+        with:
+          level: default
+      - run: |
+          lscpu | head -20
+          for tree in . base; do
+            name=$(test $tree = . && echo new || echo old)
+            for p in cabac h264 hevc dav1d; do (cd $tree && go test -c -o /tmp/$name.$p ./avcodec/$p); done
+            (cd $tree && go build -o /tmp/$name.ffmpeg ./gpl/cmd/ffmpeg)
+          done
+          (cd avcodec/cabac && /tmp/new.cabac -test.run xx -test.bench Coefficients -test.cpu 1 -test.count 3)
+          for name in old new old new; do echo "== $name"; (cd avcodec/dav1d && /tmp/$name.dav1d -test.run xx -test.bench 'SymbolReader' -test.cpu 1); done
+          /tmp/new.ffmpeg -v error -f lavfi -i testsrc2=s=1280x720:r=25:d=4,noise=alls=20:allf=t -pix_fmt yuv420p -c:v libx264 -preset fast -b:v 12M -y /tmp/c.mp4
+          TIMEFORMAT=%U
+          for i in 1 2 3 4 5 6 7; do for name in old new; do
+            echo -n "h264 $name "; time taskset -c 1 /tmp/$name.ffmpeg -v error -threads 1 -i /tmp/c.mp4 -f null -
+          done; done
+          for i in 1 2 3 4 5; do for name in old new; do for p in hevc dav1d; do
+            echo "== $name $p"; (cd avcodec/$p && taskset -c 1 /tmp/$name.$p -test.run xx -test.bench Decode -test.cpu 1 | grep Mpixel)
+          done; done; done
+
   plugins:
     name: Test plugins (${{ matrix.runner }})
     needs: select
