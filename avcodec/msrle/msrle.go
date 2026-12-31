@@ -15,7 +15,8 @@
 
 // Ported to Go from libavcodec/msrledec.c, libavcodec/msrle.c and libavcodec/aasc.c in FFmpeg 9.1.
 
-// Package msrle decodes the run length formats of Microsoft and Autodesk. BMP files and other codecs also use them.
+// Package msrle decodes the run length formats of Microsoft and Autodesk, and encodes that of Microsoft. BMP files and other codecs also
+// use them.
 package msrle
 
 import (

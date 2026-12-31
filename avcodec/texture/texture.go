@@ -18,7 +18,7 @@
 
 // Ported to Go from libavcodec/texturedsp.c and libavcodec/texturedsp_template.c in FFmpeg 9.1.
 
-// Package texture decompresses the blocks of graphics card textures. Each block has four rows and four columns.
+// Package texture decompresses and compresses the blocks of graphics card textures. Each block has four rows and four columns.
 package texture
 
 import (

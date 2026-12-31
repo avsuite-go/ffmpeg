@@ -18,7 +18,8 @@
 
 // Ported to Go from libavcodec/cljrdec.c and libavcodec/aura.c and libavcodec/cyuv.c and libavcodec/xl.c and libavcodec/vcr1.c in FFmpeg 9.1.
 
-// Package capturecard decodes the simple video formats of old capture cards and graphics workstations. All pictures are independent.
+// Package capturecard decodes the simple video formats of old capture cards and graphics workstations. It also encodes
+// Cirrus Logic AccuPak. All pictures are independent.
 //
 // Most of these formats keep the difference between a sample and the sample on its left. A small table gives the size of the difference.
 package capturecard

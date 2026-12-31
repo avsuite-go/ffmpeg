@@ -20,6 +20,7 @@
 package dirac
 
 import (
+	"math/bits"
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
 	"github.com/avsuite-go/kernels/base/vec"
@@ -38,6 +39,7 @@ func init() {
 	widenWords.Add(vec.NameAVX2, widenWordsAVX2, supported)
 	interleaveWords.Add(vec.NameAVX2, interleaveWordsAVX2, supported)
 	interleaveLongs.Add(vec.NameAVX2, interleaveLongsAVX2, supported)
+	measureBand.Add(vec.NameAVX2, measureBandAVX2, supported)
 }
 
 const (
@@ -343,4 +345,26 @@ func interleaveLongsAVX2(dst, low, high []int32, shift uint, round int32) {
 	}
 	vec.ClearUpperHalves()
 	interleavePlain(dst[2*x:], low[x:], high[x:], shift, round)
+}
+
+// measureBandAVX2 is the AVX2 version of [measureBand].
+//
+// Parameters: refer to measureBandPlain.
+func measureBandAVX2(values, limits []int32) int {
+	size, end := 0, len(values)&^(longLanes-1)
+	for i, limit := range limits {
+		below, count := vec.BroadcastInt32x8(limit-1), 0
+		for x := 0; x < end; x += longLanes {
+			count += bits.OnesCount8(vec.LoadInt32x8(values[x:]).Abs().Greater(below).ToBits())
+		}
+		if count == 0 {
+			break
+		}
+		if i == 0 {
+			size = count
+		}
+		size += 2 * count
+	}
+	vec.ClearUpperHalves()
+	return size + end + measureBandPlain(values[end:], limits)
 }

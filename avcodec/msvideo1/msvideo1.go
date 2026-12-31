@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/msvideo1.c in FFmpeg 9.1.
 
-// Package msvideo1 decodes Microsoft Video 1.
+// Package msvideo1 contains the decoder and the encoder for Microsoft Video 1.
 package msvideo1
 
 import (
@@ -42,6 +42,13 @@ func init() {
 			return d, nil
 		})
 }
+
+// These are the parts of a 16-bit instruction.
+const (
+	skipBlocks = 0x8400 // The low 10 bits are the number of blocks that do not change.
+	mostSkips  = 0x03FF
+	highBit    = 0x8000 // The block has one color, or the first color of the block is one of eight.
+)
 
 // decoder decodes a stream. Each block of a picture has 1, 2 or 8 colors.
 type decoder struct {
@@ -82,10 +89,6 @@ func (d *decoder) ReadPicture(packet *avcodec.Packet) (*avutil.Frame, error) {
 //   - paint: makes the block for an instruction. The result is false if the packet does not have the colors.
 func read[T picture.Value](f *avutil.Frame, pixels []T, stride int, r *bitio.Bytes,
 	paint func(block *picture.Block[T], code uint16, r *bitio.Bytes) bool) bool {
-	const (
-		skip     = 0x8400 // The low 10 bits are the number of blocks.
-		skipMask = 0xFC00
-	)
 	var block picture.Block[T]
 	left := 0 // The number of blocks that do not change.
 	for y := f.Height/picture.BlockSize - 1; y >= 0; y-- {
@@ -100,9 +103,9 @@ func read[T picture.Value](f *avutil.Frame, pixels []T, stride int, r *bitio.Byt
 				return false
 			}
 			code := r.Little16()
-			if code&skipMask == skip {
+			if code&^mostSkips == skipBlocks {
 				// If the number is zero, FFmpeg skips all blocks to the end, because the number becomes negative.
-				if left = int(code&^skipMask) - 1; left < 0 {
+				if left = int(code&mostSkips) - 1; left < 0 {
 					left = f.Width * f.Height
 				}
 				continue
@@ -141,8 +144,7 @@ func readIndexes(block *picture.Block[byte], code uint16, r *bitio.Bytes) bool {
 
 // readColors makes a block from colors with 15 bits. The parameters are the same as for [readIndexes].
 func readColors(block *picture.Block[uint16], code uint16, r *bitio.Bytes) bool {
-	const hasEight = 0x8000 // This flag is in the first color.
-	if code >= 0x8000 {
+	if code >= highBit {
 		block.Fill(code)
 		return true
 	}
@@ -151,7 +153,7 @@ func readColors(block *picture.Block[uint16], code uint16, r *bitio.Bytes) bool 
 	}
 	var colors [8]uint16
 	colors[0], colors[1] = r.Little16(), r.Little16()
-	if colors[0]&hasEight == 0 {
+	if colors[0]&highBit == 0 {
 		return paintTwo(block, code, colors[:2])
 	}
 	if r.Left() < 12 {

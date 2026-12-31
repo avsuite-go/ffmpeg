@@ -29,11 +29,11 @@ const (
 // sufficient bytes for a block.
 //
 // Parameters:
-//   - finish: there is no more input.
-func (w *Writer) store(finish bool) {
+//   - mode: tells what to do after the last byte.
+func (w *Writer) store(mode mode) {
 	for isDone := false; !isDone; {
 		var isWaiting bool
-		if isDone, isWaiting = w.storeStep(finish); finish && !isWaiting && len(w.out) > 0 {
+		if isDone, isWaiting = w.storeStep(mode); mode != keep && !isWaiting && len(w.out) > 0 {
 			w.flush() // The C version gives each part to the program at the end of the stream, also if it is not full.
 		}
 	}
@@ -42,11 +42,11 @@ func (w *Writer) store(finish bool) {
 // storeStep does the work of one call of the C version.
 //
 // Parameters:
-//   - finish: refer to [Writer.store].
+//   - mode: refer to [Writer.store].
 //
 // The result isDone is false if there is more work. The result isWaiting is true if the start of the next part of the output is
 // ready, but the C version adds it to the output only later.
-func (w *Writer) storeStep(finish bool) (isDone, isWaiting bool) {
+func (w *Writer) storeStep(mode mode) (isDone, isWaiting bool) {
 	const worthy = windowSize // Do not write smaller blocks directly, unless this is the end.
 	before := w.input
 	for {
@@ -56,10 +56,10 @@ func (w *Writer) storeStep(finish bool) (isDone, isWaiting bool) {
 		waiting := w.start - w.blockStart
 		all := waiting + len(w.input)
 		size := min(largestStored, all, w.room()-storedHeader)
-		if size < worthy && (!finish || size != all) {
+		if size < worthy && (mode == keep || size != all || mode == sync && size == 0) {
 			break
 		}
-		last := finish && size == all
+		last := mode == finish && size == all
 		w.out = appendStoredHeader(w.out, size, last)
 		fromWindow := min(waiting, size)
 		w.out = append(w.out, w.window[w.blockStart:][:fromWindow]...)
@@ -74,7 +74,10 @@ func (w *Writer) storeStep(finish bool) (isDone, isWaiting bool) {
 			return true, true
 		}
 	}
-	w.keep(before[:len(before)-len(w.input)])
+	w.remember(before[:len(before)-len(w.input)])
+	if mode == sync && len(w.input) == 0 && w.start == w.blockStart {
+		return true, false
+	}
 
 	// Put the other input in the window.
 	if len(w.input) > bufferSize-w.start && w.blockStart >= windowSize {
@@ -86,22 +89,22 @@ func (w *Writer) storeStep(finish bool) (isDone, isWaiting bool) {
 
 	const most = pendingSize - storedHeader
 	waiting := w.start - w.blockStart
-	if waiting >= windowSize || finish && len(w.input) == 0 && waiting <= most {
+	if waiting >= windowSize || mode != keep && len(w.input) == 0 && waiting <= most {
 		size := min(waiting, most)
-		last := finish && len(w.input) == 0 && size == waiting
+		last := mode == finish && len(w.input) == 0 && size == waiting
 		block := appendStoredHeader(nil, size, last)
 		isWaiting = w.put(append(block, w.window[w.blockStart:][:size]...))
 		w.blockStart += size
-		return last || !finish && len(w.input) == 0, isWaiting
+		return last || mode == keep && len(w.input) == 0, isWaiting
 	}
-	return !finish && len(w.input) == 0, false
+	return mode == keep && len(w.input) == 0, false
 }
 
-// keep adds the input that went directly to the output to the window.
+// remember adds the input that went directly to the output to the window.
 //
 // Parameters:
 //   - used: the input.
-func (w *Writer) keep(used []byte) {
+func (w *Writer) remember(used []byte) {
 	if len(used) == 0 {
 		return
 	}

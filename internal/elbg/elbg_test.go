@@ -16,6 +16,7 @@ package elbg
 
 import (
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/internal/lfg"
@@ -75,5 +76,21 @@ func BenchmarkFind(b *testing.B) {
 	points, random := makePoints(centers, 100000), lfg.New(5)
 	for b.Loop() {
 		New(256, 3, &random).Find(points, 1)
+	}
+}
+
+// TestResize compares a codebook that was larger before with a new one.
+func TestResize(t *testing.T) {
+	centers := make([]int32, 3*40)
+	for i := range centers {
+		centers[i] = int32(i * 7919 % 256)
+	}
+	points, random, other := makePoints(centers, 2000), lfg.New(5), lfg.New(5)
+	book, want := New(64, 3, &random), New(20, 3, &other)
+	book.Resize(20)
+	book.Find(points, 2)
+	want.Find(points, 2)
+	if !slices.Equal(book.Entries, want.Entries) || !slices.Equal(book.Nearest, want.Nearest) {
+		t.Error("the entries are different")
 	}
 }

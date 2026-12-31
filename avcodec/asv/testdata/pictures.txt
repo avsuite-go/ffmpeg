@@ -1,0 +1,4 @@
+asv1/1.avi yuv420p 98x70 4 53c1693f 0
+asv1/2.avi yuv420p 64x48 4 99dcfa98 0
+asv2/1.avi yuv420p 98x70 4 e26d70ff 0
+asv2/2.avi yuv420p 64x48 4 8fd92312 0

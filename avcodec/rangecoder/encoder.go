@@ -48,6 +48,27 @@ func (e *Encoder) Reset(buffer []byte) {
 	e.SetTransitions(&Default)
 }
 
+// Fork makes this encoder a copy of a different one, but without its bytes. The two encoders have different memory.
+//
+// Parameters:
+//   - from: the encoder to copy.
+func (e *Encoder) Fork(from *Encoder) {
+	data := e.data[:0]
+	*e = *from
+	e.data = data
+}
+
+// Join replaces the decisions after a position with those of a fork.
+//
+// Parameters:
+//   - position: the result of [Encoder.Len] when the program made the fork.
+//   - fork: the result of [Encoder.Fork].
+func (e *Encoder) Join(position int, fork *Encoder) {
+	data := append(e.data[:position], fork.data...)
+	*e = *fork
+	e.data = data
+}
+
 // SetTransitions changes the table for the next states. Refer to [Decoder.SetTransitions].
 //
 // Parameters:

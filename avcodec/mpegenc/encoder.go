@@ -301,6 +301,7 @@ type slice struct {
 	blocks                 [6]int // The indexes of the blocks.
 	firstLine              bool   // The macroblocks above are not in the same packet.
 	quarterFilter          blocks.QuarterFilter
+	move                   BlockMover // The filter of a different package for parts of a pixel, or nil.
 	fieldSelect            [2][2]int
 	lastDirections         directions
 	packetX, packetY       int // The first macroblock of the packet.

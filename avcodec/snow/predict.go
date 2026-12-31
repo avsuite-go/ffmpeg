@@ -242,7 +242,19 @@ func (p *predictor) predict(b *block, plane, x, y, width, height, i int) ([]uint
 	}
 	right, down := int(b.x)*p.scale, int(b.y)*p.scale
 	src, stride := p.references[b.reference].Block(x+right>>4-reach, y+down>>4-reach, width+2*reach+1, height+2*reach+1, p.edges[:], lineSize)
-	positions, count := p.choosePoints(right&15, down&15)
+	return p.move(src, stride, right&15, down&15, width, height, i)
+}
+
+// move returns a block that moves by a part of a pixel, and its stride.
+//
+// Parameters:
+//   - src, stride: the pixels, from the first one that the filter uses.
+//   - right, down: the part of a pixel in units of 1/16.
+//   - width, height: the size of the block.
+//   - i: the index of the memory for the block.
+func (p *predictor) move(src []uint8, stride, right, down, width, height, i int) ([]uint8, int) {
+	out := p.mixed[i][:]
+	positions, count := p.choosePoints(right, down)
 	for i, position := range positions[:count] {
 		pix, pixStride := p.filtered[i][:], lineSize
 		if count == 1 {
@@ -274,57 +286,71 @@ func (p *predictor) predict(b *block, plane, x, y, width, height, i int) ([]uint
 	return out, lineSize
 }
 
-// predictPlane predicts a plane and adds the residual. Each block overlaps with one half of its neighbors. Thus, each part of the picture
-// that is between the centers of four blocks uses all of them.
+// area is a part of a plane between the centers of four blocks.
+type area struct {
+	x, y          int
+	width, height int
+	stride        int // The distance between two rows of the weights in [predictor.parts].
+}
+
+// eachPart predicts a plane. Each block overlaps with one half of its neighbors. Thus, each part of the picture that is between the
+// centers of four blocks uses all of them.
 //
 // Parameters:
 //   - d: the decoder.
 //   - plane: the index of the plane.
-//   - dst: the plane of the picture.
-//   - residual: the results of the transform.
-func (p *predictor) predictPlane(d *decoder, plane int, dst *blocks.Plane, residual []int16) {
+//   - do: gets each part. The four predictions are in [predictor.parts].
+func (p *predictor) eachPart(d *decoder, plane int, do func(a area)) {
+	for row := range d.rows + 1 {
+		for column := range d.columns + 1 {
+			if a := p.predictPart(d, plane, column, row); a.width > 0 && a.height > 0 {
+				do(a)
+			}
+		}
+	}
+}
+
+// predictPart makes the four predictions for a part of a plane.
+//
+// Parameters:
+//   - d: the decoder.
+//   - plane: the index of the plane.
+//   - column, row: the position of the block at the lower right. The part does not have its center.
+func (p *predictor) predictPart(d *decoder, plane, column, row int) area {
 	shift := d.depth
 	if plane > 0 {
 		shift += d.chromaShift
 	}
 	size := 2 * blockSize >> shift // The size of a block with the parts that overlap.
 	step := size / 2
+	x, y := column*step-step/2, row*step-step/2
+	a := area{x: max(x, 0), y: max(y, 0), stride: size}
+	a.width, a.height = min(x+step, d.planes[plane].width)-a.x, min(y+step, d.planes[plane].height)-a.y
+	if a.width <= 0 || a.height <= 0 {
+		return a
+	}
 	weights := overlaps()[shift]
 	starts := [4]int{size*step + step, size * step, step, 0} // The part of the weights for each block.
-	for row := range d.rows + 1 {
-		top := max(row*step-step/2, 0)
-		height := min(row*step+step-step/2, dst.Height) - top
-		if height <= 0 {
-			continue
+	first := a.x - x + (a.y-y)*size
+	var around [4]*block
+	for i := range around {
+		x := min(max(column-1+i&1, 0), d.columns-1)
+		y := min(max(row-1+i>>1, 0), d.rows-1)
+		around[i] = &d.blocks[y*d.columns+x]
+		part := &p.parts[i]
+		part.weights = weights[starts[i]+first:]
+		part.pix = nil
+		for j, other := range around[:i] {
+			if other.isEqual(around[i]) {
+				part.pix, part.stride = p.parts[j].pix, p.parts[j].stride
+				break
+			}
 		}
-		for column := range d.columns + 1 {
-			left := max(column*step-step/2, 0)
-			width := min(column*step+step-step/2, dst.Width) - left
-			if width <= 0 {
-				continue
-			}
-			var around [4]*block
-			first := left - (column*step - step/2) + (top-(row*step-step/2))*size
-			for i := range around {
-				x := min(max(column-1+i&1, 0), d.columns-1)
-				y := min(max(row-1+i>>1, 0), d.rows-1)
-				around[i] = &d.blocks[y*d.columns+x]
-				part := &p.parts[i]
-				part.weights = weights[starts[i]+first:]
-				part.pix = nil
-				for j, other := range around[:i] {
-					if other.isEqual(around[i]) {
-						part.pix, part.stride = p.parts[j].pix, p.parts[j].stride
-						break
-					}
-				}
-				if part.pix == nil {
-					part.pix, part.stride = p.predict(around[i], plane, left, top, width, height, i)
-				}
-			}
-			joinBlocks.Best(dst.Pix[top*dst.Stride+left:], dst.Stride, residual[top*dst.Width+left:], dst.Width, &p.parts, size, width, height)
+		if part.pix == nil {
+			part.pix, part.stride = p.predict(around[i], plane, a.x, a.y, a.width, a.height, i)
 		}
 	}
+	return a
 }
 
 // lanes is the number of pixels in a vector. The memory has this number of unused elements at its end.

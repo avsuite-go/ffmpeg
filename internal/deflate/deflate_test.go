@@ -140,3 +140,42 @@ func BenchmarkWriter(b *testing.B) {
 		})
 	}
 }
+
+// TestSync writes data in parts. A decoder must get each part before the subsequent part.
+func TestSync(t *testing.T) {
+	const size, parts = 60000, 6
+	for level := range checksums {
+		for kind := range kinds {
+			data := testData(kind, size)
+			p := deflate.NewPacker(level, 4096)
+			for range 2 { // The second stream does not depend on the first one.
+				p.Out = p.Out[:0]
+				p.Reset()
+				for i := range parts {
+					p.Sync(data[i*size/parts : (i+1)*size/parts])
+					r, err := zlib.NewReader(bytes.NewReader(p.Out))
+					if err != nil {
+						t.Fatal(err)
+					}
+					want := data[:(i+1)*size/parts]
+					got := make([]byte, len(want))
+					if _, err := io.ReadFull(r, got); err != nil || !bytes.Equal(got, want) {
+						t.Fatalf("level %d, contents %d, part %d: the data are different; %v", level, kind, i, err)
+					}
+				}
+			}
+		}
+	}
+}
+
+// TestPacker compares the output of a packer that compresses more than one time with that of new ones.
+func TestPacker(t *testing.T) {
+	p := deflate.NewPacker(6, 4096)
+	for kind := range kinds {
+		data := testData(kind, 5000)
+		got := p.Append([]byte("start"), data)
+		if want := deflate.Compress(data, 6, 4096); !bytes.Equal(got[5:], want) || string(got[:5]) != "start" {
+			t.Errorf("contents %d: the output is different", kind)
+		}
+	}
+}

@@ -16,7 +16,7 @@
 
 // Ported to Go from libavcodec/svq1dec.c in FFmpeg 9.1.
 
-// Package svq1 decodes Sorenson Video 1. QuickTime files used this codec before Sorenson Video 3.
+// Package svq1 encodes and decodes Sorenson Video 1. QuickTime files used this codec before Sorenson Video 3.
 package svq1
 
 import (

@@ -17,7 +17,7 @@
 
 // Ported to Go from libavcodec/dirac.c in FFmpeg 9.1.
 
-// Package dirac has the decoder and the parser for Dirac and VC-2 video.
+// Package dirac has the decoder and the parser for Dirac and VC-2 video, and the encoder for VC-2.
 package dirac
 
 import (
@@ -86,6 +86,8 @@ var presets = [...]preset{
 	{3840, 2160, 1, false, true, 6, 1, 3840, 2160, 0, 3, 3},
 	{7680, 4320, 1, false, true, 7, 1, 3840, 2160, 0, 3, 3},
 	{7680, 4320, 1, false, true, 6, 1, 3840, 2160, 0, 3, 3},
+	{1920, 1080, 1, false, true, 1, 1, 1920, 1080, 0, 3, 3}, // FFmpeg has this format and the last one only in the encoder.
+	{720, 486, 1, true, false, 4, 2, 720, 486, 0, 3, 1},
 }
 
 // rates lists the frame rates of the standard. The first entry is not used.

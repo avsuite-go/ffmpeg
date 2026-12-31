@@ -178,15 +178,7 @@ func (c *coefficients[T]) compose(w *wavelet, l *layout, rows int) {
 //   - last: the largest position at which the function starts the steps.
 func (c *coefficients[T]) composeLevel(w *wavelet, width, height, stride, last int) {
 	n := &c.vertical
-	row := func(y int) []T {
-		// At the edges, the nearest row of the same frequency replaces the row.
-		if y < 0 {
-			y &= 1
-		} else if y >= height {
-			y = height - 2 + y&1
-		}
-		return c.data[y*stride:][:width]
-	}
+	row := func(y int) []T { return c.data[nearestRow(y, height)*stride:][:width] }
 	run := choose[T, lift[T]](liftWords.Best, liftLongs.Best)
 	first := -w.steps[0].row
 	if w.steps[0].isHigh {
@@ -213,6 +205,21 @@ func (c *coefficients[T]) composeLevel(w *wavelet, width, height, stride, last i
 	}
 }
 
+// nearestRow returns the row that replaces a row outside of the picture. It has the same frequency.
+//
+// Parameters:
+//   - y: the position of the row.
+//   - height: the number of rows.
+func nearestRow(y, height int) int {
+	switch {
+	case y < 0:
+		return y & 1
+	case y >= height:
+		return height - 2 + y&1
+	}
+	return y
+}
+
 // composeRow calculates the horizontal direction of the transform for one row.
 //
 // Parameters:
@@ -225,37 +232,46 @@ func (c *coefficients[T]) composeRow(w *wavelet, row []T) {
 	for i, part := range parts {
 		extend(part[maxReach:][:half], row[i*half:])
 	}
-	n := &c.horizontal
 	for i := range w.steps {
-		s := &w.steps[i]
-		at, other := 0, parts[1]
-		if s.isHigh {
-			at, other = 1, parts[0]
-		}
-		if s.isSingle {
-			n[0] = [2][]int32{other[maxReach:], other[maxReach:]}
-		} else {
-			// The high frequency with the same position is after the low frequency.
-			for j := range (s.reach + 1) / 2 {
-				n[j] = [2][]int32{other[maxReach-1-j+at:], other[maxReach+j+at:]}
-				other[maxReach-1-j], other[maxReach+half+j] = other[maxReach], other[maxReach+half-1]
-			}
-			if half == 2 && !s.isHigh && s.reach == 3 {
-				// FFmpeg reads the last low frequency, which is in the memory before the first high frequency.
-				n[1][0] = []int32{other[maxReach], parts[0][maxReach+1]}
-			}
-		}
-		size := coefficientBits[T]()
-		if s.isWide {
-			size = 32
-		}
-		liftLongs.Best(parts[at][maxReach:][:half], n, &s.taps, size)
+		c.liftParts(&w.steps[i], &w.steps[i].taps, half)
 	}
 	join := choose[T, interleave[T]](interleaveWords.Best, interleaveLongs.Best)
 	join(row, parts[0][maxReach:], parts[1][maxReach:], w.shift, w.round)
 	if last := &row[len(row)-1]; w.isWrong && coefficientBits[T]() == 32 {
 		*last = T(uint32(*last) | 1<<31)
 	}
+}
+
+// liftParts applies a step to the row that is in the field spare.
+//
+// Parameters:
+//   - s: the step.
+//   - t: its filter.
+//   - half: the number of coefficients for each frequency.
+func (c *coefficients[T]) liftParts(s *lifting, t *taps, half int) {
+	n := &c.horizontal
+	at, other := 0, c.spare[1]
+	if s.isHigh {
+		at, other = 1, c.spare[0]
+	}
+	if s.isSingle {
+		n[0] = [2][]int32{other[maxReach:], other[maxReach:]}
+	} else {
+		// The high frequency with the same position is after the low frequency.
+		for j := range (s.reach + 1) / 2 {
+			n[j] = [2][]int32{other[maxReach-1-j+at:], other[maxReach+j+at:]}
+			other[maxReach-1-j], other[maxReach+half+j] = other[maxReach], other[maxReach+half-1]
+		}
+		if half == 2 && !s.isHigh && s.reach == 3 {
+			// FFmpeg reads the last low frequency, which is in the memory before the first high frequency.
+			n[1][0] = []int32{other[maxReach], c.spare[0][maxReach+1]}
+		}
+	}
+	size := coefficientBits[T]()
+	if s.isWide {
+		size = 32
+	}
+	liftLongs.Best(c.spare[at][maxReach:][:half], n, t, size)
 }
 
 // widenPlain is the plain version of [widen].

@@ -496,6 +496,13 @@ func (s *symbols) writeBlock(plain []byte, hasPlain, last bool) {
 	}
 }
 
+// writeEmptyBlock writes a block without data. The output is then at the start of a byte.
+func (s *symbols) writeEmptyBlock() {
+	s.write(0, 3)
+	s.align()
+	s.data = append(s.take(), appendStoredHeader(nil, 0, false)[1:]...)
+}
+
 // writeSymbols writes all symbols of the block.
 //
 // Parameters:

@@ -157,3 +157,15 @@ func BenchmarkKernels(b *testing.B) {
 		})
 	}
 }
+
+// TestMeasureBand compares the functions for the number of bits.
+func TestMeasureBand(t *testing.T) {
+	r := rand.New(rand.NewPCG(3, 4))
+	for size := range 70 {
+		for i, limits := range sizeLimits {
+			values := kerneltest.Numbers[int32](r, size, 4+i%16)
+			kerneltest.CompareLists(t, "measureBand", measureBand.All(), make([]int32, 1),
+				func(f func(values, limits []int32) int, dst []int32) { dst[0] = int32(f(values, limits)) })
+		}
+	}
+}
