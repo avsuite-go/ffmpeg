@@ -30,6 +30,9 @@ type kernels[P sample] struct {
 	// The same comparisons for more than one position in a picture.
 	sadMany, satdMany [blockSizes]compareManyFunc[P]
 
+	// The same comparisons of the source with the mean of two blocks. A function is nil if there is no fast version.
+	sadMean, satdMean [blockSizes]compareMeanFunc[P]
+
 	// satdModes4 compares the predictions of a 4x4 block for all modes with the source, as satd does. It is nil if there is no fast
 	// version. The parameters are the source, the output from the corner of the block, and the results.
 	satdModes4 func(source, p []P, costs *[9]int)

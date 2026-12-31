@@ -66,6 +66,18 @@ func kernelCases() map[string]kernelCall {
 		}
 		add("ssd", func(k *kernels[uint8]) compareFunc[uint8] { return k.ssd[size] })
 		add("satd", func(k *kernels[uint8]) compareFunc[uint8] { return k.satd[size] })
+		addMean := func(kind string, compare compareFunc[uint8], table func(k *kernels[uint8]) compareMeanFunc[uint8]) {
+			cases[kind+" mean "+name] = func(k *kernels[uint8], _ *planes[uint8], a, b []uint8) int {
+				if compareMean := table(k); compareMean != nil {
+					return compareMean(b[testOrigin:], a[testOrigin:], a[testOrigin+testStride+3:], testStride)
+				}
+				var mean [16 * 16]uint8
+				k.mean(mean[:], 16, a[testOrigin:], testStride, a[testOrigin+testStride+3:], testStride, width, height)
+				return compare(b[testOrigin:], sourceStride, mean[:], 16)
+			}
+		}
+		addMean("sad", newSAD[uint8](width, height), func(k *kernels[uint8]) compareMeanFunc[uint8] { return k.sadMean[size] })
+		addMean("satd", newSATD[uint8](width, height), func(k *kernels[uint8]) compareMeanFunc[uint8] { return k.satdMean[size] })
 		add("sa8d", func(k *kernels[uint8]) compareFunc[uint8] { return k.sa8d[size] })
 	}
 	for size := range size8x8 + 1 {
@@ -181,7 +193,7 @@ func BenchmarkKernels(b *testing.B) {
 	}
 	cases := kernelCases()
 	for _, name := range []string{
-		"sad 16x16", "sad 8x8", "sad 4x4", "sad many 16x16", "sad many 8x8", "ssd 8x8", "satd 16x16", "satd 8x8", "satd 8x4", "satd 4x4", "sa8d 16x16", "sa8d 8x8", "texture 16x16", "texture 8x8", "sums 16x16",
+		"sad 16x16", "sad 8x8", "sad 4x4", "sad many 16x16", "sad many 8x8", "ssd 8x8", "satd 16x16", "satd 8x8", "satd 8x4", "satd 4x4", "sa8d 16x16", "sa8d 8x8", "sad mean 16x16", "sad mean 8x8", "satd mean 16x16", "satd mean 8x8", "texture 16x16", "texture 8x8", "sums 16x16",
 		"mean 16", "mean 8", "mean 4", "copy 16", "copy 8", "weigh 16{true 90 7 100}", "weighted mean 16 20", "chroma 8 [7 7]", "chroma 4 [7 7]", "half planes 72", "shrink 40",
 	} {
 		for version, k := range byteKernels.All() {

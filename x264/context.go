@@ -184,6 +184,8 @@ type coder[P sample] struct {
 	// The comparisons for the decisions, and for the search of vectors with complete pixels.
 	compare, compareWhole *[blockSizes]compareFunc[P]
 	compareMany           *[blockSizes]compareManyFunc[P] // This is compareWhole for more than one block.
+	compareMean           *[blockSizes]compareMeanFunc[P] // The same as compare for the mean of two blocks.
+	compareWholeMean      *[blockSizes]compareMeanFunc[P] // The same as compareWhole for the mean of two blocks.
 	compareSATD           bool                            // compare uses the transform and compareWhole does not.
 
 	param  *Parameters

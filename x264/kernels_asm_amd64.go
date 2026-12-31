@@ -101,6 +101,28 @@ func sa8d8Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
 //go:noescape
 func meanAsm(dst *uint8, strideD int, a *uint8, strideA int, b *uint8, strideB, width, height int)
 
+// The parameters of the functions for a mean value are the same as those of [compareMeanFunc], and the number of rows.
+
+// sadMean16Asm returns the sum of the absolute differences between the source and the mean of two blocks, for 16 columns.
+//
+//go:noescape
+func sadMean16Asm(source, a, b *uint8, stride, height int) int
+
+// sadMean8Asm returns the same for 8 columns.
+//
+//go:noescape
+func sadMean8Asm(source, a, b *uint8, stride, height int) int
+
+// satdMean16Asm returns the same after the transform of 4x4 pixels, for 16 columns.
+//
+//go:noescape
+func satdMean16Asm(source, a, b *uint8, stride, height int) int
+
+// satdMean8Asm returns the same after the transform for 8 columns and a multiple of 8 rows.
+//
+//go:noescape
+func satdMean8Asm(source, a, b *uint8, stride, height int) int
+
 // satdModes4Asm compares the nine predictions of a 4x4 block with the source. Refer to [kernels.satdModes4].
 //
 // Parameters:
@@ -182,6 +204,19 @@ func compareWith(compare func(a *uint8, strideA int, b *uint8, strideB, height i
 	}
 }
 
+// compareMeanWith makes a [compareMeanFunc] that examines the lengths of the lists and then calls assembly.
+//
+// Parameters:
+//   - compare: the assembly.
+//   - width, height: the size of the blocks.
+func compareMeanWith(compare func(source, a, b *uint8, stride, height int) int, width, height int) compareMeanFunc[uint8] {
+	return func(source, a, b []uint8, stride int) int {
+		last := (height-1)*stride + width - 1
+		_, _, _ = source[(height-1)*sourceStride+width-1], a[last], b[last]
+		return compare(&source[0], &a[0], &b[0], stride, height)
+	}
+}
+
 // compareManyAsm makes a [compareManyFunc] that examines the positions and then calls assembly.
 //
 // Parameters:
@@ -212,9 +247,14 @@ func addAssembly() {
 		case 16:
 			k.sad[size], k.ssd[size] = compareWith(sad16Asm, 16, height), compareWith(ssd16Asm, 16, height)
 			k.satd[size], k.sadMany[size] = compareWith(satd16Asm, 16, height), compareManyAsm(sadMany16Asm, 16, height)
+			k.sadMean[size], k.satdMean[size] = compareMeanWith(sadMean16Asm, 16, height), compareMeanWith(satdMean16Asm, 16, height)
 		case 8:
 			k.sad[size], k.ssd[size] = compareWith(sad8Asm, 8, height), compareWith(ssd8Asm, 8, height)
 			k.satd[size], k.sadMany[size] = compareWith(satd8Asm, 8, height), compareManyAsm(sadMany8Asm, 8, height)
+			k.sadMean[size] = compareMeanWith(sadMean8Asm, 8, height)
+			if height >= 8 {
+				k.satdMean[size] = compareMeanWith(satdMean8Asm, 8, height)
+			}
 		case 4:
 			k.sad[size], k.satd[size] = compareWith(sad4Asm, 4, height), compareWith(satd4Asm, 4, height)
 		}

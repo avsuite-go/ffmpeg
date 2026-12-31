@@ -58,6 +58,14 @@ func (k *kernels[P]) compareMany() {
 	}
 }
 
+// compareMeanFunc compares a block of the source with the mean of two blocks. The distance between two rows of the source is
+// sourceStride.
+//
+// Parameters:
+//   - source: the block of the source.
+//   - a, b, stride: the two blocks, and the distance between their rows.
+type compareMeanFunc[P sample] func(source, a, b []P, stride int) int
+
 // newSAD makes a function for the sum of the absolute differences.
 //
 // Parameters:

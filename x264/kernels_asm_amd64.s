@@ -37,6 +37,18 @@ GLOBL lowWords<>(SB), RODATA|NOPTR, $4
 	LEAQ (R8)(R8*2), R10    \
 	LEAQ (R9)(R9*2), R11
 
+// MEANARGUMENTS puts the address of the source in SI, the addresses of the two blocks in DI and DX, the distances between the rows in R8
+// and R9, three times these distances in R10 and R11, and the number of rows in CX.
+#define MEANARGUMENTS \
+	MOVQ source+0(FP), SI  \
+	MOVQ a+8(FP), DI       \
+	MOVQ b+16(FP), DX      \
+	MOVQ stride+24(FP), R9 \
+	MOVQ height+32(FP), CX \
+	MOVQ $16, R8           \
+	MOVQ $48, R10          \
+	LEAQ (R9)(R9*2), R11
+
 // NEXT moves the addresses by four rows.
 #define NEXT \
 	LEAQ (SI)(R8*4), SI \
@@ -694,3 +706,129 @@ TEXT ·satdModes4Asm(SB), NOSPLIT, $0-32
 	VMOVDQU X10, 32(DX)
 	VZEROUPPER
 	RET
+
+// NEXTMEAN moves the three addresses by four rows.
+#define NEXTMEAN \
+	NEXT                \
+	LEAQ (DX)(R9*4), DX
+
+// JOINEDMEAN8 calculates the mean of two rows with 8 samples. X has the first row in its lower half.
+#define JOINEDMEAN8(rowA, lowerA, rowB, lowerB, X, T) \
+	VMOVQ   rowA, X         \
+	VMOVHPS lowerA, X, X    \
+	VMOVQ   rowB, T         \
+	VMOVHPS lowerB, T, T    \
+	VPAVGB  T, X, X
+
+// func sadMean16Asm(source, a, b *uint8, stride, height int) int
+TEXT ·sadMean16Asm(SB), NOSPLIT, $0-48
+	MEANARGUMENTS
+	VPXOR X0, X0, X0
+loop:
+	VMOVDQU (DI), X1
+	VMOVDQU (DI)(R9*1), X2
+	VMOVDQU (DI)(R9*2), X3
+	VMOVDQU (DI)(R11*1), X4
+	VPAVGB  (DX), X1, X1
+	VPAVGB  (DX)(R9*1), X2, X2
+	VPAVGB  (DX)(R9*2), X3, X3
+	VPAVGB  (DX)(R11*1), X4, X4
+	VPSADBW (SI), X1, X1
+	VPSADBW (SI)(R8*1), X2, X2
+	VPSADBW (SI)(R8*2), X3, X3
+	VPSADBW (SI)(R10*1), X4, X4
+	VPADDD  X1, X2, X1
+	VPADDD  X3, X4, X3
+	VPADDD  X1, X0, X0
+	VPADDD  X3, X0, X0
+	NEXTMEAN
+	SUBQ    $4, CX
+	JNE     loop
+	VPSHUFD $0x4E, X0, X1
+	VPADDD  X1, X0, X0
+	VMOVD   X0, AX
+	MOVQ    AX, ret+40(FP)
+	RET
+
+// func sadMean8Asm(source, a, b *uint8, stride, height int) int
+TEXT ·sadMean8Asm(SB), NOSPLIT, $0-48
+	MEANARGUMENTS
+	VPXOR X0, X0, X0
+loop:
+	JOINEDMEAN8((DI), (DI)(R9*1), (DX), (DX)(R9*1), X1, X3)
+	JOINEDMEAN8((DI)(R9*2), (DI)(R11*1), (DX)(R9*2), (DX)(R11*1), X2, X3)
+	VMOVQ   (SI), X3
+	VMOVHPS (SI)(R8*1), X3, X3
+	VMOVQ   (SI)(R8*2), X4
+	VMOVHPS (SI)(R10*1), X4, X4
+	VPSADBW X3, X1, X1
+	VPSADBW X4, X2, X2
+	VPADDD  X1, X0, X0
+	VPADDD  X2, X0, X0
+	NEXTMEAN
+	SUBQ    $4, CX
+	JNE     loop
+	VPSHUFD $0x4E, X0, X1
+	VPADDD  X1, X0, X0
+	VMOVD   X0, AX
+	MOVQ    AX, ret+40(FP)
+	RET
+
+// MEANDIFFERENCE calculates the first step for a row of the source, and a row of the mean of the two blocks. The result is in A.
+#define MEANDIFFERENCE(row, rowA, rowB, A) \
+	VMOVDQU        rowA, X4      \
+	VPAVGB         rowB, X4, X4  \
+	VINSERTI128    $1, X4, Y4, Y4 \
+	VBROADCASTI128 row, A        \
+	VPMADDUBSW     Y7, A, A      \
+	VPMADDUBSW     Y7, Y4, Y4    \
+	VPSUBW         Y4, A, A
+
+// func satdMean16Asm(source, a, b *uint8, stride, height int) int
+TEXT ·satdMean16Asm(SB), NOSPLIT, $0-48
+	MEANARGUMENTS
+	VMOVDQU firstStep<>(SB), X6
+	VPERMQ  $0x50, Y6, Y7
+	VPXOR   Y8, Y8, Y8
+loop:
+	MEANDIFFERENCE((SI), (DI), (DX), Y0)
+	MEANDIFFERENCE((SI)(R8*1), (DI)(R9*1), (DX)(R9*1), Y1)
+	MEANDIFFERENCE((SI)(R8*2), (DI)(R9*2), (DX)(R9*2), Y2)
+	MEANDIFFERENCE((SI)(R10*1), (DI)(R11*1), (DX)(R11*1), Y3)
+	VERTICAL4(Y8)
+	NEXTMEAN
+	SUBQ $4, CX
+	JNE  loop
+	FINISH4
+
+// MEANDIFFERENCE8 is MEANDIFFERENCE for two rows with 8 samples.
+#define MEANDIFFERENCE8(row, lower, rowA, lowerA, rowB, lowerB, X, Y) \
+	JOINEDMEAN8(rowA, lowerA, rowB, lowerB, X4, X5) \
+	VMOVQ      row, X         \
+	VMOVHPS    lower, X, X    \
+	VPERMQ     $0x50, Y4, Y4  \
+	VPERMQ     $0x50, Y, Y    \
+	VPMADDUBSW Y7, Y, Y       \
+	VPMADDUBSW Y7, Y4, Y4     \
+	VPSUBW     Y4, Y, Y
+
+// func satdMean8Asm(source, a, b *uint8, stride, height int) int
+TEXT ·satdMean8Asm(SB), NOSPLIT, $0-48
+	MEANARGUMENTS
+	VBROADCASTI128 firstStep<>(SB), Y7
+	VPXOR          Y8, Y8, Y8
+loop:
+	LEAQ (SI)(R8*4), AX
+	LEAQ (DI)(R9*4), BX
+	LEAQ (DX)(R9*4), R12
+	MEANDIFFERENCE8((SI), (AX), (DI), (BX), (DX), (R12), X0, Y0)
+	MEANDIFFERENCE8((SI)(R8*1), (AX)(R8*1), (DI)(R9*1), (BX)(R9*1), (DX)(R9*1), (R12)(R9*1), X1, Y1)
+	MEANDIFFERENCE8((SI)(R8*2), (AX)(R8*2), (DI)(R9*2), (BX)(R9*2), (DX)(R9*2), (R12)(R9*2), X2, Y2)
+	MEANDIFFERENCE8((SI)(R10*1), (AX)(R10*1), (DI)(R11*1), (BX)(R11*1), (DX)(R11*1), (R12)(R11*1), X3, Y3)
+	VERTICAL4(Y8)
+	LEAQ (AX)(R8*4), SI
+	LEAQ (BX)(R9*4), DI
+	LEAQ (R12)(R9*4), DX
+	SUBQ $8, CX
+	JNE  loop
+	FINISH4
