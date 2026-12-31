@@ -41,11 +41,6 @@ var symbolLengths = [16]uint8{3, 3, 3, 3, 7, 7, 7, 7, 15, 15, 15, 15, 15, 15, 15
 //go:noescape
 func symbolAsm(r *symbolReader, list *uint16, last int) int
 
-// adaptiveBitAsm is [symbolReader.adaptiveBitPlain] in assembly.
-//
-//go:noescape
-func adaptiveBitAsm(r *symbolReader, list *[2]uint16) bool
-
 // largeTokenAsm is [symbolReader.largeTokenPlain] in assembly.
 //
 //go:noescape
@@ -66,16 +61,6 @@ func (r *symbolReader) symbol(list []uint16, last int) int {
 	}
 	_ = list[symbolLengths[last&15]]
 	return symbolAsm(r, &list[0], last)
-}
-
-// adaptiveBit is [symbolReader.adaptiveBitPlain] in assembly, if the processor supports it.
-//
-// Parameters: refer to adaptiveBitPlain.
-func (r *symbolReader) adaptiveBit(list *[2]uint16) bool {
-	if !hasSymbolAssembly {
-		return r.adaptiveBitPlain(list)
-	}
-	return adaptiveBitAsm(r, list)
 }
 
 // largeToken is [symbolReader.largeTokenPlain] in assembly, if the processor supports it.

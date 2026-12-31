@@ -295,61 +295,6 @@ end: // Go puts the last bytes in the window.
 	LOADREADER
 	JMP   continue
 
-// func adaptiveBitAsm(r *symbolReader, list *[2]uint16) bool
-TEXT ·adaptiveBitAsm(SB), 0, $16-17
-	MOVD  r+0(FP), R0
-	MOVD  list+8(FP), R1
-	LOADREADER
-	MOVHU (R1), R6
-	LSRW  $6, R6, R7
-	LSRW  $8, R3, R8
-	MULW  R8, R7, R7
-	LSRW  $1, R7
-	ADDW  $4, R7 // The size of the part for the value 1.
-	SUBW  R7, R3
-	SUBS  R7<<48, R2, R9
-	CSEL  HS, R9, R2, R2
-	CSELW LO, R7, R3, R3
-	CSET  LO, R8
-	MOVB  R8, ret+16(FP)
-	CSETM LO, R11 // All bits are 1 for the value 1.
-	MOVBU 48(R0), R8
-	CBZ   R8, normalize
-	MOVHU 2(R1), R8
-	LSRW  $4, R8, R9
-	ADDW  $4, R9
-	CMPW  $32, R8
-	CINCW LO, R8, R8
-	MOVH  R8, 2(R1)
-
-	// For the value 1, the change is the shifted difference to 32768. For the value 0, it is the negative shifted probability.
-	ANDW $0x8000, R11, R7
-	SUBW R7, R6, R8
-	EORW R11, R8
-	SUBW R11, R8 // The distance to the limit.
-	LSRW R9, R8
-	EORW R11, R8
-	SUBW R11, R8
-	SUBW R8, R6
-	MOVH R6, (R1)
-
-normalize:
-	NORMALIZE(refill)
-
-done:
-	STOREREADER
-	RET
-
-refill:
-	REFILL(end)
-	JMP done
-
-end:
-	STOREREADER
-	MOVD R0, 8(RSP)
-	CALL ·refillReader(SB)
-	RET
-
 // func readSquareAsm(s *squareTokens)
 //
 // These registers have the fields of the structure at R19: index is in R20, next is in R21, stride is in R22, coefficients is in R23,
