@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/alac.c, libavcodec/alac_data.c and libavcodec/alacdsp.c in FFmpeg 9.1.
 
-// Package alac contains the decoder for ALAC, the lossless audio codec of Apple.
+// Package alac contains the decoder and the encoder for ALAC, the lossless audio codec of Apple.
 //
 // A packet has one or more elements with one or two channels. The encoder predicts each sample from the samples before it and
 // changes the factors of the prediction after each sample. The packet has the differences as Rice codes.
@@ -459,30 +459,44 @@ func (p *predictor) predict(residual, dst []int32, size int) {
 		return
 	}
 	integrate(residual[:order+1], dst, size)
-	half := int64(1) << (p.shift - 1)
 	for i := order + 1; i < len(dst); i++ {
-		history := dst[i-order-1 : i]
-		base := history[0]
-		history = history[1:][:len(p.weights)]
-		sum := int32(0)
-		for j, w := range p.weights {
-			sum += (history[j] - base) * w
-		}
-		left := residual[i]
-		dst[i] = signExtend(int32((int64(sum)+half)>>p.shift)+base+left, size)
+		history, left := dst[i-order-1:i], residual[i]
+		dst[i] = signExtend(p.next(history)+left, size)
+		p.adapt(history, left)
+	}
+}
 
-		direction := sign(left)
-		if direction == 0 {
-			continue
+// next returns the prediction for a sample.
+//
+// Parameters:
+//   - history: the samples before it. There is one more than the number of weights.
+func (p *predictor) next(history []int32) int32 {
+	base, sum := history[0], int32(0)
+	history = history[1:][:len(p.weights)]
+	for i, w := range p.weights {
+		sum += (history[i] - base) * w
+	}
+	return int32((int64(sum)+1<<(p.shift-1))>>p.shift) + base
+}
+
+// adapt changes the weights after a sample.
+//
+// Parameters:
+//   - history: refer to [predictor.next].
+//   - left: the difference between the sample and the prediction.
+func (p *predictor) adapt(history []int32, left int32) {
+	direction, base := sign(left), history[0]
+	if direction == 0 {
+		return
+	}
+	history = history[1:][:len(p.weights)]
+	for i := range p.weights {
+		if left*direction <= 0 {
+			break
 		}
-		for j := range p.weights {
-			if left*direction <= 0 {
-				break
-			}
-			v := base - history[j]
-			s := sign(v) * direction
-			p.weights[j] = int32(int16(p.weights[j] - s))
-			left -= v * s >> p.shift * int32(j+1)
-		}
+		v := base - history[i]
+		s := sign(v) * direction
+		p.weights[i] = int32(int16(p.weights[i] - s))
+		left -= v * s >> p.shift * int32(i+1)
 	}
 }

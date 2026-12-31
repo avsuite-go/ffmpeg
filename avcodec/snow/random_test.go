@@ -15,7 +15,6 @@
 package snow
 
 import (
-	"math/bits"
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
@@ -47,82 +46,10 @@ func newStreamMaker() func(m *codectest.Maker) {
 	}
 }
 
-// encoder writes decisions for a [rangecoder.Decoder].
-type encoder struct {
-	low, size int
-	held      int // The byte that a carry can change, or -1.
-	count     int // The number of bytes with the value 255 after it.
-	out       []byte
-}
-
-// bit writes a decision.
-//
-// Parameters:
-//   - state: the state.
-//   - isOne: the decision.
-func (e *encoder) bit(state *uint8, isOne bool) {
-	one := e.size * int(*state) >> 8
-	if e.size -= one; isOne {
-		e.low += e.size
-		e.size = one
-		*state = rangecoder.Default[*state]
-	} else {
-		*state = -rangecoder.Default[-*state]
-	}
-	e.shift()
-}
-
-// shift writes the bytes that are complete.
-func (e *encoder) shift() {
-	for ; e.size < 0x100; e.size <<= 8 {
-		if e.held >= 0 && e.low > 0xFF00 && e.low < 0x10000 {
-			e.count++
-		} else {
-			if carry := e.low >> 16; e.held >= 0 {
-				e.out = append(e.out, byte(e.held+carry))
-				for ; e.count > 0; e.count-- {
-					e.out = append(e.out, byte(0xFF+carry))
-				}
-			}
-			e.held = e.low >> 8 & 0xFF
-		}
-		e.low = e.low & 0xFF << 8
-	}
-}
-
-// end writes the last bytes.
-func (e *encoder) end() {
-	e.size = 0xFF
-	e.low += 0xFF
-	e.shift()
-	e.size = 0xFF
-	e.shift()
-}
-
-// number writes a number. The parameters are those of [rangecoder.Decoder.Number].
-func (e *encoder) number(s *rangecoder.States, v int, signed bool) {
-	e.bit(&s[0], v == 0)
-	if v == 0 {
-		return
-	}
-	size := uint(max(v, -v))
-	length := bits.Len(size) - 1
-	for i := range length {
-		e.bit(&s[1+min(i, 9)], true)
-	}
-	e.bit(&s[1+min(length, 9)], false)
-	for i := length - 1; i >= 0; i-- {
-		e.bit(&s[22+min(i, 9)], size>>i&1 != 0)
-	}
-	if signed {
-		e.bit(&s[11+min(length, 10)], v < 0)
-	}
-}
-
 // streamMaker makes random pictures. The headers and the motion data are correct, and the coefficients are noise.
 type streamMaker struct {
 	*codectest.Maker
-	encoder
+	rangecoder.Encoder
 	d      decoder // It has the parameters and the states.
 	format int     // The number of times that the chroma planes are smaller, or 3 for no chroma planes.
 	count  int     // The number of pictures after the last independent one.
@@ -133,7 +60,7 @@ type streamMaker struct {
 // Parameters:
 //   - v: the number.
 func (s *streamMaker) value(v int) int {
-	s.number(&s.d.header, v, false)
+	s.Number(&s.d.header, int32(v), false)
 	return v
 }
 
@@ -143,7 +70,7 @@ func (s *streamMaker) value(v int) int {
 //   - n: the flag is true with the probability 1/n.
 func (s *streamMaker) flag(n int) bool {
 	v := s.IntN(n) == 0
-	s.bit(&s.d.header[0], v)
+	s.Bit(&s.d.header[0], v)
 	return v
 }
 
@@ -160,7 +87,7 @@ func (s *streamMaker) levels() {
 func (s *streamMaker) bandScales() {
 	for range min(s.d.planeCount, 2) {
 		for range 1 + 2*s.d.levels {
-			s.number(&s.d.header, s.IntN(60)-20, true)
+			s.Number(&s.d.header, int32(s.IntN(60)-20), true)
 		}
 	}
 }
@@ -185,7 +112,7 @@ func (s *streamMaker) block(level, x, y int) {
 	n, states := s.d.findNeighbors(level, x, y), &s.d.motion
 	if level != s.d.depth {
 		isWhole := s.IntN(2) == 0
-		if s.bit(states.splitState(&n), isWhole); !isWhole {
+		if s.Bit(states.splitState(&n), isWhole); !isWhole {
 			for i := range 4 {
 				s.block(level+1, 2*x+i&1, 2*y+i>>1)
 			}
@@ -193,18 +120,18 @@ func (s *streamMaker) block(level, x, y int) {
 		}
 	}
 	b := block{color: n.left.color, level: uint8(level), isIntra: s.IntN(4) == 0}
-	s.bit(states.kindState(&n), b.isIntra)
+	s.Bit(states.kindState(&n), b.isIntra)
 	if b.isIntra {
 		b.x, b.y = s.d.predictVector(0, &n)
 		for i := range b.color[:s.d.planeCount] {
 			change := s.IntN(101) - 50
-			s.number(&states.colors[i], change, true)
+			s.Number(&states.colors[i], int32(change), true)
 			b.color[i] += uint8(change)
 		}
 	} else {
 		if s.d.referenceCount > 1 {
 			b.reference = uint8(s.IntN(s.d.referenceCount))
-			s.number(states.referenceStates(&n), int(b.reference), false)
+			s.Number(states.referenceStates(&n), int32(int(b.reference)), false)
 		}
 		b.x, b.y = s.d.predictVector(b.reference, &n)
 		change := func(v *int16, left, top int16) {
@@ -212,7 +139,7 @@ func (s *streamMaker) block(level, x, y int) {
 			if s.IntN(3) == 0 {
 				difference = -int(*v) // The vectors do not become too large.
 			}
-			s.number(states.vectorStates(b.reference, left, top), difference, true)
+			s.Number(states.vectorStates(b.reference, left, top), int32(difference), true)
 			*v += int16(difference)
 		}
 		change(&b.x, n.left.x, n.top.x)
@@ -227,7 +154,7 @@ func (s *streamMaker) block(level, x, y int) {
 //   - v: the parameter.
 //   - to: the new value.
 func (s *streamMaker) change(v *int32, to int) {
-	s.number(&s.d.header, to-int(*v), true)
+	s.Number(&s.d.header, int32(to-int(*v)), true)
 	*v = int32(to)
 }
 
@@ -237,9 +164,9 @@ func (s *streamMaker) change(v *int32, to int) {
 //   - isKey: the picture has no references.
 func (s *streamMaker) picture(isKey bool) {
 	d := &s.d
-	s.encoder = encoder{size: 0xFF00, held: -1}
+	s.Encoder.Reset(nil)
 	state := uint8(rangecoder.Middle)
-	s.bit(&state, isKey)
+	s.Bit(&state, isKey)
 	if isKey || d.alwaysResets {
 		d.reset()
 		d.wavelet, d.scale, d.offset, d.vectorScale, d.depth = 0, 0, 0, 0, 0
@@ -292,7 +219,6 @@ func (s *streamMaker) picture(isKey bool) {
 			}
 		}
 	}
-	s.end()
-	s.Data = append(append(s.Data, s.out...), 0) // Without the zero, the noise can change the last decision.
+	s.Data = append(append(s.Data, s.Finish(false)...), 0) // Without the zero, the noise can change the last decision.
 	s.Noise(16 + s.IntN(s.Width*s.Height/s.One(2, 20)+1))
 }

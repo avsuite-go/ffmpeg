@@ -29,20 +29,37 @@ import (
 // mostPlanes is the largest number of planes in a picture.
 const mostPlanes = 4
 
-// slice decodes a part of the picture. The contexts stay the same for the next frame.
-type slice struct {
+// area is a part of the picture. The decoder and the encoder use it. The contexts stay the same for the next frame.
+type area struct {
 	*header
 	x, y, width, height int
 	planes              [mostPlanes]planeState
 
-	coder     *rangecoder.Decoder
-	bits      bitio.Reader
-	isRice    bool
 	isRaw     bool // The slice has all bits of the samples.
 	runIndex  int
-	red, blue int32 // The factors for red and blue in the luma samples.
-	mapping   int   // If it is not zero, the slice has a list of the values that the samples use.
-	maps      [mostPlanes][]uint32
+	red, blue int32           // The factors for red and blue in the luma samples.
+	mapping   int             // If it is not zero, the slice has a list of the values that the samples use.
+	counts    [mostPlanes]int // The number of values in each list.
+}
+
+// setPosition calculates the position and the size.
+//
+// Parameters:
+//   - width, height: the size of the picture.
+//   - x, y, columns, rows: the position and the size, in slices.
+func (a *area) setPosition(width, height, x, y, columns, rows int) {
+	a.x, a.y = a.edge(width, x, a.columns, a.shiftX), a.edge(height, y, a.rows, a.shiftY)
+	a.width = a.edge(width, x+columns, a.columns, a.shiftX) - a.x
+	a.height = a.edge(height, y+rows, a.rows, a.shiftY) - a.y
+}
+
+// slice decodes an area.
+type slice struct {
+	area
+	coder  *rangecoder.Decoder
+	bits   bitio.Reader
+	isRice bool
+	maps   [mostPlanes][]uint32
 
 	isDamaged    bool
 	hasAspect    bool
@@ -88,9 +105,7 @@ func (s *slice) readPosition(r *rangecoder.Decoder, states *rangecoder.States, w
 	if x < 0 || y < 0 || columns <= 0 || rows <= 0 || x > s.columns-columns || y > s.rows-rows {
 		return picture.Invalid("position of a slice")
 	}
-	s.x, s.y = s.edge(width, x, s.columns, s.shiftX), s.edge(height, y, s.rows, s.shiftY)
-	s.width = s.edge(width, x+columns, s.columns, s.shiftX) - s.x
-	s.height = s.edge(height, y+rows, s.rows, s.shiftY) - s.y
+	s.setPosition(width, height, x, y, columns, rows)
 	return nil
 }
 
@@ -257,22 +272,9 @@ func (s *slice) decodePlanes(f *avutil.Frame) {
 		decodeRGB[int32](s, f)
 	case s.colors == colorRGB:
 		decodeRGB[int16](s, f)
-	case !s.hasChroma && s.hasAlpha:
-		s.decodePlane(f, plane{width: s.width, height: s.height, x: 2 * s.x, y: s.y, step: 2})
-		s.decodePlane(f, plane{width: s.width, height: s.height, x: 2*s.x + 1, y: s.y, step: 2, contexts: 1, mapping: 1})
 	default:
-		s.decodePlane(f, plane{width: s.width, height: s.height, x: s.x, y: s.y, step: 1})
-		if s.hasChroma {
-			chroma := plane{
-				width: -(-s.width >> s.shiftX), height: -(-s.height >> s.shiftY), x: s.x >> s.shiftX, y: s.y >> s.shiftY, step: 1, contexts: 1,
-			}
-			for i := 1; i <= 2; i++ {
-				chroma.index, chroma.mapping = i, i
-				s.decodePlane(f, chroma)
-			}
-		}
-		if s.hasAlpha {
-			s.decodePlane(f, plane{index: 3, width: s.width, height: s.height, x: s.x, y: s.y, step: 1, contexts: 2, mapping: 3})
+		for _, p := range s.parts() {
+			s.decodePlane(f, p)
 		}
 	}
 }
@@ -287,6 +289,32 @@ type plane struct {
 	mapping       int // The number of the list of values.
 }
 
+// parts returns the planes of an area without a color transform.
+func (a *area) parts() []plane {
+	if !a.hasChroma && a.hasAlpha {
+		luma := plane{width: a.width, height: a.height, x: 2 * a.x, y: a.y, step: 2}
+		alpha := luma
+		alpha.x, alpha.contexts, alpha.mapping = luma.x+1, 1, 1
+		return []plane{luma, alpha}
+	}
+	list := []plane{{width: a.width, height: a.height, x: a.x, y: a.y, step: 1}}
+	if a.hasChroma {
+		blue := plane{
+			index: 1, width: -(-a.width >> a.shiftX), height: -(-a.height >> a.shiftY), x: a.x >> a.shiftX, y: a.y >> a.shiftY, step: 1,
+			contexts: 1, mapping: 1,
+		}
+		red := blue
+		red.index, red.mapping = 2, 2
+		list = append(list, blue, red)
+	}
+	if a.hasAlpha {
+		alpha := list[0]
+		alpha.index, alpha.contexts, alpha.mapping = 3, 2, 3
+		list = append(list, alpha)
+	}
+	return list
+}
+
 // decodePlane decodes the samples of a plane.
 //
 // Parameters:
@@ -295,7 +323,7 @@ type plane struct {
 func (s *slice) decodePlane(f *avutil.Frame, p plane) {
 	depth, isWide := s.sampleDepth(), s.depth > 8
 	if s.mapping != 0 && isWide {
-		depth = bits.Len(uint(len(s.maps[p.mapping]) - 1))
+		depth = bits.Len(uint(s.counts[p.mapping] - 1))
 	}
 	// If there is no pixel format with the number of bits, the pictures have the next larger one.
 	shift := max(f.PixelFormat.Descriptor().Component[0].Depth-depth, 0)

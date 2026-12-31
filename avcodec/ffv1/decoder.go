@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/ffv1dec.c in FFmpeg 9.1.
 
-// Package ffv1 contains the decoder for FFV1, a lossless video codec.
+// Package ffv1 contains the decoder and the encoder for FFV1, a lossless video codec.
 package ffv1
 
 import (
