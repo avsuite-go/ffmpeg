@@ -109,8 +109,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/mjpeg` | Also has the decoders for JPEG, JPEG-LS, Motion JPEG B, Media 100, AMV, SP5X, THP, SMV and MxPEG. They have one decoder in common, and each format only adds the parts that are different. The encoder for lossless JPEG, and the headers and the Huffman codes that all JPEG encoders use, are also here |
 | `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata`. `avcodec/lcevc` also has the merger that adds the LCEVC data to the packets of the base stream |
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
-| `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats and the decoder for DV and DVCPRO video, and the decoder and the parser for the sound. The package `avcodec/prores` also has the decoders for ProRes and ProRes RAW. The package `avcodec/hap` also has the decoder for Hap |
-| `avcodec/dnxhd` | The decoder for DNxHD and DNxHR |
+| `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats and the decoder for DV and DVCPRO video, and the decoder and the parser for the sound. The package `avcodec/prores` also has the decoders for ProRes and ProRes RAW, and the ProRes encoders. The package `avcodec/hap` also has the decoder for Hap |
+| `avcodec/dnxhd` | The decoder and the encoder for DNxHD and DNxHR |
 | `avcodec/cineform` | The decoder for GoPro CineForm HD, with groups of two pictures and pictures of camera sensors |
 | `avcodec/ffv1` | The decoder for FFV1. The slices of a frame decode at the same time |
 | `avcodec/huffyuv`, `avcodec/utvideo`, `avcodec/magicyuv` | The decoders for these lossless codecs. `avcodec/huffyuv` also has the FFmpeg variant and HuffYUV MT |
@@ -650,8 +650,18 @@ In these formats, each packet contains one picture. The package `avcodec/picture
 | `png` | A filter changes each row, and `internal/deflate` compresses the result. `-pred mixed` selects the best filter for each row |
 | `apng` | Each image contains only the area that changes. The encoder compresses each image with a maximum of six methods at the same time, and keeps the smallest result |
 | `gif` | Each image contains only the area that changes. The pixels in this area that do not change become transparent, because such pixels need fewer bytes |
+| `prores`, `prores_aw` | These encoders are fast. Each slice uses the first quantizer that makes it sufficiently small |
+| `prores_ks` | It calculates the size and the error of each slice for many quantizers. Then it finds the best sequence of quantizers for a row of slices |
+| `dnxhd` | All pictures have the same size in bytes. The encoder finds the smallest quantizer for this size, and then uses a larger one for the macroblocks with the most details. `-mbd rd` compares the errors of all quantizers instead. This is slower |
 
 GIF pictures have a maximum of 256 colors. The filters `palettegen` and `paletteuse` select the best colors for a video. Without them, the encoder uses a constant palette.
+
+One ProRes or DNxHD encoder uses all threads for the rows of a picture. The quantizer has a version with vectors, and the tests compare the versions.
+
+Two results are different from FFmpeg:
+
+- If interlaced video for `prores` or `prores_aw` has a height of 32n+1 lines, FFmpeg omits a row of the second field. Decoders cannot read such a file. The port writes all rows.
+- With 10 bits and `-mbd rd`, the `dnxhd` encoder of FFmpeg calculates slightly different errors on x86 with AVX. The port gives the result of FFmpeg without vector code.
 
 To add an encoder, put its checksums in a list for `codectest.CheckVideoEncoders`. This function also compares the packets with those of FFmpeg.
 
