@@ -21,13 +21,13 @@ This is the mean speed of the port in each group, compared with the original.
 | Write video | 🔴 2.4× slower | 🔴 2.5× slower | – |
 | Change video | 🟠 1.7× slower | 🔴 2.2× slower | – |
 | Sound | 🟠 1.6× slower | 🟠 1.6× slower | – |
-| Pictures | ⚪ same | 🟢 1.5× faster | – |
+| Pictures | 🟢 1.3× faster | 🟢 1.5× faster | – |
 | NVIDIA interface | – | – | ⚪ same |
 | Vulkan interface | – | – | ⚪ same |
 
 ## One core
 
-Each program can use only one processor core. Measured on 2026-12-27: Intel Xeon virtual machine with AVX-512, 4 cores, Linux.
+Each program can use only one processor core. Measured on 2026-12-27 to 2026-12-31: Intel Xeon virtual machine with AVX-512, 4 cores, Linux.
 
 ### Read video
 
@@ -85,11 +85,11 @@ Each program can use only one processor core. Measured on 2026-12-27: Intel Xeon
 | Sharpen (`-unsharp`) | 4.4 | 14 | 🟢 3.3× faster | 2.30 s | 0.70 s | 🟢 3.3× less |
 | Turn by 5 degrees | 3.0 | 4.2 | 🟢 1.4× faster | 3.33 s | 2.40 s | 🟢 1.4× less |
 | Change brightness and saturation | 7.3 | 10 | 🟢 1.4× faster | 1.37 s | 0.96 s | 🟢 1.4× less |
-| Change to the Lab color space | 4.8 | 0.2 | 🔴 19.7× slower | 1.03 s | 20.30 s | 🔴 19.7× more |
+| Change to the Lab color space | 3.5 | 2.0 | 🟠 1.7× slower | 1.43 s | 2.46 s | 🟠 1.7× more |
 
 ## Four cores
 
-Each program can use all four processor cores. Measured on 2026-12-27: Intel Xeon virtual machine with AVX-512, 4 cores, Linux.
+Each program can use all four processor cores. Measured on 2026-12-27 to 2026-12-31: Intel Xeon virtual machine with AVX-512, 4 cores, Linux.
 
 ### Read video
 
@@ -147,7 +147,7 @@ Each program can use all four processor cores. Measured on 2026-12-27: Intel Xeo
 | Sharpen (`-unsharp`) | 9.7 | 35 | 🟢 3.6× faster | 2.66 s | 0.77 s | 🟢 3.5× less |
 | Turn by 5 degrees | 8.0 | 14 | 🟢 1.8× faster | 3.44 s | 2.42 s | 🟢 1.4× less |
 | Change brightness and saturation | 18 | 23 | 🟢 1.3× faster | 1.38 s | 1.02 s | 🟢 1.4× less |
-| Change to the Lab color space | 11 | 7.3 | 🟠 1.6× slower | 1.10 s | 2.19 s | 🔴 2.0× more |
+| Change to the Lab color space | 8.6 | 7.3 | 🟠 1.2× slower | 1.54 s | 2.51 s | 🟠 1.6× more |
 
 ## Graphics card
 
