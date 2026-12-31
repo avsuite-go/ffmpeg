@@ -33,7 +33,7 @@ To add work, add a case in `tools/internal/speed/cases.go`.
 
 ## Measure on the graphics card
 
-This needs Windows, a graphics card from NVIDIA, and the installed `ffmpeg`. Use the option `-mode gpu`. The other options are the same. The directory for `-clips` must have these files, with 1800 frames each. The port can make them:
+This needs Windows, a graphics card from NVIDIA, and the installed `ffmpeg`. To write video with the NVIDIA interface, this version of FFmpeg needs the driver 610.00 or later. Use the option `-mode gpu`. The other options are the same. The directory for `-clips` must have these files, with 1800 frames each. The port can make them:
 
 ```
 ffmpeg-go -f lavfi -i "testsrc2=size=1920x1080:rate=60:duration=30,noise=alls=12:allf=t" -pix_fmt yuv420p -c:v h264_nvenc -b:v 12M -bf 2 gpu-h264.mp4
@@ -55,7 +55,6 @@ The originals for the processor are FFmpeg 9.1 with dav1d 1.6.0 and x264, and Im
 
 ## Known causes of large differences
 
-- The installed FFmpeg on the laptop needs the NVIDIA driver 610.00 or later to write video with the NVIDIA interface.
 - The filters `yadif` and `gblur` of the port use only one core.
 
 ## Limits of the results
@@ -65,5 +64,6 @@ The originals for the processor are FFmpeg 9.1 with dav1d 1.6.0 and x264, and Im
 - The results of `encode-h264`, `encode-h264-fast` and `convert` are from 2026-12-31 and are the medians of 21 runs. The virtual machine was up to 1.4 times slower than for the other results. The factor is correct, but do not compare the pictures per second with those of other cases.
 - The video for the processor is camera video with 8 Mbit/s. Other video can give a different factor.
 - The video for the graphics card is a test pattern with noise.
+- Other programs used a part of the laptop's processor during the measurements for the graphics card. The total load was usually 15% to 30%. For `nvidia-encode-hevc`, `vulkan-decode-h264` and `vulkan-decode-hevc`, it was up to 46%.
 - PictureMagic and ImageMagick use different PNG and JPEG libraries, and different compression settings can cause a part of the difference.
 - The dashboard has no results for the SoX port, the browser and ARM. [DETAILS.md](../DETAILS.md#speed) has some values for ARM, and [gpu/browser/DETAILS.md](../gpu/browser/DETAILS.md#speed) has some for the browser.

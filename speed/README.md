@@ -151,30 +151,30 @@ Each program can use all four processor cores. Measured on 2026-12-27 to 2026-12
 
 ## Graphics card
 
-The graphics card does the work, and the frames stay in its memory. PictureMagic does not use graphics cards. "Not possible" shows that the program cannot do the work with this graphics driver. Measured on 2026-12-27: NVIDIA RTX 5000 Ada Laptop, driver 596.58, Intel i9-13950HX, Windows.
+The graphics card does the work, and the frames stay in its memory. PictureMagic does not use graphics cards. "Not possible" shows that the program cannot do the work with this graphics driver. Measured on 2026-12-31: NVIDIA RTX 5000 Ada Laptop, driver 621.47, Intel i9-13950HX, Windows.
 
 ### NVIDIA interface
 
 | Work | FFmpeg, frames/s | Go, frames/s | Speed of the port | FFmpeg, CPU time | Go, CPU time | CPU time of the port |
 | --- | ---: | ---: | --- | ---: | ---: | --- |
-| Read H.264 | 735 | 738 | ⚪ same | 1.14 s | 0.88 s | 🟢 1.3× less |
-| Read HEVC | 1161 | 1230 | ⚪ same | 1.42 s | 0.72 s | 🟢 2.0× less |
-| Read AV1 | 826 | 963 | 🟢 1.2× faster | 0.84 s | 0.75 s | 🟢 1.1× less |
-| Read H.264 and make it smaller | 745 | 755 | ⚪ same | 1.14 s | 0.97 s | 🟢 1.2× less |
-| Read H.264 and write H.264 | not possible | 415 | – | – | 1.17 s | – |
-| Read H.264 and write HEVC | not possible | 393 | – | – | 0.77 s | – |
-| Read H.264 and write AV1 | not possible | 403 | – | – | 1.44 s | – |
+| Read H.264 | 774 | 775 | ⚪ same | 0.86 s | 0.77 s | 🟢 1.1× less |
+| Read HEVC | 1262 | 1289 | ⚪ same | 1.05 s | 0.77 s | 🟢 1.4× less |
+| Read AV1 | 865 | 975 | 🟢 1.1× faster | 0.67 s | 0.62 s | ⚪ same |
+| Read H.264 and make it smaller | 710 | 734 | ⚪ same | 1.50 s | 1.12 s | 🟢 1.3× less |
+| Read H.264 and write H.264 | 401 | 404 | ⚪ same | 1.45 s | 1.62 s | 🟠 1.1× more |
+| Read H.264 and write HEVC | 387 | 393 | ⚪ same | 1.73 s | 1.25 s | 🟢 1.4× less |
+| Read H.264 and write AV1 | 428 | 426 | ⚪ same | 1.59 s | 1.31 s | 🟢 1.2× less |
 
 ### Vulkan interface
 
 | Work | FFmpeg, frames/s | Go, frames/s | Speed of the port | FFmpeg, CPU time | Go, CPU time | CPU time of the port |
 | --- | ---: | ---: | --- | ---: | ---: | --- |
-| Read H.264 | 581 | 652 | 🟢 1.1× faster | 1.34 s | 1.73 s | 🟠 1.3× more |
-| Read HEVC | 733 | 980 | 🟢 1.3× faster | 1.58 s | 1.36 s | 🟢 1.2× less |
-| Read AV1 | 717 | 795 | 🟢 1.1× faster | 0.94 s | 1.17 s | 🟠 1.2× more |
-| Read H.264 and make it smaller | 587 | 629 | ⚪ same | 1.45 s | 1.69 s | 🟠 1.2× more |
-| Read H.264 and write H.264 | 531 | 524 | ⚪ same | 1.48 s | 1.08 s | 🟢 1.4× less |
-| Read H.264 and write HEVC | 506 | 495 | ⚪ same | 1.53 s | 1.06 s | 🟢 1.4× less |
-| Read H.264 and write AV1 | 595 | 556 | ⚪ same | 1.55 s | 0.91 s | 🟢 1.7× less |
+| Read H.264 | 526 | 628 | 🟢 1.2× faster | 2.22 s | 1.53 s | 🟢 1.4× less |
+| Read HEVC | 876 | 1040 | 🟢 1.2× faster | 1.34 s | 1.44 s | ⚪ same |
+| Read AV1 | 777 | 880 | 🟢 1.1× faster | 0.89 s | 1.02 s | 🟠 1.1× more |
+| Read H.264 and make it smaller | 555 | 620 | 🟢 1.1× faster | 1.94 s | 1.81 s | ⚪ same |
+| Read H.264 and write H.264 | 605 | 545 | 🟠 1.1× slower | 1.77 s | 1.03 s | 🟢 1.7× less |
+| Read H.264 and write HEVC | 531 | 508 | ⚪ same | 1.58 s | 1.03 s | 🟢 1.5× less |
+| Read H.264 and write AV1 | 558 | 546 | ⚪ same | 1.75 s | 0.95 s | 🟢 1.8× less |
 
 [DETAILS.md](DETAILS.md) tells you how we measure, and how to bring this page up to date.
