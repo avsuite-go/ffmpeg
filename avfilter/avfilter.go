@@ -68,6 +68,8 @@ type Descriptor struct {
 	Aliases map[string]string
 	// Commands tells if an option can change while the filter runs. It is nil if no option can. Refer to [Context.Command].
 	Commands func(option string) bool
+	// Reinit tells that the command "reinit" can change all options. The filter then starts again without its state.
+	Reinit bool
 
 	Inputs, Outputs []Pad
 	Timeline        Timeline

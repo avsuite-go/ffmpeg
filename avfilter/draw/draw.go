@@ -28,6 +28,10 @@ import (
 
 // Drawer draws on frames with one pixel format.
 type Drawer struct {
+	// BlendsAlpha makes [Drawer.Blend] and [Drawer.BlendMask] also change the alpha of the frame. It gets the opacity of
+	// the two layers together. If the field is false, the alpha of the frame does not change.
+	BlendsAlpha bool
+
 	descriptor *avutil.PixelDescriptor
 	color      avutil.Color
 	planes     int
@@ -236,6 +240,7 @@ func align(v, shift int, rounding avutil.Rounding) int {
 type Mask struct {
 	Pixels        []uint8
 	Width, Height int
+	Stride        int // The number of bytes from one row to the next. Zero means that it is equal to Width.
 }
 
 // span is a range of pixels along one axis of a plane. The first and the last value of a plane can have only a part
@@ -315,25 +320,29 @@ func (b blender) apply(bytes []byte, color, opacity uint32) {
 	binary.NativeEndian.PutUint16(bytes, uint16((old*(b.one-opacity)+color*opacity)>>16))
 }
 
-// visibleComponents calls a function for each component except alpha.
+// blendedComponents calls a function for each component that changes when the drawer mixes a color with a frame.
 //
 // Parameters:
-//   - f: gets the index of the component, and the function that blends its values.
-func (d *Drawer) visibleComponents(f func(index int, c avutil.PixelComponent, b blender)) {
+//   - c: the color.
+//   - f: gets the component, the new value for an opacity of one, and the function that blends the values.
+func (d *Drawer) blendedComponents(c *Color, f func(info avutil.PixelComponent, value uint32, b blender)) {
 	components := d.components()
-	if d.descriptor.HasAlpha() {
-		components = components[:len(components)-1]
-	}
-	for i, c := range components {
-		b := blender8
-		if c.Depth > 8 {
+	for i, info := range components {
+		b, value := blender8, c.value[i]
+		if info.Depth > 8 {
 			b = blender16
 		}
-		f(i, c, b)
+		if i == len(components)-1 && d.descriptor.HasAlpha() {
+			if !d.BlendsAlpha {
+				return
+			}
+			value = 1<<info.Depth - 1 // The transparency of the color is a part of the opacity.
+		}
+		f(info, value, b)
 	}
 }
 
-// Blend mixes a rectangle with a color. The alpha of the color is the opacity. The alpha of the frame does not change.
+// Blend mixes a rectangle with a color. The alpha of the color is the opacity. Refer to [Drawer.BlendsAlpha].
 //
 // Parameters:
 //   - f: the frame.
@@ -349,7 +358,7 @@ func (d *Drawer) Blend(f *avutil.Frame, c *Color, x, y, width, height int) {
 	if d.descriptor.Component[0].Depth > 8 {
 		full = 0x101*c.alpha + 2
 	}
-	d.visibleComponents(func(i int, info avutil.PixelComponent, b blender) {
+	d.blendedComponents(c, func(info avutil.PixelComponent, value uint32, b blender) {
 		p := info.Plane
 		shiftX, shiftY := d.shiftX[p], d.shiftY[p]
 		columns := newSpan(x, width, shiftX)
@@ -360,7 +369,7 @@ func (d *Drawer) Blend(f *avutil.Frame, c *Color, x, y, width, height int) {
 			}
 			line := f.Data[p][row*f.Linesize[p]+info.Offset:]
 			columns.each(shiftX, func(column, _, count int) {
-				b.apply(line[column*info.Step:], c.value[i], uint32(count)*opacity>>shiftX)
+				b.apply(line[column*info.Step:], value, uint32(count)*opacity>>shiftX)
 			})
 		})
 	})
@@ -379,25 +388,42 @@ func (d *Drawer) BlendMask(f *avutil.Frame, c *Color, m Mask, x, y int) {
 	if width <= 0 || height <= 0 || c.alpha == 0 {
 		return
 	}
+	stride := m.Stride
+	if stride == 0 {
+		stride = m.Width
+	}
 	full := (0x10307*c.alpha + 3) >> 8
 	if d.descriptor.Component[0].Depth > 8 {
 		full = (0x101*c.alpha + 2) >> 8
 	}
-	d.visibleComponents(func(i int, info avutil.PixelComponent, b blender) {
+	d.blendedComponents(c, func(info avutil.PixelComponent, value uint32, b blender) {
 		p := info.Plane
 		shiftX, shiftY := d.shiftX[p], d.shiftY[p]
+		if shiftX+shiftY == 0 {
+			for r := range height {
+				line := f.Data[p][(y+r)*f.Linesize[p]+x*info.Step+info.Offset:]
+				for i, v := range m.Pixels[(skipY+r)*stride+skipX:][:width] {
+					if v != 0 {
+						b.apply(line[i*info.Step:], value, uint32(v)*full)
+					}
+				}
+			}
+			return
+		}
 		columns := newSpan(x, width, shiftX)
 		newSpan(y, height, shiftY).each(shiftY, func(row, top, rows int) {
 			line := f.Data[p][row*f.Linesize[p]+info.Offset:]
 			columns.each(shiftX, func(column, left, count int) {
 				total := uint32(0)
 				for r := range rows {
-					start := (skipY+top+r)*m.Width + skipX + left
+					start := (skipY+top+r)*stride + skipX + left
 					for _, v := range m.Pixels[start:][:count] {
 						total += uint32(v)
 					}
 				}
-				b.apply(line[column*info.Step:], c.value[i], total>>(shiftX+shiftY)*full)
+				if total != 0 {
+					b.apply(line[column*info.Step:], value, total>>(shiftX+shiftY)*full)
+				}
 			})
 		})
 	})
@@ -439,7 +465,7 @@ func (f Font) Row(character byte, row int) byte { return f.bits[int(character)*f
 //   - vertical: put the characters below each other.
 func (d *Drawer) Text(f *avutil.Frame, c *Color, font *Font, x, y int, text string, vertical bool) {
 	left := x
-	glyph := Mask{make([]uint8, 8*font.Height), 8, font.Height}
+	glyph := Mask{Pixels: make([]uint8, 8*font.Height), Width: 8, Height: font.Height}
 	for _, character := range []byte(text) {
 		if character == '\n' {
 			x, y = left, y+font.Height

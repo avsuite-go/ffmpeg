@@ -3,6 +3,8 @@ module github.com/avsuite-go/ffmpeg
 go 1.27.0
 
 require (
+	github.com/avsuite-go/imagelibs/freetype v0.0.0-20261231122245-7657f8ecefec
+	github.com/avsuite-go/imagelibs/harfbuzz v0.0.0-20261231122245-7657f8ecefec
 	github.com/avsuite-go/kernels/base v0.0.0-20261227120216-6857dbf13264
 	github.com/avsuite-go/kernels/dav1d v0.0.0-20261227120216-6857dbf13264
 	github.com/avsuite-go/kernels/ffmpeg v0.0.0-20261227120638-4cc9538e51c7

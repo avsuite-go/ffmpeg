@@ -16,10 +16,15 @@ Some files have a different, compatible licence, such as the zlib licence. The t
 
 The vector and assembly functions that several projects share are in [avsuite-go/kernels](https://github.com/avsuite-go/kernels). The core module uses three of its modules: `base` has the licence MPL 2.0, `ffmpeg` has the licence LGPL 2.1 or later, and `dav1d` has the BSD 2-clause licence. These licences are compatible with all modules here.
 
+The filters that draw text use two modules of [avsuite-go/imagelibs](https://github.com/avsuite-go/imagelibs). The module `harfbuzz` has the licences MIT, BSD (3 clauses) and Unicode. The module `freetype` has the FreeType Project License:
+
+> Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved.
+
 ## If you distribute a program
 
 - **With the core module only:** you can keep your own source code closed. But Go puts all code in one program file, so you must let your users link your program again with a changed copy of this library. For example, supply your object files or your source code. Refer to section 6 of the LGPL.
 - **With the `gpl`, `sox`, `sox/dolby` or `x264` module:** your full program must follow the GPL.
+- **With text on pictures (`avfilter/text`, which all commands have):** the documentation of your program must contain the sentence about FreeType above. The FreeType Project License is compatible with version 3 of the GPL, but not with version 2. Thus a program that also has a GPL module must follow version 3, and you cannot use this package together with `sox/dolby`.
 - **With the `gpl3` module:** your full program must follow version 3 of the GPL. No other module imports it.
 - **With the `atmos` module:** Apache 2.0 is compatible with version 3 of the LGPL and of the GPL, but not with version 2. Thus your program must follow version 3: the LGPL with the core module, and the GPL if the program also has a GPL module. Give your users a copy of the files LICENSE and NOTICE of the module. You cannot use this module together with `sox/dolby`.
 

@@ -21,7 +21,7 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .reference
-        key: reference-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-reference.sh') }}
+        key: reference-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-reference.sh', 'scripts/build-text-libraries.sh') }}
     - if: inputs.reference == 'true' && steps.reference.outputs.cache-hit != 'true'
       shell: bash
       run: |

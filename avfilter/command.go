@@ -23,6 +23,8 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // Successor is a filter that has a state. After a command, the graph makes a new filter with the new options. The new filter
@@ -66,12 +68,15 @@ func (d *Descriptor) permits(option string) bool {
 // Command sends a command to a filter while the graph runs. Most commands change the option with the same name.
 //
 // Parameters:
-//   - name: the option, or "ping" for a message from the filter.
-//   - value: the new value of the option.
+//   - name: the option, "ping" for a message from the filter, or "reinit" to start again with new options.
+//   - value: the new value of the option. For the command "reinit", it is a list such as "a=1:b=2".
 func (c *Context) Command(name, value string) error {
 	if name == "ping" {
 		c.Log("pong from:%s %s", c.Type.Name, c.Name)
 		return nil
+	}
+	if name == "reinit" && c.Type.Reinit {
+		return c.restart(value)
 	}
 	name = c.Type.fullName(name)
 	if name == "enable" && c.Type.Timeline == NoTimeline {
@@ -80,10 +85,7 @@ func (c *Context) Command(name, value string) error {
 	if name != "enable" && !c.Type.permits(name) {
 		return ErrNoCommand
 	}
-	options := maps.Clone(c.options)
-	if options == nil {
-		options = map[string]string{}
-	}
+	options := c.copyOptions()
 	options[name] = value
 	if name == "enable" {
 		enable, err := newTimeline(value)
@@ -92,17 +94,49 @@ func (c *Context) Command(name, value string) error {
 		}
 		return err
 	}
-	if err := c.replace(options); err != nil {
-		return fmt.Errorf("filter %s: %w", c.Name, err)
+	return c.replace(options, true)
+}
+
+// copyOptions returns a copy of the options that a command can change.
+func (c *Context) copyOptions() map[string]string {
+	options := maps.Clone(c.options)
+	if options == nil {
+		options = map[string]string{}
 	}
-	return nil
+	return options
+}
+
+// restart starts the filter again. Refer to the field Reinit of [Descriptor].
+//
+// Parameters:
+//   - text: the options that change.
+func (c *Context) restart(text string) error {
+	pairs, err := avutil.ParsePairs(text, "=", ":")
+	if err != nil {
+		return err
+	}
+	options := c.copyOptions()
+	for _, pair := range pairs {
+		name := c.Type.fullName(pair[0])
+		if !slices.Contains(c.Type.Options, name) {
+			return fmt.Errorf("the filter %s does not have the option %s", c.Type.Name, name)
+		}
+		options[name] = pair[1]
+	}
+	return c.replace(options, false)
 }
 
 // replace changes the options of a filter. After an error, the filter does not change.
 //
 // Parameters:
 //   - options: the full names and the values of all options.
-func (c *Context) replace(options map[string]string) error {
+//   - inherit: give the state of the previous filter to the new one.
+func (c *Context) replace(options map[string]string, inherit bool) (err error) {
+	defer func() {
+		if err != nil {
+			err = fmt.Errorf("filter %s: %w", c.Name, err)
+		}
+	}()
 	previous := c.filter
 	next, err := c.create(options)
 	if err != nil {
@@ -128,7 +162,7 @@ func (c *Context) replace(options map[string]string) error {
 		c.filter = previous
 		return err
 	}
-	if s, ok := next.(Successor); ok {
+	if s, ok := next.(Successor); ok && inherit {
 		s.Succeed(previous)
 	}
 	c.options = options

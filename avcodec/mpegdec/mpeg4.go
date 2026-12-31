@@ -300,9 +300,6 @@ func (d *mpeg4) readSliceHeader() bool {
 	return true
 }
 
-// typeNumbers has the number of each type of picture for the marker of a slice.
-var typeNumbers = map[avutil.PictureType]int{avutil.PictureI: 1, avutil.PictureP: 2, avutil.PictureB: 3, avutil.PictureS: 4}
-
 // findMarker looks for the end of the slice. It returns zero if the slice continues, and else the number of the first macroblock
 // after the marker. The number is negative if it is damaged.
 func (d *mpeg4) findMarker() int {
@@ -316,7 +313,7 @@ func (d *mpeg4) findMarker() int {
 	}
 	// Skip the macroblocks that have no contents.
 	if d.picture != avutil.PictureB && !d.isParted {
-		for number := typeNumbers[d.picture]; next <= 0xFF && next>>(8-number) == 1; next = r.Peek(16) {
+		for number := d.picture.Number(); next <= 0xFF && next>>(8-number) == 1; next = r.Peek(16) {
 			r.Skip(8 + number)
 		}
 	}

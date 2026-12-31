@@ -17,6 +17,7 @@ readonly URL="https://ffmpeg.org/releases/ffmpeg-${VERSION}.tar.xz"
 output=${1:?usage: build-reference.sh OUTPUT_DIR}
 mkdir -p "$output"
 output=$(cd "$output" && pwd)
+scripts=$(cd "$(dirname "$0")" && pwd)
 
 if [[ -x "$output/bin/ffmpeg" && -x "$output/bin/ffprobe" && -f "$output/config_components.h" ]]; then
     echo "The reference build is already in $output"
@@ -29,6 +30,7 @@ trap 'rm -rf "$work"' EXIT
 curl --fail --silent --show-error --location --retry 3 --output "$work/ffmpeg.tar.xz" "$URL"
 echo "$SHA256  $work/ffmpeg.tar.xz" | sha256sum --check
 tar --extract --file "$work/ffmpeg.tar.xz" --directory "$work"
+"$scripts/build-text-libraries.sh" "$work/text"
 cd "$work/ffmpeg-$VERSION"
 
 # replace changes a text in a source file, and stops if the file does not contain the text.
@@ -55,7 +57,10 @@ replace libavcodec/diracdec.c "mcscratch+32" "mcscratch + MAX_BLOCKSIZE * p->str
 
 # --disable-autodetect keeps the component list the same on each machine.
 # This list is the "builtin" column of the parity ledger.
+# The libraries for text are static, and are necessary for the filters drawtext, subtitles and ass.
+PKG_CONFIG_PATH="$work/text/lib/pkgconfig" \
 ./configure --prefix="$output" --enable-gpl --disable-autodetect --enable-zlib --enable-bzlib \
+    --pkg-config-flags=--static --enable-libfreetype --enable-libharfbuzz --enable-libfribidi --enable-libass \
     --disable-doc --disable-ffplay --disable-debug
 make -j"$(nproc)"
 make install-progs
