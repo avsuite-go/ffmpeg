@@ -20,7 +20,11 @@
 
 package prores
 
-import "github.com/avsuite-go/kernels/base/vec"
+import (
+	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
+
+	"github.com/avsuite-go/kernels/base/vec"
+)
 
 func init() { quantizeLevels.Add(vec.NameAVX2, quantizeAllAVX2, vec.HasAVX2()) }
 

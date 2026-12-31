@@ -15,6 +15,7 @@ package avutil
 import (
 	"math/bits"
 	"slices"
+	"strings"
 )
 
 // Frame holds decoded audio, video or subtitles.
@@ -97,6 +98,11 @@ func (t PictureType) String() string {
 		return "?"
 	}
 	return string(rune(t))
+}
+
+// Number returns the number that FFmpeg uses for the type in expressions. It is 0 for an unknown type.
+func (t PictureType) Number() int {
+	return strings.IndexByte("IPBSipb", byte(t)) + 1
 }
 
 // SetBuffer connects a frame to the memory of its planes. The frame adds its own reference.

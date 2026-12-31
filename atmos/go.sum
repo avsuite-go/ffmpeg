@@ -1,3 +1,7 @@
+github.com/avsuite-go/imagelibs/freetype v0.0.0-20261231122245-7657f8ecefec h1:mwsdhYZQfByFXSa7T4JUkLU9B5QROH0/Dq5/7/c5Uvg=
+github.com/avsuite-go/imagelibs/freetype v0.0.0-20261231122245-7657f8ecefec/go.mod h1:+9ecorAwcuZq+Yj/UXYH2uJEFUbyG13DFLhnq64RbXo=
+github.com/avsuite-go/imagelibs/harfbuzz v0.0.0-20261231122245-7657f8ecefec h1:knuKDjZkHAq7/kWbphOf1+FAE5qgzSoPCDJVdVWQ99s=
+github.com/avsuite-go/imagelibs/harfbuzz v0.0.0-20261231122245-7657f8ecefec/go.mod h1:qP57B8eMXgUcIAC+fW6S+c89aJrpM2QVgNzBo+qHPE4=
 github.com/avsuite-go/kernels/base v0.0.0-20261227120216-6857dbf13264 h1:SkmMXNHJDWyGdH6E/VgITQvWZb7ybwbax1/R+rw4hZc=
 github.com/avsuite-go/kernels/base v0.0.0-20261227120216-6857dbf13264/go.mod h1:GUQsAyMk6SrxIDCVIRuUPuOzYmv8D/+X+WSfk8PQn6g=
 github.com/avsuite-go/kernels/dav1d v0.0.0-20261227120216-6857dbf13264 h1:BUpCtgY/ynt0IY8Wv/+AZLQEBg5f1QbVp3XeFS/ptrE=

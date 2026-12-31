@@ -112,12 +112,6 @@ const (
 var selectNames = strings.Fields("TB pts start_pts prev_pts prev_selected_pts t start_t prev_t prev_selected_t pict_type " +
 	"interlace_type consumed_samples_n samples_n sample_rate n selected_n prev_selected_n key scene concatdec_select ih iw view")
 
-// pictureTypes gives the number of each picture type in an expression.
-var pictureTypes = map[avutil.PictureType]float64{
-	avutil.PictureI: 1, avutil.PictureP: 2, avutil.PictureB: 3, avutil.PictureS: 4,
-	avutil.PictureSI: 5, avutil.PictureSP: 6, avutil.PictureBI: 7,
-}
-
 // selector sends each frame to the output that an expression selects.
 type selector struct {
 	context    *avfilter.Context
@@ -224,7 +218,7 @@ func (s *selector) examine(in *avfilter.Link, frame *avutil.Frame) (float64, err
 		if frame.Interlaced {
 			v[selectInterlace] = 2 - truth(frame.TopFieldFirst)
 		}
-		v[selectPicture] = pictureTypes[frame.Picture]
+		v[selectPicture] = float64(frame.Picture.Number())
 		if s.scene != nil {
 			score := s.scene.score(frame)
 			v[selectScene] = score

@@ -239,6 +239,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avfilter/movie` | The filters that open a media file and decode its streams |
 | `avfilter/visual` | The filters that show sound, measurements or the condition of the graph as pictures, such as `showwaves` and `drawgraph` |
 | `avfilter/draw` | Rectangles, lines, masks and text in all pixel formats |
+| `avfilter/text` | The filter that draws text with a font: `drawtext`. [Text on pictures](#text-on-pictures) describes it |
+| `internal/typeface` | An open font: the glyphs from [`freetype`](https://github.com/avsuite-go/imagelibs/tree/main/freetype), and their positions from [`harfbuzz`](https://github.com/avsuite-go/imagelibs/tree/main/harfbuzz) |
+| `internal/systemfont` | A list of the fonts of the computer, and a search by name |
 | `gpl/picture` | The filters for pictures that need the GPL, such as `eq` |
 | `gpl/ahx` | The decoder, the parser and the bitstream filter `ahx_to_mp2` for CRI AHX, the sound of some games. It uses the decoder of `avcodec/mpegaudio` |
 | `gpl/lagarith` | The encoder for Lagarith, which the original project publishes with the GPL |
@@ -421,6 +424,7 @@ The filters `sendcmd` and `asendcmd` change the options of other filters during 
 
 - Set the field `Commands` of the descriptor to `avfilter.AllOptions`, `avfilter.Only("x", "y")` or `avfilter.Except("size")`. A command for a different option has no effect.
 - After a command, the library makes a new filter with the new options. If the filter has a state, add the method `Succeed`, which gets the state from the previous filter. A processor in `avfilter/sound` has the method `inherit` for this. A filter that contains `avfilter.Synchronizer` gets the method from it.
+- Set the field `Reinit` if FFmpeg has the command `reinit` for the filter. This command changes several options, and the new filter does not get the state.
 
 If FFmpeg needs `--enable-gpl` for a filter, put the filter in `gpl/picture`, and put its graphs in `gpl/picture/reference_test.go`. A program gets these filters when it imports `github.com/avsuite-go/ffmpeg/gpl/picture`. The command `gpl/cmd/ffmpeg` has them. The command `cmd/ffmpeg` does not, because the core module must not import a GPL module.
 
@@ -1159,6 +1163,8 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `select` with `scene` | 0.4 | 1 |
 | `drawbox` of 900x500, not filled | 24 | 4 |
 | `drawgrid` | 79 | 9 |
+| `drawtext`, 12 letters of 60 pixels that change | 6 | 5 |
+| `drawtext`, 17 letters of 60 pixels with a box, a border and a shadow | 13 | 15 |
 | `yadif` | 45 | 63 |
 | `bwdif` (50 frames) | 30 | 75 |
 | `w3fdif` (50 frames) | 22 | 78 |
@@ -2021,6 +2027,30 @@ The filter bank uses most of the time, and its functions have vector code. This 
 | 5.1 | 2.82 | 0.45 |
 | 5.1.4 | - | 0.87 |
 
+### Text on pictures
+
+The filter `drawtext` does its work in these steps:
+
+1. `visualOrder` puts the text in the order in which the eye sees the letters, for scripts from right to left. It also connects the Arabic letters.
+2. `expand` calculates the parts such as `%{pts}` for each frame.
+3. `newLayout` divides the text into lines, and finds the glyphs of each line and their positions. The filter keeps the layout until the text or the size changes.
+4. `glyphCache` keeps the outline of each glyph. It draws a picture of a glyph only for the positions in a pixel that are necessary. There are 16 positions.
+5. `draw.Drawer.BlendMask` mixes the pictures of the glyphs with the frame.
+
+The output is equal to that of FFmpeg with FreeType 2.14.3, HarfBuzz 12.3.2 and FriBidi 1.0.16. The comparison used 6000 random sets of options with 117 fonts. These parts are different:
+
+- If there is no option `fontfile`, the filter finds the font with the name in the option `font`. The default is `Sans`. FFmpeg does this only if it has the library Fontconfig, and the two programs can find different fonts. The option `font` accepts only a name, and not a pattern of Fontconfig.
+- If `fontfile` names a file that the filter cannot read, the filter gives an error. FFmpeg with Fontconfig uses a different font.
+- After the command `text`, the filter puts the new text in the visual order. FFmpeg does not. After the command `reinit`, FFmpeg does it two times.
+- If the filter has the option `textfile`, the command `text` gives an error.
+- If a command has an incorrect value, the filter continues with the old value. FFmpeg can stop.
+- The third argument `24HH` of `%{pts}` operates as the manual of FFmpeg tells. In FFmpeg 9.1, it gives an error.
+- With `tabsize=0`, a tab has the width of a space character. FFmpeg stops with a fault.
+- The option `reload` has no effect without `textfile`. FFmpeg gives an error.
+- These values of `ft_load_flags` have no effect: `vertical_layout`, `crop_bitmap`, `pedantic`, `ignore_global_advance_width`, `ignore_transform` and `linear_design`.
+
+As in FFmpeg, a tab after a letter that is not in ASCII can become a space, because the filter compares a number of characters with a number of bytes.
+
 ### The Lagarith encoder
 
 Lagarith is a lossless codec for AVI files on Windows. FFmpeg has only a decoder. The package `gpl/lagarith` has the code of the original encoder, version 1.3.27. The codec has the GPL, thus the command `ffmpeg` of this repository does not have the encoder. A program gets it when it imports `github.com/avsuite-go/ffmpeg/gpl/lagarith`.
@@ -2206,6 +2236,7 @@ These parts have a different behaviour:
 - The filter `overlay` gives the same result as FFmpeg with one filter thread (`-filter_complex_threads 1`). With more threads, FFmpeg gives a different result each time when the main picture has transparency and colors at a lower resolution, because two threads use the same rows.
 - If the overlay picture is premultiplied, the filter `overlay` uses the formula in the C code of FFmpeg. The x86 assembly code of FFmpeg uses the formula for straight alpha for some formats.
 - The filters `drawbox` and `drawgrid` do not have the option `box_source`.
+- The filter `drawtext` does not draw the labels of detected objects, because the frames have no such data. [Text on pictures](#text-on-pictures) has the other differences.
 - The filters `blend`, `tblend` and `gblur` do not support the formats with 32-bit floating-point values.
 - The filter `chromakey` gives the same result as FFmpeg with one filter thread. At the edges of the picture, FFmpeg uses values of the pixel before it, and thus its result depends on the number of threads.
 - The filters `alphaextract` and `extractplanes` read the correct alpha of the format `ya8`. FFmpeg reads the alpha of the next pixel.

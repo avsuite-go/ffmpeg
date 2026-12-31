@@ -1788,7 +1788,7 @@ filter,drawbox,core,yes,done,avfilter/picture,libavfilter/vf_drawbox.c,
 filter,drawbox_vaapi,gpu,no,todo,,libavfilter/vf_drawbox_vaapi.c libavfilter/vaapi_vpp.c,vaapi_1
 filter,drawgraph,core,yes,done,avfilter/visual,libavfilter/f_drawgraph.c,
 filter,drawgrid,core,yes,done,avfilter/picture,libavfilter/vf_drawbox.c,
-filter,drawtext,wrappers,no,todo,,libavfilter/vf_drawtext.c libavfilter/textutils.c,libfreetype libharfbuzz
+filter,drawtext,wrappers,no,done,avfilter/text,libavfilter/vf_drawtext.c libavfilter/textutils.c,libfreetype libharfbuzz
 filter,drawvg,wrappers,no,todo,,libavfilter/vf_drawvg.c libavfilter/textutils.c,cairo
 filter,drmeter,core,yes,done,avfilter/sound,libavfilter/af_drmeter.c,
 filter,dynaudnorm,core,yes,done,avfilter/sound,libavfilter/af_dynaudnorm.c,

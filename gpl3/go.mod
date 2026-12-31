@@ -13,6 +13,8 @@ require (
 	github.com/avsuite-go/ffmpeg/gpu/nvidia v0.0.0 // indirect
 	github.com/avsuite-go/ffmpeg/gpu/vulkan v0.0.0 // indirect
 	github.com/avsuite-go/ffmpeg/x264 v0.0.0 // indirect
+	github.com/avsuite-go/imagelibs/freetype v0.0.0-20261231122245-7657f8ecefec // indirect
+	github.com/avsuite-go/imagelibs/harfbuzz v0.0.0-20261231122245-7657f8ecefec // indirect
 	github.com/avsuite-go/kernels/dav1d v0.0.0-20261227120216-6857dbf13264 // indirect
 	github.com/dunglas/httpsfv v1.1.1 // indirect
 	github.com/pion/dtls/v3 v3.1.16 // indirect
