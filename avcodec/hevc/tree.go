@@ -155,6 +155,7 @@ type tree struct {
 	lumaModes   [4]uint8
 	chromaModes [4]uint8
 	usesLuma    [4]bool // The mode of chroma is the same as that of luma.
+	predicted   predictionBlock
 
 	unit transformUnit
 	residual
@@ -551,6 +552,8 @@ func (t *tree) predictParts() {
 // Parameters:
 //   - b: the block.
 func (t *tree) predictBlock(b predictionBlock) {
+	// A pointer to a local variable for the painter would make new memory for each block.
+	t.predicted = b
 	var m motion
 	if t.isMerged = t.isSkipped || t.symbol(contextMerge); t.isMerged {
 		index := 0
@@ -569,7 +572,7 @@ func (t *tree) predictBlock(b predictionBlock) {
 		}
 		at += t.unitColumns
 	}
-	t.painter.paintInter(t, &b, &m)
+	t.painter.paintInter(t, &t.predicted, &t.picture.motion[b.y>>2*t.unitColumns+b.x>>2])
 }
 
 // readMotion reads the motion of a prediction block.

@@ -76,6 +76,66 @@ func testKernels[P sample](t *testing.T, all func(func(string, kernels[P]) bool)
 	}
 }
 
+// smoothSamples returns samples with small steps and little noise, thus the deblocking filter changes most edges.
+//
+// Parameters:
+//   - random: the source of the numbers.
+//   - count: the number of samples.
+//   - depth: the number of bits in a sample.
+func smoothSamples[P sample](random *rand.Rand, count int, depth uint) []P {
+	pix, most := make([]P, count), 1<<depth-1
+	level, noise := random.IntN(most+1), 1+random.IntN(12)<<(depth-8)
+	for i := range pix {
+		if i%8 == 4 && random.IntN(4) == 0 {
+			level += random.IntN(4*noise) - 2*noise
+		}
+		pix[i] = P(min(max(level+random.IntN(noise), 0), most))
+	}
+	return pix
+}
+
+// testDeblocking compares the vector code of the deblocking filter for a type of samples with the plain code.
+//
+// Parameters:
+//   - t: the test.
+//   - all: the versions.
+//   - depths: the numbers of bits in a sample.
+func testDeblocking[P sample](t *testing.T, all func(func(string, kernels[P]) bool), depths []uint) {
+	for name, k := range all {
+		random := rand.New(rand.NewPCG(1, 2))
+		changed := 0
+		for i := range 40000 {
+			depth := depths[i%len(depths)]
+			scale := depth - 8
+			before := smoothSamples[P](random, 8*8+vectorPadding, depth)
+			across, along := 1, 8
+			if i&1 == 0 {
+				across, along = along, across
+			}
+			threshold := int32(deblockThresholds[random.IntN(len(deblockThresholds))]) << scale
+			limits := [2]int32{deblockLimit(random.IntN(54)) << scale, deblockLimit(random.IntN(54)) << scale}
+			got, want := slices.Clone(before), slices.Clone(before)
+			k.deblockLuma(got, across, along, threshold, limits, int32(1)<<depth-1)
+			deblockLuma(want, across, along, threshold, limits, int32(1)<<depth-1)
+			if !slices.Equal(got, want) {
+				t.Fatalf("%s, %d bits, threshold %d, limits %d: the samples are different", name, depth, threshold, limits)
+			}
+			if !slices.Equal(want, before) {
+				changed++
+			}
+		}
+		if changed < 10000 {
+			t.Errorf("the filter changed only %d edges", changed)
+		}
+	}
+}
+
+// TestDeblocking compares the vector code of the deblocking filter with the plain code.
+func TestDeblocking(t *testing.T) {
+	testDeblocking(t, byteKernels.All(), []uint{8})
+	testDeblocking(t, wordKernels.All(), []uint{9, 10, 12})
+}
+
 // TestKernels compares the vector code with the plain code.
 func TestKernels(t *testing.T) {
 	testKernels(t, byteKernels.All(), []uint{8})
@@ -120,6 +180,15 @@ func benchmarkKernels[P sample](b *testing.B, all func(func(string, kernels[P]) 
 	src := area[P]{kerneltest.Samples[P](random, kernelStride*80, most), kernelStride}
 	dst := area[P]{make([]P, kernelStride*80), kernelStride}
 	parts := randomPredicted(random)
+	edges := smoothSamples[P](random, 8*8*64+vectorPadding, depth)
+	scale := depth - 8
+	// deblock filters many edges, because the time is different for each.
+	deblock := func(k *kernels[P], across, along int) {
+		copy(dst.pix, edges)
+		for i := range 64 {
+			k.deblockLuma(dst.pix[64*i:], across, along, 40<<scale, [2]int32{4 << scale, 4 << scale}, int32(most))
+		}
+	}
 	for name, k := range all {
 		for _, c := range []struct {
 			what string
@@ -127,6 +196,8 @@ func benchmarkKernels[P sample](b *testing.B, all func(func(string, kernels[P]) 
 		}{
 			{"plane 8x8", func() { k.fillPlane(dst, (*border[P])(src.pix), 3) }},
 			{"residual 8x8", func() { k.addResidual(dst, (*[32 * 32]int16)(parts[:]), 8, int32(most)) }},
+			{"64 left edges", func() { deblock(&k, 1, 8) }},
+			{"64 upper edges", func() { deblock(&k, 8, 1) }},
 		} {
 			b.Run(c.what+"/"+name, func(b *testing.B) {
 				for b.Loop() {

@@ -585,12 +585,8 @@ func (t *tree) readNonzero(b *block, group, pattern, start, count int, canBeEmpt
 		}
 	}
 	states := t.states[contextNonzero+first:]
-	states = states[:9]
 	known := count
-	for n := start; n > 0; n-- {
-		list[count&15] = uint8(n)
-		count += t.coder.Symbol(&states[contexts[n&15]])
-	}
+	count = t.coder.Flags((*[9]uint8)(states), contexts, start, count, list)
 	list[count&15] = 0
 	if count == known && !canBeEmpty {
 		return count + 1 // The flag of the group shows that the last position has a coefficient.

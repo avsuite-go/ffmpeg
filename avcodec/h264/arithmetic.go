@@ -17,51 +17,13 @@
 
 package h264
 
-import (
-	"encoding/binary"
-	"math/bits"
-)
+import "github.com/avsuite-go/ffmpeg/avcodec/cabac"
 
-// arithmetic is the binary arithmetic decoder of H.264. The decoder compares the highest nine bits of the value with the
-// range. It keeps more bits than it needs, thus it does not read the data for each symbol.
+// arithmetic is the binary arithmetic decoder with the contexts of H.264.
 type arithmetic struct {
-	value  uint64
-	spare  int // The number of bits that the decoder does not use yet.
-	width  uint32
-	data   []byte
-	next   int // The position of the subsequent bytes.
+	cabac.Decoder
 	states [1024]uint8
 }
-
-// open starts the decoder. It returns false if the data is not correct.
-//
-// Parameters:
-//   - data: the data.
-func (a *arithmetic) open(data []byte) bool {
-	a.data, a.next, a.value, a.width = data, 0, 0, 0x1FE
-	a.spare = -9
-	a.refill()
-	return uint64(a.width)<<a.spare >= a.value
-}
-
-// refill reads the subsequent bytes. The data continues with zeros after its end.
-func (a *arithmetic) refill() {
-	if len(a.data)-a.next >= 4 {
-		a.value = a.value<<32 | uint64(binary.BigEndian.Uint32(a.data[a.next:]))
-	} else {
-		for i := range 4 {
-			a.value <<= 8
-			if a.next+i < len(a.data) {
-				a.value |= uint64(a.data[a.next+i])
-			}
-		}
-	}
-	a.next += 4
-	a.spare += 32
-}
-
-// position returns the number of bits that the decoder used.
-func (a *arithmetic) position() int { return a.next*8 - a.spare }
 
 // setStates calculates the start of each context.
 //
@@ -70,85 +32,21 @@ func (a *arithmetic) position() int { return a.next*8 - a.spare }
 //   - qp: the quantizer from 0 to 51.
 func (a *arithmetic) setStates(table *[1024][2]int8, qp int) {
 	for i, numbers := range table {
-		state := 2*(int(numbers[0])*qp>>4+int(numbers[1])) - 127
-		state ^= state >> 63
-		if state > 124 {
-			state = 124 + state&1
-		}
-		a.states[i] = uint8(state)
+		a.states[i] = cabac.InitialState(int(numbers[0]), int(numbers[1]), qp)
 	}
 }
 
-// symbolPlain reads one binary symbol.
+// symbol reads one binary symbol.
 //
 // Parameters:
-//   - a: the decoder.
 //   - context: the context.
-func symbolPlain(a *arithmetic, context int) int {
-	state := &a.states[context&1023]
-	s := *state
-	low := uint32(lessProbableRange[(a.width&0xC0)<<1+uint32(s)&127])
-	width := a.width - low
-	scaled := uint64(width) << (uint(a.spare) & 63)
-	// The mask has only ones for the less probable symbol.
-	mask := int64(scaled-a.value-1) >> 63
-	a.value -= scaled & uint64(mask)
-	width += (low - width) & uint32(mask)
-	s ^= uint8(mask)
-	*state = nextState[s^0x80]
-	shift := bits.LeadingZeros32(width) - 23
-	a.width = width << (uint(shift) & 31)
-	a.spare -= shift
-	if a.spare < 0 {
-		a.refill()
-	}
-	return int(s & 1)
-}
+func (a *arithmetic) symbol(context int) int { return a.Symbol(&a.states[context&1023]) }
 
 // flag reads one binary symbol as a flag.
 //
 // Parameters:
 //   - context: the context.
 func (a *arithmetic) flag(context int) bool { return a.symbol(context) != 0 }
-
-// direct reads one symbol that has the same probability for both values.
-func (a *arithmetic) direct() int {
-	a.spare--
-	if a.spare < 0 {
-		a.refill()
-	}
-	scaled := uint64(a.width) << (uint(a.spare) & 63)
-	if a.value >= scaled {
-		a.value -= scaled
-		return 1
-	}
-	return 0
-}
-
-// sign returns a value with the sign from the stream.
-//
-// Parameters:
-//   - v: the value.
-func (a *arithmetic) sign(v int32) int32 {
-	negative := -int32(a.direct())
-	return v ^ negative - negative
-}
-
-// end reads the symbol that shows the end of the data.
-func (a *arithmetic) end() bool {
-	a.width -= 2
-	if a.value >= uint64(a.width)<<a.spare {
-		return true
-	}
-	if a.width < 256 {
-		a.width <<= 1
-		a.spare--
-		if a.spare < 0 {
-			a.refill()
-		}
-	}
-	return false
-}
 
 // arithmeticSymbols reads the elements of macroblocks with arithmetic decoding. It implements [symbols].
 type arithmeticSymbols struct {
@@ -303,7 +201,7 @@ func (a *arithmeticSymbols) intraKind(context int) int {
 //   - context: the first context.
 //   - step: one if some of the elements have separate contexts.
 func (a *arithmeticSymbols) wholeKind(context, step int) int {
-	if a.end() {
+	if a.End() {
 		return 25
 	}
 	number := 1 + 12*a.symbol(context+1)
@@ -316,13 +214,9 @@ func (a *arithmeticSymbols) wholeKind(context, step int) int {
 
 // rawSamples implements [symbols].
 func (a *arithmeticSymbols) rawSamples(size int) ([]byte, error) {
-	start := (a.position() + 7) >> 3
-	if start+size > len(a.data) {
-		return nil, invalid("size of the data")
-	}
-	samples := a.data[start : start+size]
-	if !a.open(a.data[start+size:]) {
-		return nil, invalid("data after a macroblock without compression")
+	samples, ok := a.Skip(size)
+	if !ok {
+		return nil, invalid("size of samples without compression, or the data after them")
 	}
 	return samples, nil
 }
@@ -448,7 +342,7 @@ func (a *arithmeticSymbols) component(context, near int) (int32, uint8, bool) {
 	}
 	if v >= 9 {
 		k := 3
-		for a.arithmetic.direct() != 0 {
+		for a.Direct() != 0 {
 			v += 1 << k
 			k++
 			if k > 24 {
@@ -457,10 +351,10 @@ func (a *arithmeticSymbols) component(context, near int) (int32, uint8, bool) {
 		}
 		for k > 0 {
 			k--
-			v += int32(a.arithmetic.direct()) << k
+			v += int32(a.Direct()) << k
 		}
 	}
-	return a.sign(v), uint8(min(v, 70)), true
+	return a.Sign(v), uint8(min(v, 70)), true
 }
 
 // codedBlocks implements [symbols].
@@ -566,23 +460,16 @@ var tallOffsets = [7]uint8{0, 0, 1, 1, 2, 2, 2}
 // plainOffsets selects a separate context for each position.
 var plainOffsets = [15]uint8{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14}
 
-// levelTables select the contexts for the levels. The index depends on the levels before it: 0 to 3 is the number of levels of
-// one, and 4 to 7 is the number of larger levels plus three. The assembly code uses the order of the fields.
-type levelTables struct {
-	one, large           [8]uint8 // The offsets of the contexts for the first symbol and for the other symbols.
-	afterOne, afterLarge [8]uint8 // The subsequent index.
-}
-
 // levelContexts has the tables for most blocks, and for the first coefficients of a chroma plane in 4:2:2.
-var levelContexts = func() (tables [2]levelTables) {
-	tables[0] = levelTables{
-		one:        [8]uint8{1, 2, 3, 4, 0, 0, 0, 0},
-		large:      [8]uint8{5, 5, 5, 5, 6, 7, 8, 9},
-		afterOne:   [8]uint8{1, 2, 3, 3, 4, 5, 6, 7},
-		afterLarge: [8]uint8{4, 4, 4, 4, 5, 6, 7, 7},
+var levelContexts = func() (tables [2]cabac.LevelTables) {
+	tables[0] = cabac.LevelTables{
+		One:        [8]uint8{1, 2, 3, 4, 0, 0, 0, 0},
+		Large:      [8]uint8{5, 5, 5, 5, 6, 7, 8, 9},
+		AfterOne:   [8]uint8{1, 2, 3, 3, 4, 5, 6, 7},
+		AfterLarge: [8]uint8{4, 4, 4, 4, 5, 6, 7, 7},
 	}
 	tables[1] = tables[0]
-	tables[1].large[7] = 8
+	tables[1].Large[7] = 8
 	return tables
 }()
 
@@ -638,7 +525,7 @@ func (a *arithmeticSymbols) coefficients(kind coefficientKind, plane, index int,
 		ends = offsets
 	}
 	var positions [64]uint8
-	count := a.positions(significant, last, offsets, ends, &positions)
+	count := a.Positions(a.states[significant:], a.states[last:], offsets, ends, &positions)
 
 	switch kind {
 	case lumaLarge:
@@ -655,7 +542,7 @@ func (a *arithmeticSymbols) coefficients(kind coefficientKind, plane, index int,
 
 	// The levels are in the opposite order.
 	list := a.list[:min(count, len(a.list))]
-	a.levels(contexts.level, &levelContexts[large], list)
+	a.Levels(a.states[contexts.level:], &levelContexts[large], list)
 	for i, level := range list {
 		to := scan[positions[(count-1-i)&63]&63]
 		if scales != nil {
@@ -664,70 +551,4 @@ func (a *arithmeticSymbols) coefficients(kind coefficientKind, plane, index int,
 		block[to] = level << (a.emptyBits & 31) >> (a.emptyBits & 31)
 	}
 	return nil
-}
-
-// levelsPlain reads the levels of the coefficients in a block.
-//
-// Parameters:
-//   - context: the first context.
-//   - tables: the selection of the contexts.
-//   - to: gets the levels. Its length is their number.
-func (a *arithmetic) levelsPlain(context int, tables *levelTables, to []int32) {
-	node := uint8(0)
-	for i := range to {
-		level := int32(1)
-		if !a.flag(context + int(tables.one[node&7])) {
-			node = tables.afterOne[node&7]
-		} else {
-			level = a.largeLevel(context + int(tables.large[node&7]))
-			node = tables.afterLarge[node&7]
-		}
-		to[i] = a.sign(level)
-	}
-}
-
-// positionsPlain reads the positions of the coefficients in a block. It returns their number.
-//
-// Parameters:
-//   - significant: the first context for the flags that show a coefficient.
-//   - last: the first context for the flags that show the last coefficient.
-//   - offsets, ends: the offset of the two contexts for each position.
-//   - to: the function writes the positions here.
-func (a *arithmetic) positionsPlain(significant, last int, offsets, ends []uint8, to *[64]uint8) int {
-	count := 0
-	ends = ends[:len(offsets)]
-	for i, offset := range offsets {
-		if a.flag(significant + int(offset)) {
-			to[count&63] = uint8(i)
-			count++
-			if a.flag(last + int(ends[i])) {
-				return count
-			}
-		}
-	}
-	to[count&63] = uint8(len(offsets))
-	return count + 1
-}
-
-// largeLevel reads a level that is more than one.
-//
-// Parameters:
-//   - context: the context.
-func (a *arithmetic) largeLevel(context int) int32 {
-	level := int32(2)
-	for level < 15 && a.flag(context) {
-		level++
-	}
-	if level < 15 {
-		return level
-	}
-	k := 0
-	for a.direct() != 0 && k < 23 {
-		k++
-	}
-	level = 1
-	for ; k > 0; k-- {
-		level += level + int32(a.direct())
-	}
-	return level + 14
 }
