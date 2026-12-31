@@ -155,7 +155,7 @@ func (e *chromaEncoder[P]) clearCounts(plane int) {
 func (e *chromaEncoder[P]) encodeSmooth() bool {
 	threshold := e.threshold()
 	var squares [2]int
-	if chromaVariance(e.mb.source(1, 0), e.mb.output(1, 0), 8*e.halves, &squares) >= 4*threshold {
+	if e.k.chromaVariance(e.mb.source(1, 0), e.mb.output(1, 0), 8*e.halves, &squares) >= 4*threshold {
 		return false
 	}
 	for plane := 1; plane < 3; plane++ {

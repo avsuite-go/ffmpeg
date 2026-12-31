@@ -17,6 +17,16 @@
 
 package x264
 
+import "unsafe"
+
+// bytesOf changes the type of a list with samples of 8 bits.
+//
+// Parameters:
+//   - list: the samples.
+func bytesOf[P sample](list []P) []uint8 {
+	return unsafe.Slice((*uint8)(unsafe.Pointer(unsafe.SliceData(list))), len(list))
+}
+
 // block4 has the coefficients of a 4x4 block, and block8 has the coefficients of an 8x8 block.
 type (
 	block4 [16]int32
@@ -38,6 +48,17 @@ func butterfly4(a, b, c, d int32) (int32, int32, int32, int32) {
 //   - dst: gets the coefficients.
 //   - source, output: the blocks in the copies of the macroblock.
 func transform4[P sample](dst *block4, source, output []P) {
+	if hasVectors && unsafe.Sizeof(P(0)) == 1 {
+		transform4Vector(dst, bytesOf(source), bytesOf(output))
+		return
+	}
+	transform4Plain(dst, source, output)
+}
+
+// transform4Plain is [transform4] without vectors.
+//
+// Parameters: refer to transform4.
+func transform4Plain[P sample](dst *block4, source, output []P) {
 	var t block4
 	for i := range 4 {
 		s, o := source[i*sourceStride:][:4], output[i*outputStride:][:4]
@@ -66,6 +87,17 @@ func transformBlocks4[P sample](dst []block4, source, output []P) {
 //   - output: the samples.
 //   - src: the coefficients.
 func addInverse4[P sample](output []P, src *block4) {
+	if hasVectors && unsafe.Sizeof(P(0)) == 1 {
+		addInverse4Vector(bytesOf(output), src)
+		return
+	}
+	addInverse4Plain(output, src)
+}
+
+// addInverse4Plain is [addInverse4] without vectors.
+//
+// Parameters: refer to addInverse4.
+func addInverse4Plain[P sample](output []P, src *block4) {
 	butterfly := func(a, b, c, d int32) (int32, int32, int32, int32) {
 		sum, difference := a+c, a-c
 		odd0, odd1 := b+d>>1, b>>1-d
@@ -255,6 +287,17 @@ func butterfly8(s *[8]int32) [8]int32 {
 //   - dst: gets the coefficients.
 //   - source, output: refer to [transform4].
 func transform8[P sample](dst *block8, source, output []P) {
+	if hasVectors && unsafe.Sizeof(P(0)) == 1 {
+		transform8Vector(dst, bytesOf(source), bytesOf(output))
+		return
+	}
+	transform8Plain(dst, source, output)
+}
+
+// transform8Plain is [transform8] without vectors.
+//
+// Parameters: refer to transform8.
+func transform8Plain[P sample](dst *block8, source, output []P) {
 	var t [8][8]int32
 	for y := range t {
 		s, o := source[y*sourceStride:][:8], output[y*outputStride:][:8]
@@ -295,6 +338,17 @@ func inverseButterfly8(s *[8]int32) [8]int32 {
 //   - output: the samples.
 //   - src: the coefficients.
 func addInverse8[P sample](output []P, src *block8) {
+	if hasVectors && unsafe.Sizeof(P(0)) == 1 {
+		addInverse8Vector(bytesOf(output), src)
+		return
+	}
+	addInverse8Plain(output, src)
+}
+
+// addInverse8Plain is [addInverse8] without vectors.
+//
+// Parameters: refer to addInverse8.
+func addInverse8Plain[P sample](output []P, src *block8) {
 	var t [8][8]int32
 	for i := range 8 {
 		column := [8]int32{src[i], src[8+i], src[16+i], src[24+i], src[32+i], src[40+i], src[48+i], src[56+i]}

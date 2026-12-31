@@ -90,7 +90,9 @@ func (m *motion[P]) costOf(x, y int) int {
 // wholeSearch is a search for a vector in units of one pixel.
 type wholeSearch[P sample] struct {
 	*motion[P]
+	scratch    *scratchBuffers
 	compare    compareFunc[P]
+	many       compareManyFunc[P]
 	source     []P
 	pix        []P
 	at, stride int
@@ -129,11 +131,17 @@ func (s *wholeSearch[P]) try(x, y int) bool {
 //
 // Parameters:
 //   - x, y: the center.
-//   - list: the vectors relative to the center.
+//   - list: the vectors relative to the center. The largest number of vectors is mostPlaces.
 func (s *wholeSearch[P]) around(x, y int, list []offset) int {
+	places, differences := &s.scratch.places, &s.scratch.differences
+	for i, o := range list {
+		places[i] = s.at + (y+o.y)*s.stride + x + o.x
+	}
+	s.many(s.source, s.pix, s.stride, places, differences, len(list))
 	best := -1
 	for i, o := range list {
-		if s.try(x+o.x, y+o.y) {
+		if cost := differences[i] + s.costOf(4*(x+o.x), 4*(y+o.y)); cost < s.cost {
+			s.x, s.y, s.cost = x+o.x, y+o.y, cost
 			best = i
 		}
 	}
@@ -502,7 +510,7 @@ func (h *coder[P]) search(m *motion[P], candidates []vector, threshold *int) {
 	mb := &h.mb
 	s := &h.whole
 	*s = wholeSearch[P]{
-		motion: m, compare: h.compareWhole[m.size], source: mb.source(0, m.sourceAt[0]), pix: m.whole.pix,
+		motion: m, scratch: &h.scratch, compare: h.compareWhole[m.size], many: h.compareMany[m.size], source: mb.source(0, m.sourceAt[0]), pix: m.whole.pix,
 		at: m.whole.at + m.y*m.references[0].stride + m.x, stride: m.references[0].stride,
 		minX: mb.wholeMin[0], maxX: mb.wholeMax[0], minY: mb.wholeMin[1], maxY: mb.wholeMax[1],
 	}
@@ -674,6 +682,33 @@ func (s *subpixelSearch[P]) inside() bool {
 	return s.y > mb.searchMin[1] && s.y < mb.searchMax[1] && s.x > mb.searchMin[0] && s.x < mb.searchMax[0]
 }
 
+// aroundHalf measures the four neighbors of a vector at the distance of a half pixel. The comparison is the one for complete pixels.
+// It tells if one of them is better than the best vector.
+//
+// Parameters:
+//   - r: the reference picture. It has no weight.
+//   - x, y: the vector. Both components are even.
+func (s *subpixelSearch[P]) aroundHalf(r *reference[P], x, y int) (better bool) {
+	h, m := s.h, s.motion
+	source, places, differences := h.mb.source(0, m.sourceAt[0]), &h.scratch.places, &h.scratch.differences
+	list := diamond()
+	for first := 0; first < len(list); first += 2 {
+		// The two opposite neighbors are in the same picture.
+		pair := list[first:][:2]
+		var pix []P
+		for i, o := range pair {
+			pix, places[i] = r.place(x+2*o.x+4*m.x, y+2*o.y+4*m.y)
+		}
+		h.compareMany[m.size](source, pix, r.stride, places, differences, len(pair))
+		for i, o := range pair {
+			if cost := differences[i] + m.costOf(x+2*o.x, y+2*o.y); cost < s.cost {
+				s.x, s.y, s.cost, better = x+2*o.x, y+2*o.y, cost, true
+			}
+		}
+	}
+	return better
+}
+
 // refineSubpixel improves a vector with half pixels and quarters of a pixel.
 //
 // Parameters:
@@ -705,8 +740,13 @@ func (h *coder[P]) refineSubpixel(m *motion[P], half, quarter int, threshold *in
 		}
 		for range half {
 			x, y, better := s.x, s.y, false
-			for _, o := range diamond() {
-				better = tryWhole(x+2*o.x, y+2*o.y) || better
+			if r := &m.references[0]; (x|y)&1 == 0 && !m.weights[0].active {
+				// All four predictions are parts of the pictures with the half pixels, without a mean value.
+				better = s.aroundHalf(r, x, y)
+			} else {
+				for _, o := range diamond() {
+					better = tryWhole(x+2*o.x, y+2*o.y) || better
+				}
 			}
 			if !better {
 				break

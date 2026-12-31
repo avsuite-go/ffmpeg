@@ -78,6 +78,7 @@ type analysis[P sample] struct {
 	chromaDirs [7]int
 	chromaMode int
 
+	current         motion[P] // The search that operates now. Refer to [analysis.newSearch].
 	lists           [2]listAnalysis[P]
 	costPair        int // The cost of a macroblock that uses both lists.
 	costDirect      int

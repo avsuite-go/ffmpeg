@@ -26,7 +26,10 @@ import (
 	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
-func init() { byteKernels.Add(vec.NameAVX2, vectorKernels(plainKernels[uint8]()), vec.HasAVX2()) }
+func init() {
+	byteKernels.Add(vec.NameAVX2, vectorKernels(plainKernels[uint8]()), vec.HasAVX2())
+	addAssembly() // This is last, because the assembly uses the vector code for the other functions.
+}
 
 // The compiler must not put the functions that make kernels in a different function. Then, the kernels are slow, because the
 // compiler does not inline functions in a large function.
@@ -48,7 +51,8 @@ func vectorKernels(k kernels[uint8]) kernels[uint8] {
 		}
 	}
 	k.satd[size8x4], k.satd[size4x4] = clearAfter(satd8x4AVX2), clearAfter(satd4x4AVX2)
-	k.sa8d[size16x16], k.sa8d[size8x8] = clearAfter(newSA8DAVX2(16)), clearAfter(newSA8DAVX2(8))
+	k.compareMany()
+	k.useComparisons(clearAfter(newSA8DAVX2(16)), clearAfter(newSA8DAVX2(8)))
 	k.mean, k.weightedMean, k.weigh, k.copy = meanBlocksAVX2, weightedMeanAVX2, weighBlockAVX2, copyBlockAVX2
 	k.moveChroma, k.halfPlanes, k.shrink = moveChromaAVX2, halfPlanesAVX2, shrinkAVX2
 	return k
@@ -310,7 +314,7 @@ func finishHalf8(d0, d1, d2, d3 vec.Int16x16) vec.Int32x8 {
 	return lowerHalves(finishRows8(s0.Add(s1), s0.Sub(s1)).Add(finishRows8(s2.Add(s3), s2.Sub(s3))))
 }
 
-// newSA8DAVX2 is [newSA8D] with vectors.
+// newSA8DAVX2 is [newSA8D] with vectors, but the function returns the half of the sum. Refer to [textureWith].
 //
 // Parameters: refer to newSA8D.
 //
@@ -327,7 +331,7 @@ func newSA8DAVX2(size int) compareFunc[uint8] {
 			s3, d3 := subtractRows8(p, q, i+3*strideA, j+3*strideB, 4*strideA, 4*strideB, size)
 			sum = sum.Add(finishHalf8(s0, s1, s2, s3)).Add(finishHalf8(d0, d1, d2, d3))
 		}
-		return (addLanes(sum) + 1) >> 1
+		return addLanes(sum)
 	}
 }
 

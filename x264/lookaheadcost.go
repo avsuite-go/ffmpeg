@@ -57,6 +57,10 @@ type estimator[P sample] struct {
 	*coder[P]
 	lambda int
 	costs  []uint16 // The costs of the components of a vector.
+
+	// The searches of [estimator.interCost] in the two reference pictures.
+	positions [2][3]reference[P]
+	searches  [2]motion[P]
 }
 
 // newEstimator prepares the encoder for the estimation of costs.
@@ -109,7 +113,7 @@ type estimation[P sample] struct {
 //   - vectors: the vectors.
 //   - weightA: the weight of the first prediction.
 func (e *estimator[P]) tryPair(m *[2]motion[P], vectors [2]vector, weightA int) int {
-	var buffers [2][8 * 8]P
+	buffers := &e.coder.pair
 	var pix [2][]P
 	var strides [2]int
 	for i := range m {
@@ -205,8 +209,8 @@ func (e *estimator[P]) interCost(s *estimation[P], x, y, position int) (best, us
 	if h.param.Analysis.WeightedB {
 		weightA = 64 - s.scale>>2
 	}
-	var positions [2][3]reference[P]
-	var m [2]motion[P]
+	positions, m := &e.positions, &e.searches
+	*m = [2]motion[P]{}
 	for i := range 1 + toInt(pair) {
 		r := s.references[i]
 		positions[i][0] = reference[P]{&r.low, position, r.lowStride}
@@ -239,9 +243,9 @@ func (e *estimator[P]) interCost(s *estimation[P], x, y, position int) (best, us
 				}
 			}
 		}
-		try(e.tryPair(&m, vectors, weightA), 3)
+		try(e.tryPair(m, vectors, weightA), 3)
 		if vectors != ([2]vector{}) {
-			try(e.tryPair(&m, [2]vector{}, weightA), 3)
+			try(e.tryPair(m, [2]vector{}, weightA), 3)
 		}
 	}
 	for list := range 1 + toInt(pair) {
@@ -255,7 +259,7 @@ func (e *estimator[P]) interCost(s *estimation[P], x, y, position int) (best, us
 		try(m[list].cost, list+1)
 	}
 	if pair && (m[0].vector != vector{} || m[1].vector != vector{}) {
-		try(e.tryPair(&m, [2]vector{m[0].vector, m[1].vector}, weightA)+5*e.lambda, 3)
+		try(e.tryPair(m, [2]vector{m[0].vector, m[1].vector}, weightA)+5*e.lambda, 3)
 	}
 	return best, used
 }

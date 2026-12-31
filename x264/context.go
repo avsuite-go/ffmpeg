@@ -183,7 +183,8 @@ type coder[P sample] struct {
 
 	// The comparisons for the decisions, and for the search of vectors with complete pixels.
 	compare, compareWhole *[blockSizes]compareFunc[P]
-	compareSATD           bool // compare uses the transform and compareWhole does not.
+	compareMany           *[blockSizes]compareManyFunc[P] // This is compareWhole for more than one block.
+	compareSATD           bool                            // compare uses the transform and compareWhole does not.
 
 	param  *Parameters
 	shared *sharedState[P]
@@ -225,6 +226,7 @@ type coder[P sample] struct {
 	chromaSizes                [blockSizes]blockSize // The size of the chroma for each size of the luma.
 	scratch                    scratchBuffers
 	block                      [16 * 16]P     // Temporary memory for one prediction.
+	pair                       [2][16 * 16]P  // Temporary memory for two predictions.
 	whole                      wholeSearch[P] // The search that operates now.
 	borders                    [5][3][]P      // The last rows of the macroblocks above, before the deblocking filter. They start at borderStart.
 	strengths                  [2][]strengths
@@ -246,6 +248,8 @@ type scratchBuffers struct {
 	costs   []int16
 	found   []int16
 	matches []match
+
+	places, differences [mostPlaces]int // The parameters of a [compareManyFunc].
 }
 
 // borderStart is the position of the first macroblock in the borders.

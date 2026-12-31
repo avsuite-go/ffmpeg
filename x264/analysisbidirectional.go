@@ -46,7 +46,7 @@ func (a *analysis[P]) comparePair(pair searchPair[P], vectors [2]vector) int {
 //   - plane: the plane.
 func (a *analysis[P]) comparePairPlane(pair searchPair[P], vectors [2]vector, plane int) int {
 	h, size := a.coder, pair[0].size
-	var buffers [2][16 * 16]P
+	buffers := &h.pair
 	var pix [2][]P
 	var strides [2]int
 	for list, m := range pair {
@@ -76,7 +76,7 @@ func (a *analysis[P]) comparePairChroma(pair searchPair[P], vectors [2]vector) (
 		return a.comparePairPlane(pair, vectors, 1) + a.comparePairPlane(pair, vectors, 2)
 	}
 	size := h.chromaSizes[pair[0].size]
-	var buffers [2][16 * 16]P
+	buffers := &h.pair
 	for list, m := range pair {
 		v := vectors[list]
 		h.moveChroma(
@@ -146,8 +146,8 @@ func (a *analysis[P]) searchB16x16() {
 		}
 		a.lists[list].whole.cost = math.MaxInt32
 	}
-	var m motion[P]
-	a.loadBlock(&m, size16x16, 0, 0)
+	m := a.newSearch()
+	a.loadBlock(m, size16x16, 0, 0)
 
 	// The macroblock is possibly skipped if the vectors for the first picture of each list are the predicted vectors. The search
 	// for the other pictures of list 1 comes last.
@@ -157,7 +157,7 @@ func (a *analysis[P]) searchB16x16() {
 		first[1] = 1
 		for list := 1; list >= 0 && skip; list-- {
 			first[list] = 1
-			a.searchReferenceB(&m, list, 0, thresholds[list])
+			a.searchReferenceB(m, list, 0, thresholds[list])
 			skip = distance(a.lists[list].whole.vector, mb.cache.directVectors[list][0]) <= 1
 		}
 		if skip {
@@ -172,7 +172,7 @@ func (a *analysis[P]) searchB16x16() {
 	}
 	for _, list := range order {
 		for i := first[list]; i < mb.pic.referenceCounts[list]; i++ {
-			a.searchReferenceB(&m, list, i, thresholds[list])
+			a.searchReferenceB(m, list, i, thresholds[list])
 		}
 	}
 	a.measurePair16x16()
@@ -296,11 +296,11 @@ func (a *analysis[P]) searchB8x8(mixed bool) {
 	}
 	mb.partition = part8x8
 	a.costPair8x8 = a.lambda * int(typeBitsB[typeB8x8])
-	var m motion[P]
+	m := a.newSearch()
 	for part := range 4 {
 		x, y := part&1*8, part>>1*8
 		var pair searchPair[P]
-		a.loadBlock(&m, size8x8, x, y)
+		a.loadBlock(m, size8x8, x, y)
 		for list := range 2 {
 			l := &a.lists[list]
 			best := &l.parts8x8[part]
@@ -308,17 +308,17 @@ func (a *analysis[P]) searchB8x8(mixed bool) {
 			best.cost = math.MaxInt32
 			for i := first[list]; i <= last[list]; i++ {
 				m.referenceCost = a.costOfReference(list, i)
-				a.loadReference(&m, list, i)
+				a.loadReference(m, list, i)
 				a.setReference(list, x/4, y/4, 2, 2, i)
 				m.predicted = h.predictVector(list, 4*part, 2)
 				if mixed {
-					h.search(&m, l.candidates[i][:part+1], nil)
+					h.search(m, l.candidates[i][:part+1], nil)
 				} else {
-					h.search(&m, []vector{l.whole.vector}, nil)
+					h.search(m, []vector{l.whole.vector}, nil)
 				}
 				m.cost += m.referenceCost
 				if m.cost < best.cost {
-					*best = m
+					*best = *m
 				}
 				l.candidates[i][part+1] = m.vector
 			}
@@ -364,12 +364,12 @@ func (a *analysis[P]) searchHalvesB(
 	h, mb := a.coder, &a.coder.mb
 	mb.partition = shape.partition
 	width, height := blockWidths[shape.size]/4, blockHeights[shape.size]/4
-	var m motion[P]
+	m := a.newSearch()
 	for i := range 2 {
 		first := i * shape.next
 		second := first + shape.other
 		x, y := first&1*8, first>>1*8
-		a.loadBlock(&m, shape.size, x, y)
+		a.loadBlock(m, shape.size, x, y)
 		pair := searchPair[P]{&parts[0][i], &parts[1][i]}
 		for list, best := range pair {
 			l := &a.lists[list]
@@ -377,15 +377,15 @@ func (a *analysis[P]) searchHalvesB(
 			best.cost = math.MaxInt32
 			for _, index := range indexes[:1+toInt(indexes[0] != indexes[1])] {
 				m.referenceCost = a.costOfReference(list, index)
-				a.loadReference(&m, list, index)
+				a.loadReference(m, list, index)
 				all := &l.candidates[index]
 				candidates := [3]vector{all[0], all[first+1], all[second+1]}
 				a.setReference(list, x/4, y/4, width, height, index)
 				m.predicted = h.predictVector(list, 4*first, width)
-				h.search(&m, candidates[:], nil)
+				h.search(m, candidates[:], nil)
 				m.cost += m.referenceCost
 				if m.cost < best.cost {
-					*best = m
+					*best = *m
 				}
 			}
 		}
