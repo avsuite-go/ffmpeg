@@ -14,7 +14,7 @@ ffmpeg-go converts, streams and examines video and audio. It is a port of [FFmpe
 ## What it can do
 
 - **Convert** video, sound and subtitles. It reads almost all common formats, and many old and rare ones.
-- **Edit** files: cut, join, change the size, correct the colors, write text on the picture, and mix or change the sound.
+- **Edit** files: cut, join, change the size, correct the colors, write text and subtitles on the picture, and mix or change the sound.
 - **Stream** live video to websites and media servers, and record streams and network cameras.
 - **Examine** files with the `ffprobe` command.
 

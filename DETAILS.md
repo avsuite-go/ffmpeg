@@ -240,6 +240,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avfilter/visual` | The filters that show sound, measurements or the condition of the graph as pictures, such as `showwaves` and `drawgraph` |
 | `avfilter/draw` | Rectangles, lines, masks and text in all pixel formats |
 | `avfilter/text` | The filter that draws text with a font: `drawtext`. [Text on pictures](#text-on-pictures) describes it |
+| `avfilter/subtitles` | The filters that draw subtitles on a video: `subtitles` and `ass`. [Subtitles on pictures](#subtitles-on-pictures) describes them |
+| `internal/subtitle` | The connection between the subtitle renderer [`ass`](https://github.com/avsuite-go/imagelibs/tree/main/ass), the fonts and the shaper |
 | `internal/typeface` | An open font: the glyphs from [`freetype`](https://github.com/avsuite-go/imagelibs/tree/main/freetype), and their positions from [`harfbuzz`](https://github.com/avsuite-go/imagelibs/tree/main/harfbuzz) |
 | `internal/systemfont` | A list of the fonts of the computer, and a search by name |
 | `gpl/picture` | The filters for pictures that need the GPL, such as `eq` |
@@ -2064,6 +2066,24 @@ The output is equal to that of FFmpeg with FreeType 2.14.3, HarfBuzz 12.3.2 and 
 - These values of `ft_load_flags` have no effect: `vertical_layout`, `crop_bitmap`, `pedantic`, `ignore_global_advance_width`, `ignore_transform` and `linear_design`.
 
 As in FFmpeg, a tab after a letter that is not in ASCII can become a space, because the filter compares a number of characters with a number of bytes.
+
+### Subtitles on pictures
+
+The filter `subtitles` reads the subtitles of a media file. The filter `ass` reads a script in the format SSA or ASS, and does not need a decoder. The two filters have the same type `renderer`, and only the source of the script is different. They do their work in these steps:
+
+1. `ass.Parse` reads a script. For the filter `subtitles`, the decoder changes each subtitle to an event of a script, and `Track.AddEvent` adds it.
+2. `subtitle.Engine` selects a font for each part of the text. The fonts in the attachments of the file, in the option `fontsdir` and in the script have priority before the fonts of the computer.
+3. `ass.Renderer` calculates the pictures of the subtitles for the time of a frame.
+4. `draw.Drawer.BlendMask` mixes the pictures with the frame.
+
+The output is equal to that of FFmpeg with libass 0.17.5. The comparison used 2000 random scripts with random sizes, pixel formats and options. It also used approximately 10,000 scripts with fonts for Latin, Arabic, Hebrew, Hindi, Thai, Chinese and Japanese text. These parts are different:
+
+- If the fonts above do not have the correct name, the filters use a font of the computer. libass asks Fontconfig, DirectWrite or Core Text for this font, and the result can be different.
+- If the decoder cannot read the last packet of the subtitles, the filter `subtitles` ignores the packet. FFmpeg stops.
+- If the command `script` has an incorrect value, the filter `ass` continues with the old script. FFmpeg can stop.
+- A style with the font size 0 has no visible text.
+
+For one frame of 1920x1080 pixels on one core, `subtitles` with three lines of usual text needs 1.7 ms, and FFmpeg needs 2.4 ms. The filter `ass` with a large blurred text, a rotation and a shape needs 5.3 ms, and FFmpeg needs 8.2 ms. libass was a build without assembly code.
 
 ### The Lagarith encoder
 

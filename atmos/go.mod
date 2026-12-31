@@ -5,6 +5,7 @@ go 1.27.0
 require github.com/avsuite-go/ffmpeg v0.0.0
 
 require (
+	github.com/avsuite-go/imagelibs/ass v0.0.0-20261231134845-738a677eae7b // indirect
 	github.com/avsuite-go/imagelibs/freetype v0.0.0-20261231122245-7657f8ecefec // indirect
 	github.com/avsuite-go/imagelibs/harfbuzz v0.0.0-20261231122245-7657f8ecefec // indirect
 	github.com/avsuite-go/kernels/base v0.0.0-20261227120216-6857dbf13264 // indirect

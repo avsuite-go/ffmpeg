@@ -249,6 +249,12 @@ func simplify(name string) string {
 	return strings.ToLower(strings.NewReplacer(" ", "", "-", "").Replace(name))
 }
 
+// Substitutes returns the names of fonts that can replace a font. The best one is first. The result does not contain the name.
+//
+// Parameters:
+//   - name: the name of a family, or a general name.
+func Substitutes(name string) []string { return slices.Clone(general[simplify(name)]) }
+
 // Find returns the best font for a name. If there is no such font, the function returns a usual font without serifs.
 //
 // Parameters:
@@ -257,7 +263,7 @@ func Find(name string) (*Font, error) { return find(All(), name) }
 
 // find is [Find] for a list of fonts.
 func find(fonts []Font, name string) (*Font, error) {
-	names := append([]string{name}, general[simplify(name)]...)
+	names := append([]string{name}, Substitutes(name)...)
 	for _, name := range append(names, sansFonts...) {
 		if f := best(fonts, simplify(name)); f != nil {
 			return f, nil

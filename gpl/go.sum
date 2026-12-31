@@ -1,3 +1,5 @@
+github.com/avsuite-go/imagelibs/ass v0.0.0-20261231134845-738a677eae7b h1:JBDUEeioqS0GmEflJawTqXwmTznNvFj9s49U/otZvDo=
+github.com/avsuite-go/imagelibs/ass v0.0.0-20261231134845-738a677eae7b/go.mod h1:jjPW3T5yUX6RCnC0GhpCV2zQHC/JQPTje0YGGRF3d9E=
 github.com/avsuite-go/imagelibs/freetype v0.0.0-20261231122245-7657f8ecefec h1:mwsdhYZQfByFXSa7T4JUkLU9B5QROH0/Dq5/7/c5Uvg=
 github.com/avsuite-go/imagelibs/freetype v0.0.0-20261231122245-7657f8ecefec/go.mod h1:+9ecorAwcuZq+Yj/UXYH2uJEFUbyG13DFLhnq64RbXo=
 github.com/avsuite-go/imagelibs/harfbuzz v0.0.0-20261231122245-7657f8ecefec h1:knuKDjZkHAq7/kWbphOf1+FAE5qgzSoPCDJVdVWQ99s=

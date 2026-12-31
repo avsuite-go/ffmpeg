@@ -74,6 +74,12 @@ Write a title and the time on a video:
 ffmpeg -i in.mp4 -vf "drawtext=text='My holiday %{pts\:hms}':font=Arial:fontsize=40:fontcolor=white:borderw=2:x=(w-text_w)/2:y=h-80" out.mp4
 ```
 
+Show the subtitles in the picture, for players that cannot show them:
+
+```
+ffmpeg -i in.mkv -vf "subtitles=in.mkv:force_style='FontSize=20,Outline=2'" -c:a copy out.mp4
+```
+
 Save one picture for each second of a video:
 
 ```

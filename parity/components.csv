@@ -1659,7 +1659,7 @@ filter,asoftclip,core,yes,done,avfilter/sound,libavfilter/af_asoftclip.c,
 filter,aspectralstats,core,yes,done,avfilter/sound,libavfilter/af_aspectralstats.c,
 filter,asplit,core,yes,done,avfilter/flow,libavfilter/split.c,
 filter,asr,wrappers,no,todo,,libavfilter/af_asr.c,pocketsphinx
-filter,ass,wrappers,no,todo,,libavfilter/vf_subtitles.c,libass
+filter,ass,wrappers,no,done,avfilter/subtitles,libavfilter/vf_subtitles.c,libass
 filter,astats,core,yes,done,avfilter/sound,libavfilter/af_astats.c,
 filter,astreamselect,core,yes,done,avfilter/picture,libavfilter/f_streamselect.c libavfilter/framesync.c,
 filter,asubboost,core,yes,done,avfilter/sound,libavfilter/af_asubboost.c,
@@ -2074,7 +2074,7 @@ filter,stereo3d,gpl,yes,done,gpl/picture,libavfilter/vf_stereo3d.c,gpl
 filter,stereotools,core,yes,done,avfilter/sound,libavfilter/af_stereotools.c,
 filter,stereowiden,core,yes,done,avfilter/sound,libavfilter/af_stereowiden.c,
 filter,streamselect,core,yes,done,avfilter/picture,libavfilter/f_streamselect.c libavfilter/framesync.c,
-filter,subtitles,wrappers,no,todo,,libavfilter/vf_subtitles.c,avformat avcodec libass
+filter,subtitles,wrappers,no,done,avfilter/subtitles,libavfilter/vf_subtitles.c,avformat avcodec libass
 filter,super2xsai,gpl,yes,done,gpl/picture,libavfilter/vf_super2xsai.c,gpl
 filter,superequalizer,core,yes,done,avfilter/sound,libavfilter/af_superequalizer.c,
 filter,surround,core,yes,done,avfilter/sound,libavfilter/af_surround.c,
