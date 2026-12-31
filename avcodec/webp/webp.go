@@ -17,7 +17,7 @@
 
 // Ported to Go from libavcodec/webp.c in FFmpeg 9.1.
 
-// Package webp decodes WebP pictures and animations.
+// Package webp decodes and encodes WebP pictures and animations.
 package webp
 
 import (

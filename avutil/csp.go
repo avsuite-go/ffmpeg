@@ -126,10 +126,11 @@ func (v ColorPrimaries) Gamut() (g Gamut, ok bool) {
 	return g, ok
 }
 
-// near tells if the sum of the differences between the coordinates of all colors is less than 1/1000.
+// near tells if the sum of the differences between the coordinates of all colors is less than 1/1000. The result is false if a
+// coordinate of the gamut is not a number.
 //
 // Parameters:
-//   - other: the other gamut.
+//   - other: the other gamut. All its coordinates must be numbers.
 func (g Gamut) near(other Gamut) bool {
 	sum, difference := new(big.Rat), new(big.Rat)
 	add := func(a, b Rational) {
@@ -137,6 +138,9 @@ func (g Gamut) near(other Gamut) bool {
 		sum.Add(sum, difference.Abs(difference))
 	}
 	for _, pair := range [][2]Chromaticity{{g.Red, other.Red}, {g.Green, other.Green}, {g.Blue, other.Blue}, {g.White, other.White}} {
+		if pair[0].X.Den == 0 || pair[0].Y.Den == 0 {
+			return false
+		}
 		add(pair[0].X, pair[1].X)
 		add(pair[0].Y, pair[1].Y)
 	}

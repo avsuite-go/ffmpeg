@@ -37,14 +37,13 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/audiodec"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
-	"github.com/avsuite-go/ffmpeg/internal/dsd"
 )
 
 func init() {
 	audiodec.Register(audiodec.Codec{
-		Name: "wavpack", LongName: "WavPack", ChannelsFromData: true,
-		New: func(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder, error) {
-			return &decoder{Base: audiodec.NewBase(stream, avutil.SampleNone)}, nil
+		Name: "wavpack", LongName: "WavPack", ChannelsFromData: true, Options: []string{audiodec.SampleFormatOption},
+		New: func(stream *avcodec.Parameters, o *avutil.Options) (avcodec.Decoder, error) {
+			return &decoder{Base: audiodec.NewBase(stream, avutil.SampleNone), writer: audiodec.NewBitWriter(o, avutil.SampleFloatPlanar)}, nil
 		},
 	})
 }
@@ -97,8 +96,8 @@ type decoder struct {
 	nextChannel int           // The first channel of the next block.
 	memory      [2][]int32    // Memory for the samples of a block that has other samples than int32.
 
-	converters []dsd.Converter
-	bits       [][]byte // The DSD bytes of each channel.
+	writer *audiodec.BitWriter // It is for DSD audio.
+	bits   [][]byte            // The DSD bytes of each channel.
 }
 
 // Decode makes a frame from one packet.
@@ -107,7 +106,7 @@ func (d *decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error)
 }
 
 // Flush removes the effect of the packets before the next one.
-func (d *decoder) Flush() { d.converters = nil }
+func (d *decoder) Flush() { d.writer.Reset() }
 
 // decodePacket decodes all blocks of a packet.
 //
@@ -142,8 +141,8 @@ func (d *decoder) decodePacket(data []byte) error {
 		return fmt.Errorf("the WavPack packet does not have all channels: %w", avutil.ErrInvalidData)
 	}
 	if isDSD {
-		for ch, dst := range audiodec.Planes[float32](d.frame) {
-			d.converters[ch].Convert(dst, d.bits[ch])
+		for ch, data := range d.bits {
+			d.writer.Write(d.frame, ch, data)
 		}
 	}
 	return nil
@@ -203,7 +202,9 @@ func (d *decoder) decodeBlock(data []byte, samples int, isDSD bool) error {
 		return fmt.Errorf("the WavPack blocks have different sizes: %w", avutil.ErrInvalidData)
 	}
 	switch {
-	case b.flags&(flagDSD|flagFloat) != 0:
+	case b.flags&flagDSD != 0:
+		b.format = d.writer.Format
+	case b.flags&flagFloat != 0:
 		b.format = avutil.SampleFloatPlanar
 	case b.flags&3 <= 1:
 		b.format = avutil.SampleS16Planar
@@ -302,9 +303,9 @@ func (d *decoder) start(b *block) error {
 		return audiodec.ErrChannels
 	}
 	if !b.hasDSD {
-		d.converters = nil
-	} else if len(d.converters) != layout.Channels || layout != d.Stream.Layout || rate != d.Stream.SampleRate {
-		d.converters = make([]dsd.Converter, layout.Channels)
+		d.writer.Reset()
+	} else if len(d.bits) != layout.Channels || layout != d.Stream.Layout || rate != d.Stream.SampleRate {
+		d.writer.Reset()
 		d.bits = make([][]byte, layout.Channels)
 	}
 	d.Stream.Layout, d.Stream.SampleRate = layout, rate

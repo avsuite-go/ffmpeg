@@ -1,6 +1,6 @@
 module github.com/avsuite-go/ffmpeg/sox/dolby
 
-go 1.27.0
+go 1.27.5
 
 require (
 	github.com/avsuite-go/ffmpeg v0.0.0

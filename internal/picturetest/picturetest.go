@@ -231,7 +231,23 @@ func (s Stream) Summary(tb testing.TB) string {
 //   - t: the test.
 //   - archive: the path of the archive.
 //   - list: the lines. A line has the name of the file and the result of [Stream.Summary].
-func Check(t *testing.T, archive, list string) {
+func Check(t *testing.T, archive, list string) { check(t, archive, list, compare) }
+
+// CheckSummaries compares the files of an archive only with the lines of a list. Use it if the C version of the tests does not have
+// the decoder.
+//
+// Parameters:
+//   - t: the test.
+//   - archive, list: refer to [Check].
+func CheckSummaries(t *testing.T, archive, list string) { check(t, archive, list, nil) }
+
+// check does the work of [Check].
+//
+// Parameters:
+//   - t: the test.
+//   - archive, list: refer to [Check].
+//   - compare: compares the frames of a file with those of the C version. It can be nil.
+func check(t *testing.T, archive, list string, compare func(t *testing.T, name string, file []byte)) {
 	files := Load(t, archive)
 	for line := range strings.Lines(list) {
 		name, want, _ := strings.Cut(strings.TrimSpace(line), " ")
@@ -244,10 +260,12 @@ func Check(t *testing.T, archive, list string) {
 			if got := NewStream(t, name, file).Summary(t); got != want {
 				t.Errorf("got  %s\nwant %s", got, want)
 			}
-			t.Run("reference", func(t *testing.T) {
-				t.Parallel()
-				compare(t, name, file)
-			})
+			if compare != nil {
+				t.Run("reference", func(t *testing.T) {
+					t.Parallel()
+					compare(t, name, file)
+				})
+			}
 		})
 	}
 	for name, file := range files {

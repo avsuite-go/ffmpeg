@@ -23,6 +23,7 @@ import (
 	"math"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/dsd"
 )
 
 // Format describes the audio on one side of a [Context].
@@ -38,6 +39,8 @@ type Context struct {
 	timeBase avutil.Rational // The time base of the input.
 	options  Options
 	engine   engine
+
+	filter bitFilter // It is for Direct Stream Digital audio.
 
 	// These times are in units of 1/(output rate * input rate) seconds.
 	firstPTS int64
@@ -95,6 +98,13 @@ func New(out, in Format, timeBase avutil.Rational, options Options) (*Context, e
 		if o.Async > 1.0001 {
 			o.MaxSoftCompensation = float32(float64(o.Async) / float64(c.in.Rate))
 		}
+	}
+	switch {
+	case c.out.Sample == avutil.SampleDSD && c.out != c.in:
+		return nil, fmt.Errorf("conversion to sample format %s: %w", c.out.Sample, avutil.ErrUnsupported)
+	case c.in.Sample == avutil.SampleDSD && c.out != c.in:
+		c.filter = make(bitFilter, c.in.Layout.Channels)
+		c.in.Sample = avutil.SampleFloatPlanar // The engine gets the output of the filter.
 	}
 	return c, c.start()
 }
@@ -198,6 +208,10 @@ func (c *Context) Convert(dst, src *avutil.Frame) error {
 	dst.Release()
 	pts := c.nextPTS
 	if src != nil {
+		if c.filter != nil && src.SampleFormat == avutil.SampleDSD && src.Layout.Channels == len(c.filter) {
+			src = c.filter.convert(src)
+			defer src.Release()
+		}
 		if src.SampleFormat != c.in.Sample || src.SampleRate != c.in.Rate || src.Layout.Channels != c.in.Layout.Channels {
 			return fmt.Errorf("change of the audio format: %w", avutil.ErrUnsupported)
 		}
@@ -229,6 +243,27 @@ func (c *Context) Convert(dst, src *avutil.Frame) error {
 		dst.PTS = avutil.Rescale(pts, 1, int64(c.in.Rate), avutil.RoundNearest)
 	}
 	return nil
+}
+
+// bitFilter converts Direct Stream Digital audio to floating-point samples. It has the state of each channel.
+type bitFilter []dsd.Converter
+
+// convert makes a frame with floating-point samples.
+//
+// Parameters:
+//   - src: the frame with the bits.
+func (b bitFilter) convert(src *avutil.Frame) *avutil.Frame {
+	dst := &avutil.Frame{PTS: src.PTS, Duration: src.Duration}
+	dst.SampleFormat, dst.SampleRate, dst.Layout, dst.Samples = avutil.SampleFloatPlanar, src.SampleRate, src.Layout, src.Samples
+	dst.AllocateAudio()
+	bits := make([]byte, src.Samples)
+	for ch := range b {
+		for i := range bits {
+			bits[i] = src.Data[0][i*len(b)+ch]
+		}
+		b[ch].Convert(avutil.View[float32](dst.Data[ch]), bits)
+	}
+	return dst
 }
 
 // synchronize compares the timestamp of the input with the number of samples. If the options permit it, the

@@ -20,6 +20,8 @@ The filters that draw text and subtitles use three modules of [avsuite-go/imagel
 
 > Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved.
 
+The picture encoders and the filters for color profiles use four other modules of avsuite-go/imagelibs. The module `webp` has the BSD 3-clause licence, and a part with the MIT licence. The module `jxl` has the BSD 3-clause licence, `openjpeg` has the BSD 2-clause licence, and `lcms` has the MIT licence. All of them are compatible with all modules here.
+
 ## If you distribute a program
 
 - **With the core module only:** you can keep your own source code closed. But Go puts all code in one program file, so you must let your users link your program again with a changed copy of this library. For example, supply your object files or your source code. Refer to section 6 of the LGPL.
