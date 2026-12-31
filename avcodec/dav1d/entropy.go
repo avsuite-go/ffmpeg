@@ -9,12 +9,13 @@ package dav1d
 
 import "math/bits"
 
-// symbolReader decodes the symbols of a tile.
+// symbolReader decodes the symbols of a tile. The assembly code uses the order of the fields.
 type symbolReader struct {
-	data     []byte // The bytes that are not in the window.
+	data     []byte
 	window   uint64 // The next bits of the stream. The bits are inverted.
 	size     uint32 // The size of the current interval, from 32768 to 65535.
 	count    int32  // The number of bits in the window after the first 16 bits. It is negative after the end of the data.
+	next     int    // The position of the first byte that is not in the window.
 	adaptive bool   // The probabilities change after each symbol.
 }
 
@@ -39,19 +40,17 @@ func newSymbolReader(data []byte, adaptive bool) symbolReader {
 func (r *symbolReader) refill() {
 	shift := 64 - 24 - r.count
 	window := r.window
-	n := 0
 	for {
-		if n >= len(r.data) {
+		if r.next >= len(r.data) {
 			window |= ^(^uint64(0xff) << uint(shift)) // The missing bits are zero in the stream.
 			break
 		}
-		window |= uint64(^r.data[n]) << uint(shift)
-		n++
+		window |= uint64(^r.data[r.next]) << uint(shift)
+		r.next++
 		if shift -= 8; shift < 0 {
 			break
 		}
 	}
-	r.data = r.data[n:]
 	r.window = window
 	r.count = 64 - 24 - shift
 }
@@ -98,11 +97,11 @@ func (r *symbolReader) bit(probability uint16) bool {
 	return r.split((r.size>>8)*uint32(probability>>probabilityShift)>>(7-probabilityShift) + leastProbability)
 }
 
-// adaptiveBit decodes a bit and adapts its probability.
+// adaptiveBitPlain decodes a bit and adapts its probability.
 //
 // Parameters:
 //   - list: the probability and the number of the decoded bits.
-func (r *symbolReader) adaptiveBit(list *[2]uint16) bool {
+func (r *symbolReader) adaptiveBitPlain(list *[2]uint16) bool {
 	p := list[0]
 	bit := r.bit(p)
 	if r.adaptive {
@@ -120,12 +119,13 @@ func (r *symbolReader) adaptiveBit(list *[2]uint16) bool {
 	return bit
 }
 
-// symbol decodes a symbol and adapts its probabilities.
+// symbolPlain decodes a symbol and adapts its probabilities.
 //
 // Parameters:
-//   - list: the probabilities. The element at the index last has the number of the decoded symbols.
+//   - list: the probabilities. The element at the index last has the number of the decoded symbols. The list has 4, 8 or 16 elements,
+//     and the elements after the index last are zero.
 //   - last: the largest value of the symbol.
-func (r *symbolReader) symbol(list []uint16, last int) int {
+func (r *symbolReader) symbolPlain(list []uint16, last int) int {
 	list = list[:last+1]
 	code, size := uint32(r.window>>windowShift), r.size>>8
 	above, below := r.size, r.size
@@ -164,14 +164,14 @@ func (r *symbolReader) symbol(list []uint16, last int) int {
 	return value
 }
 
-// largeToken decodes the part of a coefficient that is larger than 2. The result is from 3 to 15.
+// largeTokenPlain decodes the part of a coefficient that is larger than 2. The result is from 3 to 15.
 //
 // Parameters:
 //   - list: the probabilities.
-func (r *symbolReader) largeToken(list *[4]uint16) int {
+func (r *symbolReader) largeTokenPlain(list *[4]uint16) int {
 	token := 3
 	for range 4 {
-		part := r.symbol(list[:], 3)
+		part := r.symbolPlain(list[:], 3)
 		token += part
 		if part < 3 {
 			break

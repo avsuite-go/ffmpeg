@@ -42,7 +42,7 @@ func randomSamples[P int16 | sample](random *rand.Rand, size, most int) []P {
 // Parameters:
 //   - random: the source of the numbers.
 //   - size: the size of the block in the direction of the filter.
-func randomTaps(random *rand.Rand, size int) *[8]int8 {
+func randomTaps(random *rand.Rand, size int) *stepFilter {
 	if random.IntN(3) == 0 {
 		return nil
 	}
@@ -306,7 +306,7 @@ func benchmarkKernels[P sample](b *testing.B, all func(func(string, kernels[P]) 
 	c := kernelCase[P]{random: rand.New(rand.NewPCG(1, 2)), depth: depth, most: 1<<depth - 1}
 	dst, rows, memory := randomSamples[P](c.random, kernelStride*136, c.most), new(middle), new(restorer)
 	taps, prepared := tapsFor(tapsRegular, 64, 5), make([]int16, 64*64)
-	block := func(size int, across, down *[8]int8) *interpolation[P] {
+	block := func(size int, across, down *stepFilter) *interpolation[P] {
 		src := randomSamples[P](c.random, kernelStride*80, c.most)
 		return &interpolation[P]{src: src, stride: kernelStride, width: size, height: size, across: across, down: down, most: int32(c.most)}
 	}

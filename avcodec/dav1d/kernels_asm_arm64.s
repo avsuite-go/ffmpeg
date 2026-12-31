@@ -9,6 +9,20 @@
 
 #include "textflag.h"
 
+// CHANGE limits the difference between the samples at one side and the block. V5 gets the change, and V1 and V2 get the smallest and
+// the largest samples. V0 is the block, V16 is the strength, and V7 is the negative shift.
+#define CHANGE(from) \
+	VLD1   (from), [V4.H8]        \
+	VUMIN  V4.H8, V1.H8, V1.H8    \
+	VSMAX  V4.H8, V2.H8, V2.H8    \
+	VSUB   V0.H8, V4.H8, V5.H8    \
+	VABS   V5.H8, V6.H8           \
+	VUSHL  V7.H8, V6.H8, V6.H8    \
+	VUQSUB V6.H8, V16.H8, V6.H8   \
+	VNEG   V6.H8, V18.H8          \
+	VSMIN  V6.H8, V5.H8, V5.H8    \
+	VSMAX  V18.H8, V5.H8, V5.H8
+
 // func filterAlongAsm(dst *uint8, stride int, src *int16, from int, taps *alongTap, count, width, height, size int)
 TEXT ·filterAlongAsm(SB), NOSPLIT, $0-72
 	MOVD dst+0(FP), R0
@@ -30,8 +44,8 @@ row:
 	MOVD R5, R10
 tap:
 	MOVD (R9), R11
+	SUB  R11, R2, R13
 	ADD  R2, R11
-	VLD1 (R11), [V4.H8]
 	MOVD 8(R9), R12
 	NEG  R12, R12
 	VDUP R12, V7.H8
@@ -39,16 +53,9 @@ tap:
 	VLD1R (R12), [V16.H8]
 	ADD  $18, R9, R12
 	VLD1R (R12), [V17.H8]
-	VUMIN V4.H8, V1.H8, V1.H8
-	VSMAX V4.H8, V2.H8, V2.H8
-	VSUB V0.H8, V4.H8, V5.H8
-	// The largest change is the strength minus a part of the difference.
-	VABS V5.H8, V6.H8
-	VUSHL V7.H8, V6.H8, V6.H8
-	VUQSUB V6.H8, V16.H8, V6.H8
-	VNEG V6.H8, V7.H8
-	VSMIN V6.H8, V5.H8, V5.H8
-	VSMAX V7.H8, V5.H8, V5.H8
+	CHANGE(R11)
+	VMLA V17.H8, V5.H8, V3.H8
+	CHANGE(R13)
 	VMLA V17.H8, V5.H8, V3.H8
 	ADD  $24, R9
 	SUBS $1, R10

@@ -13,11 +13,10 @@ type painter interface {
 	paintRow(f *frame, row *tileRow, columns, rows span, y int)
 }
 
-// target receives the samples of a block, or the values for a mix of two predictions.
+// target receives the samples of a block. Do not add fields: the compiler keeps only structures with a maximum of 32 bytes in registers.
 type target[P sample] struct {
-	pix      []P
-	stride   int
-	prepared []int16 // If the list is not nil, the block goes here.
+	pix    []P
+	stride int
 }
 
 // from returns the target after some samples.
@@ -68,6 +67,9 @@ func (p *samplePainter[P]) paintRow(f *frame, row *tileRow, columns, rows span, 
 	p.nextResidue, p.nextPalette, p.nextIndex, p.nextAdjacent, p.nextWarp = 0, 0, 0, 0, 0
 	row.coefficients.rewind()
 	for i := range row.blocks {
+		if i+prefetchDistance < len(row.blocks) {
+			p.request(&row.blocks[i+prefetchDistance])
+		}
 		if b := &row.blocks[i]; b.intra {
 			p.paintIntra(b)
 		} else {

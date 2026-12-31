@@ -8,6 +8,8 @@
 
 package dav1d
 
+import "github.com/avsuite-go/kernels/dav1d/mocomp"
+
 // middleBits returns the number of additional bits in the values between two filters.
 //
 // Parameters:
@@ -37,15 +39,32 @@ func middleBias(most int32) int32 {
 //   - kind: the filter of the block.
 //   - size: the number of samples in the direction of the filter. Small blocks have filters with 4 taps.
 //   - position: the position in units of 1/16 sample. It is not zero.
-func tapsFor(kind uint8, size, position int) *[8]int8 {
+func tapsFor(kind uint8, size, position int) *stepFilter {
 	switch {
 	case kind == tapsLinear:
 		kind = 5
 	case size <= 4:
 		kind = 3 + kind&1
 	}
-	return &interpolationTaps[kind][position-1]
+	return &interpolationFilters[kind][position-1]
 }
+
+// stepFilter is an interpolation filter.
+type stepFilter struct {
+	taps  [8]int8
+	steps mocomp.Filter // The same filter for the vector code and the assembly code. It has no shift.
+}
+
+// interpolationFilters has the filters of [interpolationTaps].
+var interpolationFilters = func() (filters [len(interpolationTaps)][15]stepFilter) {
+	for kind := range filters {
+		for i := range filters[kind] {
+			taps := &interpolationTaps[kind][i]
+			filters[kind][i] = stepFilter{*taps, mocomp.NewFilter(taps, 0, 0)}
+		}
+	}
+	return filters
+}()
 
 // apply returns the sum of 8 samples multiplied by the filter.
 //
@@ -67,8 +86,8 @@ type interpolation[P sample] struct {
 	src           []P
 	stride        int
 	width, height int
-	across, down  *[8]int8 // The horizontal and the vertical filter, or nil.
-	most          int32    // The largest value of a sample.
+	across, down  *stepFilter // The horizontal and the vertical filter, or nil.
+	most          int32       // The largest value of a sample.
 }
 
 // middle is memory for the values between the horizontal and the vertical filter. A row has 128 values.
@@ -85,7 +104,7 @@ func filterRows[P sample](s *interpolation[P], rows *middle) {
 	for y := range s.height + 7 {
 		src, dst := s.src[y*s.stride:], rows[y*128:][:s.width]
 		for x := range dst {
-			dst[x] = int16((apply(s.across, src[x:], 1) + round) >> shift)
+			dst[x] = int16((apply(&s.across.taps, src[x:], 1) + round) >> shift)
 		}
 	}
 }
@@ -104,23 +123,23 @@ func interpolate[P sample](dst []P, stride int, s *interpolation[P], rows *middl
 		shift := 6 + extra
 		for y := range s.height {
 			for x := range s.width {
-				dst[y*stride+x] = limit[P]((apply(s.down, rows[y*128+x:], 128)+1<<shift>>1)>>shift, s.most)
+				dst[y*stride+x] = limit[P]((apply(&s.down.taps, rows[y*128+x:], 128)+1<<shift>>1)>>shift, s.most)
 			}
 		}
 		return
 	}
-	taps, step, round := s.down, s.stride, int32(32)
+	f, step, round := s.down, s.stride, int32(32)
 	if s.across != nil {
-		taps, step, round = s.across, 1, 32+1<<(6-extra)>>1
+		f, step, round = s.across, 1, 32+1<<(6-extra)>>1
 	}
 	for y := range s.height {
 		src, row := s.src[y*s.stride:], dst[y*stride:][:s.width]
-		if taps == nil {
+		if f == nil {
 			copy(row, src)
 			continue
 		}
 		for x := range row {
-			row[x] = limit[P]((apply(taps, src[x:], step)+round)>>6, s.most)
+			row[x] = limit[P]((apply(&f.taps, src[x:], step)+round)>>6, s.most)
 		}
 	}
 }
@@ -137,27 +156,27 @@ func prepare[P sample](dst []int16, s *interpolation[P], rows *middle) {
 		filterRows(s, rows)
 		for y := range s.height {
 			for x := range s.width {
-				dst[y*s.width+x] = int16((apply(s.down, rows[y*128+x:], 128)+32)>>6 - bias)
+				dst[y*s.width+x] = int16((apply(&s.down.taps, rows[y*128+x:], 128)+32)>>6 - bias)
 			}
 		}
 		return
 	}
-	taps, step := s.down, s.stride
+	f, step := s.down, s.stride
 	if s.across != nil {
-		taps, step = s.across, 1
+		f, step = s.across, 1
 	}
 	shift := 6 - extra
 	round := int32(1)<<shift>>1 - bias<<shift
 	for y := range s.height {
 		src, row := s.src[y*s.stride:], dst[y*s.width:][:s.width]
-		if taps == nil {
+		if f == nil {
 			for x, v := range src[:s.width] {
 				row[x] = int16(int32(v)<<extra - bias)
 			}
 			continue
 		}
 		for x := range row {
-			row[x] = int16((apply(taps, src[x:], step) + round) >> shift)
+			row[x] = int16((apply(&f.taps, src[x:], step) + round) >> shift)
 		}
 	}
 }
@@ -199,16 +218,17 @@ type scaledBlock[P sample] struct {
 }
 
 // wholeTaps is the filter for a position on a sample.
-var wholeTaps = [8]int8{3: 64}
+var wholeTaps = stepFilter{taps: [8]int8{3: 64}}
 
 // scale makes the samples of a block from a reference with a different size.
 //
 // Parameters:
 //   - s: the block.
 //   - to: receives the samples.
-func (p *samplePainter[P]) scale(s *scaledBlock[P], to target[P]) {
+//   - prepared: receives the values for a mix of two predictions. If it is nil, the function writes samples.
+func (p *samplePainter[P]) scale(s *scaledBlock[P], to target[P], prepared []int16) {
 	extra, bias := middleBits(s.most), middleBias(s.most)
-	taps := func(kind uint8, size, position int) *[8]int8 {
+	taps := func(kind uint8, size, position int) *stepFilter {
 		if position = position & 0x3ff >> 6; position != 0 {
 			return tapsFor(kind, size, position)
 		}
@@ -223,7 +243,7 @@ func (p *samplePainter[P]) scale(s *scaledBlock[P], to target[P]) {
 		position := s.x + x*s.stepX
 		across := taps(s.across, s.width, position)
 		for y := range rows {
-			values[y*s.width+x] = int16((apply(across, s.src[y*s.stride+position>>10:], 1) + 1<<shift>>1) >> shift)
+			values[y*s.width+x] = int16((apply(&across.taps, s.src[y*s.stride+position>>10:], 1) + 1<<shift>>1) >> shift)
 		}
 	}
 	for y := range s.height {
@@ -231,9 +251,9 @@ func (p *samplePainter[P]) scale(s *scaledBlock[P], to target[P]) {
 		down := taps(s.down, s.height, position)
 		from := position >> 10 * s.width
 		for x := range s.width {
-			sum := apply(down, values[from+x:], s.width)
-			if to.prepared != nil {
-				to.prepared[y*s.width+x] = int16((sum+32)>>6 - bias)
+			sum := apply(&down.taps, values[from+x:], s.width)
+			if prepared != nil {
+				prepared[y*s.width+x] = int16((sum+32)>>6 - bias)
 			} else {
 				to.pix[y*to.stride+x] = limit[P]((sum+1<<(5+extra))>>(6+extra), s.most)
 			}
@@ -274,15 +294,15 @@ func warpRows[P sample](b *warpBlock[P], rows *[15 * 8]int16) {
 // Parameters:
 //   - b: the block.
 //   - to: receives the samples. The rows of prepared values have the distance stride.
-func (p *samplePainter[P]) warp8(b *warpBlock[P], to target[P]) {
+func (p *samplePainter[P]) warp8(b *warpBlock[P], to target[P], prepared []int16) {
 	warpRows(b, &p.warped)
 	extra, bias := middleBits(b.most), middleBias(b.most)
 	for y := range 8 {
 		position := b.y + int32(y)*int32(b.shear[3])
 		for x := range 8 {
 			sum := apply(&warpTaps[64+(position+512)>>10], p.warped[y*8+x:], 8)
-			if to.prepared != nil {
-				to.prepared[y*to.stride+x] = int16((sum+64)>>7 - bias)
+			if prepared != nil {
+				prepared[y*to.stride+x] = int16((sum+64)>>7 - bias)
 			} else {
 				to.pix[y*to.stride+x] = limit[P]((sum+1<<(6+extra))>>(7+extra), b.most)
 			}

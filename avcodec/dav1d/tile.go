@@ -111,6 +111,8 @@ type tileReader struct {
 	directionalIndex []int8             // The indexes of the directional filters in the current superblock.
 
 	tokens       tokenList
+	squareTokens squareTokens
+	signedTokens signedTokens
 	kinds        [32 * 32]uint8      // The types of the transforms for luma in an area of 128x128 samples.
 	colors       [2][32][3][8]uint16 // The palettes above and at the left.
 	cornerFilter uint8               // The filter of the last block with one reference.

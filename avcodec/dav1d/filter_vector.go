@@ -101,7 +101,7 @@ func extendAVX2[P sample](dst []int16, src []P) {
 //
 // Parameters: refer to filterAlong.
 func filterAlongAVX2[P sample](b *directionalBlock[P]) {
-	var list [12]alongTap
+	var list [6]alongTap
 	taps := b.alongTaps(&list)
 	round := vec.BroadcastInt16x16(8)
 	for y := 0; y < b.height; y += 2 {
@@ -112,15 +112,20 @@ func filterAlongAVX2[P sample](b *directionalBlock[P]) {
 		var sum vec.Int16x16
 		for i := range taps {
 			t := &taps[i]
-			upper, lower := b.src[at+t.step:], b.src[at+t.step+b.sourceStride:]
-			other := vec.Int16x16{}.SetLo(vec.LoadInt16x8(upper)).SetHi(vec.LoadInt16x8(lower))
-			low, high = low.Min(other.ToBits()), high.Max(other)
-			difference := other.Sub(v)
-			size := difference.Abs().ToBits()
-			// The multiplication replaces a shift to the right, which is slow if the number of bits is not constant.
-			reduction := size.AddSaturated(size).MulHigh(vec.BroadcastUint16x16(1 << (15 - t.shift)))
-			size = size.Min(vec.BroadcastUint16x16(uint16(t.strength)).SubSaturated(reduction))
-			sum = sum.Add(size.BitsToInt16().MulSign(difference).Mul(vec.BroadcastInt16x16(t.weight)))
+			shift, strength := vec.BroadcastUint16x16(1<<(15-t.shift)), vec.BroadcastUint16x16(uint16(t.strength))
+			var changes vec.Int16x16
+			for _, step := range [2]int{t.step, -t.step} {
+				from := at + step
+				upper, lower := b.src[from:], b.src[from+b.sourceStride:]
+				other := vec.Int16x16{}.SetLo(vec.LoadInt16x8(upper)).SetHi(vec.LoadInt16x8(lower))
+				low, high = low.Min(other.ToBits()), high.Max(other)
+				difference := other.Sub(v)
+				size := difference.Abs().ToBits()
+				// The multiplication replaces a shift to the right, which is slow if the number of bits is not constant.
+				size = size.Min(strength.SubSaturated(size.AddSaturated(size).MulHigh(shift)))
+				changes = changes.Add(size.BitsToInt16().MulSign(difference))
+			}
+			sum = sum.Add(changes.Mul(vec.BroadcastInt16x16(t.weight)))
 		}
 		sum = sum.Add(sum.ShiftAllRight(15)).Add(round).ShiftAllRight(4)
 		storeTwoRows(b.dst[y*b.stride:], b.stride, v.Add(sum).Max(low.BitsToInt16()).Min(high), b.width)

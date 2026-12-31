@@ -176,7 +176,7 @@ func (s *wordSlots) transform(p *transformPass, values int) {
 		s.sineFour()
 		return
 	}
-	for i := range p.stages {
+	for i := s.cosine(p); i < len(p.stages); i++ {
 		s.rotate(p.stages[i].rotations)
 		s.addAndSubtract(p.stages[i].butterflies)
 	}
@@ -318,6 +318,9 @@ func (m *wordMemory) flip(p *transformPass, start, step, width int, shift uint8)
 //   - height: the number of rows.
 //   - most: the largest value of a sample.
 func addSlots[P sample](dst []P, stride int, s *wordSlots, p *transformPass, width, height int, most int32) {
+	if isByte[P]() && s.addBytes(sameMemory[uint8](dst), stride, p, width, height) {
+		return
+	}
 	one, largest := vec.BroadcastInt16x16(1), vec.BroadcastInt16x16(int16(most))
 	for y := range height {
 		row := dst[y*stride:][:width]

@@ -217,14 +217,13 @@ func (t *tileReader) readTokens(coefficients []int32, size, kind uint8, last, co
 	first := 1 + number(last > 2*ends) + number(last > 4*ends)
 	token := r.symbol(m.lastTokens[context][first][:], 2) + 1
 	if transformClasses[kind] == classSquare {
-		offsets := &tokenOffsets[0]
-		if size >= size4x8 {
-			offsets = &tokenOffsets[1+size&1]
-		}
 		stride := 4 << log2Height
 		levels := t.tokens[:stride*(4<<log2Width+2)]
 		clear(levels)
-		return readSquare(r, coefficients, levels, scanOrders[size][:last+1], offsets, log2Height+2, &m.tokens[context], large, token)
+		s := &t.squareTokens
+		s.reader, s.coefficients, s.levels, s.steps = r, coefficients, levels, squareSteps[size][:last+1]
+		s.small, s.large, s.stride, s.next = &m.tokens[context], large, stride, 0
+		return s.read(token)
 	}
 	shift, vertical := log2Height+2, uint(0)
 	if transformClasses[kind] == classVertical {
@@ -234,71 +233,98 @@ func (t *tileReader) readTokens(coefficients []int32, size, kind uint8, last, co
 	return readLines(r, coefficients, &t.tokens, last, shift, vertical, &m.lineTokens[context], large, token)
 }
 
-// readSquare is the version of readTokens for the class [classSquare].
+// squareStep describes one coefficient of a transform of [classSquare] in the order of the bitstream. The assembly code uses the order
+// of the fields.
+type squareStep struct {
+	position uint16
+	context  uint8 // The part of the context for a token that comes from the position.
+	large    uint8 // The part of the context for a large token that comes from the position.
+}
+
+// squareSteps gives the coefficients for each size of a transform.
+var squareSteps = func() (steps [transformSizes][]squareStep) {
+	for size, order := range scanOrders {
+		offsets := &tokenOffsets[0]
+		if size >= size4x8 {
+			offsets = &tokenOffsets[1+size&1]
+		}
+		height := min(4*int(transformDimensions[size].height), 32)
+		steps[size] = make([]squareStep, len(order))
+		for i, position := range order {
+			x, y := int(position)/height, int(position)%height
+			s := squareStep{position: position, context: offsets[min(y, 4)][min(x, 4)], large: 7}
+			if x|y > 1 {
+				s.large = 14
+			}
+			steps[size][i] = s
+		}
+	}
+	return steps
+}()
+
+// squareTokens reads the tokens of a transform of [classSquare]. The assembly code uses the order of the fields.
+type squareTokens struct {
+	reader       *symbolReader
+	index        int          // The index in steps of the subsequent coefficient.
+	next         int          // The position of the last coefficient that is not zero.
+	stride       int          // The length of a column.
+	coefficients []int32      // Receives the tokens.
+	levels       []uint8      // Memory for the tokens. It contains zeros. It has two columns more than the transform.
+	steps        []squareStep // The coefficients, up to the last one that is not zero.
+	small        *[tokenContexts][4]uint16
+	large        *[21][4]uint16
+}
+
+// read reads all tokens. Refer to readTokens for the results.
 //
 // Parameters:
-//   - r: the reader.
-//   - coefficients: receives the tokens.
-//   - levels: memory for the tokens. It contains zeros.
-//   - scan: the positions of the coefficients, up to the last one.
-//   - offsets: the part of the context that comes from the position.
-//   - shift: the logarithm of the length of a column.
-//   - small, large: the probabilities.
 //   - token: the last token, with a maximum of 3.
-func readSquare(r *symbolReader, coefficients []int32, levels []uint8, scan []uint16, offsets *[5][5]uint8, shift uint,
-	small *[tokenContexts][4]uint16, large *[21][4]uint16, token int) (next, mean int) {
-	stride := 1 << shift
-	mask := stride - 1
-	position := int(scan[len(scan)-1])
+func (s *squareTokens) read(token int) (next, mean int) {
+	last := s.steps[len(s.steps)-1]
+	s.put(int(last.position), int(last.large), token)
+	for s.index = len(s.steps) - 2; s.index > 0; s.index-- {
+		if s.readFast(); s.index == 0 {
+			break
+		}
+		step := s.steps[s.index]
+		position := int(step.position)
+		around := s.levels[position : position+2*s.stride+1]
+		sum := s.near(position) + int(around[2]) + int(around[2*s.stride])
+		context := int(step.context) + min((sum+64)>>7, 4)
+		if token := s.reader.symbol(s.small[context][:], 3); token > 0 {
+			s.put(position, int(step.large)+magnitudeContext(s.near(position)&63), token)
+		}
+	}
+	if mean = s.reader.symbol(s.small[0][:], 3); mean == 3 {
+		mean = s.reader.largeToken(&s.large[magnitudeContext(s.near(0)&63)])
+	}
+	return s.next, mean
+}
+
+// near returns the sum of the levels of the three nearest coefficients.
+//
+// Parameters:
+//   - position: the position of the coefficient.
+func (s *squareTokens) near(position int) int {
+	around := s.levels[position : position+s.stride+2]
+	return int(around[1]) + int(around[s.stride]) + int(around[s.stride+1])
+}
+
+// put keeps a token that is not zero. It reads the other part of a large token.
+//
+// Parameters:
+//   - position: the position of the coefficient.
+//   - context: the context for a large token.
+//   - token: the token, with a maximum of 3.
+func (s *squareTokens) put(position, context, token int) {
 	level := token * tokenUnit
 	if token == 3 {
-		context := 7
-		if position>>shift|position&mask > 1 {
-			context = 14
-		}
-		token = r.largeToken(&large[context])
+		token = s.reader.largeToken(&s.large[context])
 		level = token + largeToken
 	}
-	coefficients[position] = int32(token << 11)
-	levels[position] = uint8(level)
-	next = position
-	for i := len(scan) - 2; i > 0; i-- {
-		position := int(scan[i])
-		x, y := position>>shift, position&mask
-		around := levels[position : position+2*stride+1]
-		near := int(around[1]) + int(around[stride]) + int(around[stride+1])
-		sum := near + int(around[2]) + int(around[2*stride])
-		context := int(offsets[min(y, 4)][min(x, 4)])
-		if sum > 512 {
-			context += 4
-		} else {
-			context += (sum + 64) >> 7
-		}
-		token := r.symbol(small[context][:], 3)
-		if token == 0 {
-			continue
-		}
-		level := token * tokenUnit
-		if token == 3 {
-			context := magnitudeContext(near & 63)
-			if x|y > 1 {
-				context += 14
-			} else {
-				context += 7
-			}
-			token = r.largeToken(&large[context])
-			level = token + largeToken
-		}
-		around[0] = uint8(level)
-		coefficients[position] = int32(token<<11 | next)
-		next = position
-	}
-	mean = r.symbol(small[0][:], 3)
-	if mean == 3 {
-		near := int(levels[1]) + int(levels[stride]) + int(levels[stride+1])
-		mean = r.largeToken(&large[magnitudeContext(near&63)])
-	}
-	return next, mean
+	s.levels[position] = uint8(level)
+	s.coefficients[position] = int32(token<<11 | s.next)
+	s.next = position
 }
 
 // lineStride is the distance between two lines in the list of tokens, for the classes other than [classSquare].
@@ -430,44 +456,75 @@ func (t *tileReader) readCoefficients(size uint8, plane int, above, left []uint8
 //   - mean: the token of the mean coefficient.
 //   - context: the context for the sign of the mean coefficient.
 func (t *tileReader) scale(coefficients []int32, size uint8, plane int, kind uint8, next, mean, context int) uint8 {
-	r := &t.symbols
 	quantizers := &t.quantizers[t.block.segment][plane]
-	var weights []uint8
+	s := &t.signedTokens
+	s.reader, s.coefficients, s.next, s.sum, s.weights = &t.symbols, coefficients, next, 0, nil
 	if kind < identityIdentity {
-		weights = t.matrices[size][plane]
+		s.weights = t.matrices[size][plane]
 	}
-	shift := uint(max(int(transformDimensions[size].context), 2) - 2)
-	most := uint32(1)<<uint(t.sequence.depth+7) - 1
+	s.shift = uint32(max(int(transformDimensions[size].context), 2) - 2)
+	s.most = uint32(1)<<uint(t.sequence.depth+7) - 1
 
-	// product returns the coefficient for a token.
-	product := func(token, quantizer uint32, position int, isNegative bool) (uint32, int32) {
-		if weights != nil {
-			quantizer = (quantizer*uint32(weights[position]) + 16) >> 5
-		}
-		if token == longToken {
-			token = (r.golomb() + longToken) & 0xfffff
-		}
-		v := int32(min(quantizer*token&0xffffff>>shift, most+uint32(number(isNegative))))
-		if isNegative {
-			v = -v
-		}
-		return token, v
-	}
-	sum, state := uint32(0), uint8(1<<6)
+	state := uint8(1 << 6)
 	if mean != 0 {
-		isNegative := r.adaptiveBit(&t.model.modes.meanSigns[number(plane > 0)][context])
+		isNegative := t.symbols.adaptiveBit(&t.model.modes.meanSigns[number(plane > 0)][context])
 		if state = 2 << 6; isNegative {
 			state = 0
 		}
-		sum, coefficients[0] = product(uint32(mean), uint32(quantizers[0]), 0, isNegative)
+		s.quantizer = uint32(quantizers[0])
+		s.put(0, uint32(mean), isNegative)
 	}
-	for next != 0 {
-		packed := uint32(coefficients[next])
-		isNegative := r.evenBit()
-		token, v := product(packed>>11, uint32(quantizers[1]), next, isNegative)
-		coefficients[next] = v
-		sum += token
-		next = int(packed & 0x7ff)
+	s.quantizer = uint32(quantizers[1])
+	s.read()
+	return uint8(min(s.sum, 63)) | state
+}
+
+// signedTokens reads the signs of the tokens and multiplies the tokens by the quantizer. The assembly code uses the order of the
+// fields.
+type signedTokens struct {
+	reader       *symbolReader
+	coefficients []int32 // The tokens. Refer to readTokens.
+	next         int     // The position of the subsequent token, or zero.
+	quantizer    uint32
+	shift        uint32
+	most         uint32  // The largest positive result.
+	sum          uint32  // The sum of the tokens.
+	weights      []uint8 // The factors for the quantizer, or nil. A factor of 32 has no effect.
+}
+
+// read calculates all coefficients in the chain that starts at the field next.
+func (s *signedTokens) read() {
+	for s.next != 0 {
+		if s.weights == nil {
+			if s.readFast(); s.next == 0 {
+				return
+			}
+		}
+		position := s.next
+		packed := uint32(s.coefficients[position])
+		s.next = int(packed & 0x7ff)
+		s.put(position, packed>>11, s.reader.evenBit())
 	}
-	return uint8(min(sum, 63)) | state
+}
+
+// put reads the additional bits of a long token, and writes the coefficient.
+//
+// Parameters:
+//   - position: the position of the coefficient.
+//   - token: the token.
+//   - isNegative: the sign.
+func (s *signedTokens) put(position int, token uint32, isNegative bool) {
+	quantizer := s.quantizer
+	if s.weights != nil {
+		quantizer = (quantizer*uint32(s.weights[position]) + 16) >> 5
+	}
+	if token == longToken {
+		token = (s.reader.golomb() + longToken) & 0xfffff
+	}
+	v := int32(min(quantizer*token&0xffffff>>s.shift, s.most+uint32(number(isNegative))))
+	if isNegative {
+		v = -v
+	}
+	s.coefficients[position] = v
+	s.sum += token
 }

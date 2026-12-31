@@ -27,6 +27,18 @@ func sameMemory[Q uint8 | uint16 | int16, P sample](list []P) []Q {
 	return unsafe.Slice((*Q)(unsafe.Pointer(unsafe.SliceData(list))), len(list))
 }
 
+// with makes the filter with other numbers for the result: (sum + round) >> shift. The function writes the filter in its final
+// position, because the processor is slow when it copies a structure immediately after the writes to its fields.
+//
+// Parameters:
+//   - round, shift: the numbers.
+//   - to: receives the filter.
+func (f *stepFilter) with(round int32, shift uint, to *mocomp.Filter) *mocomp.Filter {
+	*to = f.steps
+	to.Round, to.Shift = round, shift
+	return to
+}
+
 // filterSource applies the first filter to a block.
 //
 // Parameters:
@@ -51,18 +63,16 @@ func interpolateInSteps[P sample](dst []P, stride int, s *interpolation[P], rows
 		interpolate(dst, stride, s, rows)
 		return
 	}
+	var f mocomp.Filter
 	extra := middleBits(s.most)
 	switch {
 	case s.down == nil:
-		f := mocomp.NewFilter(s.across, 32+1<<(6-extra)>>1, 6)
-		filterSource(rows[:], 128, s, 1, s.height, &f)
+		filterSource(rows[:], 128, s, 1, s.height, s.across.with(32+1<<(6-extra)>>1, 6, &f))
 	case s.across == nil:
-		f := mocomp.NewFilter(s.down, 32, 6)
-		filterSource(rows[:], 128, s, s.stride, s.height, &f)
+		filterSource(rows[:], 128, s, s.stride, s.height, s.down.with(32, 6, &f))
 	default:
-		across, down := mocomp.NewFilter(s.across, 1<<(6-extra)>>1, 6-extra), mocomp.NewFilter(s.down, 32<<extra, 6+extra)
-		filterSource(rows[:], 128, s, 1, s.height+7, &across)
-		bestFilterWords(rows[:], 128, rows[:], 128, 128, s.width, s.height, &down)
+		filterSource(rows[:], 128, s, 1, s.height+7, s.across.with(1<<(6-extra)>>1, 6-extra, &f))
+		bestFilterWords(rows[:], 128, rows[:], 128, 128, s.width, s.height, s.down.with(32<<extra, 6+extra, &f))
 	}
 	bestStoreRows(dst, stride, rows[:], 128, s.width, s.height, s.most)
 	endVectors()
@@ -76,20 +86,18 @@ func prepareInSteps[P sample](dst []int16, s *interpolation[P], rows *middle) {
 		prepare(dst, s, rows)
 		return
 	}
+	var f mocomp.Filter
 	extra, bias := middleBits(s.most), middleBias(s.most)
 	shift := 6 - extra
 	round := int32(1)<<shift>>1 - bias<<shift
 	switch {
 	case s.across != nil && s.down != nil:
-		across, down := mocomp.NewFilter(s.across, 1<<shift>>1, shift), mocomp.NewFilter(s.down, 32-bias<<6, 6)
-		filterSource(rows[:], 128, s, 1, s.height+7, &across)
-		bestFilterWords(dst, s.width, rows[:], 128, 128, s.width, s.height, &down)
+		filterSource(rows[:], 128, s, 1, s.height+7, s.across.with(1<<shift>>1, shift, &f))
+		bestFilterWords(dst, s.width, rows[:], 128, 128, s.width, s.height, s.down.with(32-bias<<6, 6, &f))
 	case s.across != nil:
-		f := mocomp.NewFilter(s.across, round, shift)
-		filterSource(dst, s.width, s, 1, s.height, &f)
+		filterSource(dst, s.width, s, 1, s.height, s.across.with(round, shift, &f))
 	case s.down != nil:
-		f := mocomp.NewFilter(s.down, round, shift)
-		filterSource(dst, s.width, s, s.stride, s.height, &f)
+		filterSource(dst, s.width, s, s.stride, s.height, s.down.with(round, shift, &f))
 	default:
 		prepareWhole(dst, s, rows)
 	}
