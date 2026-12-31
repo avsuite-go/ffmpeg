@@ -13,8 +13,8 @@ These tables show the most important formats. The commands `ffmpeg -formats`, `f
 | Common | MPEG-1, MPEG-2, MPEG-4 (DivX and Xvid), H.263, H.261, Motion JPEG | Yes | Yes |
 | | WMV 7 and 8, Flash, RealVideo 1 and 2 | Yes | Yes |
 | | WMV 9 (VC-1), RealVideo 3, 4 and 6, VP8, VP6, VP3, Theora | Yes | No |
-| Editing | ProRes, DNxHD, DNxHR | Yes | Yes |
-| | DV, Canopus HQ, CineForm, Apple Intermediate Codec, VC-2 | Yes | No |
+| Editing | ProRes, DNxHD, DNxHR, CineForm | Yes | Yes |
+| | DV, Canopus HQ, Apple Intermediate Codec, VC-2 | Yes | No |
 | | SpeedHQ | Yes | Yes |
 | Open | Dirac, Snow | Yes | No |
 | Television in China | AVS | Yes | No |
@@ -43,7 +43,7 @@ The program also reads the sound of many games, telephones, dictation machines a
 
 ## Pictures
 
-The program reads JPEG, JPEG 2000, PNG, GIF, BMP, TIFF, WebP, OpenEXR, DPX, HDR, DDS, FITS, Photoshop (PSD), Amiga (IFF) and DNG pictures. It reads one picture or a numbered sequence. It writes JPEG, PNG and GIF pictures, and animations in PNG and GIF files.
+The program reads JPEG, JPEG 2000, PNG, GIF, BMP, TIFF, WebP, OpenEXR, DPX, HDR, DDS, FITS, Photoshop (PSD), Amiga (IFF) and DNG pictures. It reads one picture or a numbered sequence. It writes JPEG, JPEG 2000, PNG, GIF and TIFF pictures, and animations in PNG and GIF files.
 
 To change pictures, use [PictureMagic](https://github.com/avsuite-go/picturemagic).
 

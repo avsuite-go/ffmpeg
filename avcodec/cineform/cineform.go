@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/cfhd.c in FFmpeg 9.1.
 
-// Package cineform has the decoder for GoPro CineForm HD.
+// Package cineform has the decoder and the encoder for GoPro CineForm HD.
 package cineform
 
 import (

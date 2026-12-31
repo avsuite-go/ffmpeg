@@ -137,14 +137,22 @@ func makeSignContexts() (table [256]signContext) {
 	return table
 }
 
+// blockFlags has the flags of the coefficients in a code block. The decoder and the encoder use it.
+type blockFlags struct {
+	flags    [mostFlags]uint32
+	width    int
+	height   int
+	isCausal bool // A stripe does not use the stripe below it.
+}
+
+// clear prepares the flags for a new block. All coefficients are zero.
+func (d *blockFlags) clear() { clear(d.flags[:(d.width+2)*((d.height+stripeRows-1)/stripeRows+2)]) }
+
 // A blockDecoder decodes code blocks. Bit 31 of a coefficient is the sign, and the other bits are the magnitude.
 type blockDecoder struct {
 	arithmeticDecoder
+	blockFlags
 	coefficients [blockSize]uint32
-	flags        [mostFlags]uint32
-	width        int
-	height       int
-	isCausal     bool // A stripe does not use the stripe below it.
 	fast         fastDecoder
 }
 
@@ -164,7 +172,7 @@ func (d *blockDecoder) decode(b *codeBlock, position uint8, planes, shift, first
 		return false
 	}
 	clear(d.coefficients[:d.width*d.height])
-	clear(d.flags[:(d.width+2)*((d.height+stripeRows-1)/stripeRows+2)])
+	d.clear()
 	d.data = b.data[:b.length]
 	d.resetStates()
 	d.start(0)
@@ -220,12 +228,20 @@ func (d *blockDecoder) decode(b *codeBlock, position uint8, planes, shift, first
 
 // decodeSign reads the sign of a coefficient that is not zero.
 //
-// Parameters:
-//   - at: the index of the flags.
-//   - row: the row in the stripe.
+// Parameters: refer to [blockFlags.signContext].
 //
 // The result is the value of signBit or zero.
 func (d *blockDecoder) decodeSign(at, row int) uint32 {
+	s := d.signContext(at, row)
+	return (d.arithmeticDecoder.decode(s.context) ^ uint32(s.flip)) << 31
+}
+
+// signContext returns the context for the sign of a coefficient.
+//
+// Parameters:
+//   - at: the index of the flags.
+//   - row: the row in the stripe.
+func (d *blockFlags) signContext(at, row int) signContext {
 	shift := 3 * uint(row)
 	f := d.flags[at] >> shift
 	index := f>>3&1 | f>>4&2 | f<<1&4 | f>>4&8
@@ -241,8 +257,7 @@ func (d *blockDecoder) decodeSign(at, row int) uint32 {
 	} else {
 		index |= f >> 22 & 1 << 7
 	}
-	s := signContexts[index&0xFF]
-	return (d.arithmeticDecoder.decode(s.context) ^ uint32(s.flip)) << 31
+	return signContexts[index&0xFF]
 }
 
 // decodeBit reads a bit with an arithmetic code.
@@ -257,7 +272,7 @@ func (d *blockDecoder) decodeBit(context uint8) uint32 { return d.arithmeticDeco
 //   - at: the index of the flags.
 //   - row: the row in the stripe.
 //   - sign: the sign, which is one for a negative value.
-func (d *blockDecoder) setUsed(at, row int, sign uint32) {
+func (d *blockFlags) setUsed(at, row int, sign uint32) {
 	shift, stride := 3*uint(row), d.width+2
 	d.flags[at-1] |= 1 << 5 << shift
 	d.flags[at] |= (flagUsed | sign*flagNegative) << shift
@@ -344,19 +359,28 @@ func (d *blockDecoder) refine(bit int, isRaw bool) {
 				if isRaw {
 					v = d.raw()
 				} else {
-					context := uint8(14)
-					if g&flagRefined != 0 {
-						context = 16
-					} else if g&aroundMask != 0 {
-						context = 15
-					}
-					v = d.decodeBit(context)
+					v = d.decodeBit(refinementContext(g))
 				}
 				c := &d.coefficients[(top+row)*d.width+x]
 				*c = (*c|one>>1)&^one | v<<bit
 			}
 			d.flags[at+x] = f | (f&usedMask&^(f>>visitedShift))<<16
 		}
+	}
+}
+
+// refinementContext returns the context for the next bit of a coefficient that is not zero.
+//
+// Parameters:
+//   - flags: the flags of the coefficient, as for the first row of a stripe.
+func refinementContext(flags uint32) uint8 {
+	switch {
+	case flags&flagRefined != 0:
+		return 16
+	case flags&aroundMask != 0:
+		return 15
+	default:
+		return 14
 	}
 }
 

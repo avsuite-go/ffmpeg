@@ -43,6 +43,7 @@ const (
 	markerHeaders      = 0xFF60 // The packet headers of all tiles.
 	markerTileHeaders  = 0xFF61 // The packet headers of one tile.
 	markerRegistration = 0xFF63
+	markerComment      = 0xFF64
 	markerTile         = 0xFF90
 	markerData         = 0xFF93
 	markerEnd          = 0xFFD9

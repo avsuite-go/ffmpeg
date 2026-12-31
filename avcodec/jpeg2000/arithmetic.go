@@ -33,6 +33,9 @@ const (
 	contexts       = 19
 )
 
+// initialStates has the states of the contexts at the start of a code block.
+var initialStates = [contexts]uint8{0: 2 * 4, contextUniform: 2 * 46, contextRun: 2 * 3}
+
 // These tables have one entry for each two states. The two states have a different more probable value.
 var (
 	intervals = [47]uint16{
@@ -79,7 +82,7 @@ type arithmeticDecoder struct {
 
 // resetStates gives all contexts their initial state.
 func (a *arithmeticDecoder) resetStates() {
-	a.states = [contexts]uint8{0: 2 * 4, contextUniform: 2 * 46, contextRun: 2 * 3}
+	a.states = initialStates
 }
 
 // peek returns a byte of the data. After the end of the data, all bits are one.

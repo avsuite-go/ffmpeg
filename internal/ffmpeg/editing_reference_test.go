@@ -36,10 +36,13 @@ var editingEncoders = map[string][]string{
 		"-c:v prores_ks -tag:v ap4h -pix_fmt yuv444p10", "-c:v dnxhd -dct int -profile:v dnxhr_444 -s 352x208 -pix_fmt yuv444p10",
 		"-c:v dnxhd -dct int -profile:v dnxhr_444 -s 352x208 -pix_fmt gbrp10", "-c:v dnxhd -dct int -s hd1080 -b:v 185M -flags +ildct -pix_fmt yuv422p10 -vf setfield=bff",
 		"-c:v dnxhd -dct int -s 1440x1080 -b:v 80M -flags +ildct -pix_fmt yuv422p -strict experimental",
-		"-c:v dnxhd -dct int -s hd720 -b:v 90M -pix_fmt yuv422p -mbd rd -qmax 8",
+		"-c:v dnxhd -dct int -s hd720 -b:v 90M -pix_fmt yuv422p -mbd rd -qmax 8", "-c:v cfhd -s 640x360 -pix_fmt gbrp12", "-c:v cfhd -s 640x360 -quality low",
 	},
-	"mkv nut avi": {"-c:v prores_ks", "-c:v dnxhd -dct int -profile:v dnxhr_hq -pix_fmt yuv422p"},
-	"dnxhd":       {"-dct int -s 960x720 -b:v 42M -pix_fmt yuv422p"},
+	"mkv nut avi": {
+		"-c:v prores_ks", "-c:v dnxhd -dct int -profile:v dnxhr_hq -pix_fmt yuv422p", "-c:v cfhd -s 352x200",
+		"-c:v cfhd -s 352x200 -quality high -pix_fmt gbrap12 -threads 3",
+	},
+	"dnxhd": {"-dct int -s 960x720 -b:v 42M -pix_fmt yuv422p"},
 }
 
 // TestEditingEncodersAgainstFFmpeg compares the files from the encoders for video editing.

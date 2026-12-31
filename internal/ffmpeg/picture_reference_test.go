@@ -13,6 +13,7 @@
 package ffmpeg
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -35,9 +36,18 @@ var pictureEncoders = map[string][]string{
 		"-lavfi sws_flags=accurate_rnd+bitexact;split[a][b];[a]palettegen[p];[b][p]paletteuse",
 		"-lavfi sws_flags=accurate_rnd+bitexact;split[a][b];[a]palettegen=stats_mode=single[p];[b][p]paletteuse=new=1",
 	},
-	"avi": {"-c:v png", "-c:v gif"},
-	"mov": {"-c:v png", "-c:v png -pix_fmt gray"},
-	"mkv": {"-c:v png -pix_fmt pal8"},
+	"tif": {
+		"", "-compression_algo raw", "-compression_algo lzw -pix_fmt rgb48", "-compression_algo deflate -pix_fmt rgba", "-pix_fmt pal8", "-pix_fmt gray",
+		"-pix_fmt gray16 -dpi 300", "-pix_fmt ya8", "-pix_fmt monob", "-pix_fmt yuv420p -aspect 4:3", "-pix_fmt yuv411p -compression_algo lzw",
+		"-pix_fmt yuv422p -chroma_sample_location topleft",
+	},
+	"jp2 j2k": {
+		"", "-pred 1", "-q:v 5", "-pix_fmt pal8", "-pix_fmt gray16 -pred dwt53", "-pix_fmt rgba64 -q:v 2", "-pix_fmt yuv420p -layer_rates 40,10 -prog rpcl",
+		"-format j2k -pix_fmt yuv422p10 -sop 1 -eph 1", "-pix_fmt yuv444p -tile_width 100 -tile_height 90 -pred 1",
+	},
+	"avi": {"-c:v png", "-c:v gif", "-c:v jpeg2000 -format j2k", "-c:v tiff"},
+	"mov": {"-c:v png", "-c:v png -pix_fmt gray", "-c:v jpeg2000 -q:v 3", "-c:v tiff -threads 3", "-c:v tiff -pix_fmt gray"},
+	"mkv": {"-c:v png -pix_fmt pal8", "-c:v tiff -pix_fmt yuv420p", "-c:v jpeg2000 -threads 3"},
 	"nut": {"-c:v png -pix_fmt rgba", "-c:v png -threads 3"},
 }
 
@@ -47,7 +57,7 @@ func TestPictureEncodersAgainstFFmpeg(t *testing.T) {
 	for extensions, list := range pictureEncoders {
 		for _, extension := range strings.Fields(extensions) {
 			for _, options := range list {
-				if extension == "png" {
+				if slices.Contains([]string{"png", "tif", "jp2", "j2k"}, extension) {
 					options += " -update 1 -frames:v 1"
 				}
 				out := "out." + extension
