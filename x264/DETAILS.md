@@ -59,11 +59,11 @@ The predictions along a direction first calculate the mean values of all neighbo
 
 The table shows the time in seconds to encode 60 frames of 640x360 pixels with one thread, on a 2.3 GHz Intel Xeon. The values for `veryfast` and `medium` are the median of three runs. The values for `slower` are from one run.
 
-| Preset | x264 with assembly code | x264 without assembly code | Port, vector code | Port, plain Go |
+| Preset | x264 with assembly code | x264 without assembly code | Port, vector code and assembly | Port, plain Go |
 | --- | ---: | ---: | ---: | ---: |
-| `veryfast` | 0.25 | 1.03 | 0.94 | 1.90 |
-| `medium` | 0.80 | 3.45 | 2.87 | 5.86 |
-| `slower` | 2.89 | 11.2 | 9.44 | 21.8 |
+| `veryfast` | 0.35 | 1.46 | 0.83 | 2.54 |
+| `medium` | 0.90 | 4.50 | 2.11 | 6.53 |
+| `slower` | 3.73 | 15.2 | 9.21 | 33.5 |
 
 ## Comparison with the C version
 

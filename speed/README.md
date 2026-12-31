@@ -18,8 +18,8 @@ This is the mean speed of the port in each group, compared with the original.
 | Work | One core | Four cores | Graphics card |
 | --- | --- | --- | --- |
 | Read video | 🟠 1.6× slower | 🟠 1.5× slower | – |
-| Write video | 🔴 2.4× slower | 🔴 2.5× slower | – |
-| Change video | 🟠 1.7× slower | 🔴 2.2× slower | – |
+| Write video | 🔴 2.0× slower | 🔴 2.1× slower | – |
+| Change video | 🟠 1.6× slower | 🔴 2.0× slower | – |
 | Sound | 🟠 1.6× slower | 🟠 1.6× slower | – |
 | Pictures | 🟢 1.3× faster | 🟢 1.5× faster | – |
 | NVIDIA interface | – | – | ⚪ same |
@@ -44,8 +44,8 @@ Each program can use only one processor core. Measured on 2026-12-27 to 2026-12-
 
 | Work | FFmpeg, frames/s | Go, frames/s | Speed of the port | FFmpeg, CPU time | Go, CPU time | CPU time of the port |
 | --- | ---: | ---: | --- | ---: | ---: | --- |
-| H.264 (`libx264`, preset `medium`) | 8.8 | 2.4 | 🔴 3.7× slower | 5.45 s | 19.99 s | 🔴 3.7× more |
-| H.264 (`libx264`, preset `veryfast`) | 25 | 6.6 | 🔴 3.8× slower | 4.85 s | 18.22 s | 🔴 3.8× more |
+| H.264 (`libx264`, preset `medium`) | 6.4 | 2.4 | 🔴 2.6× slower | 7.43 s | 19.73 s | 🔴 2.7× more |
+| H.264 (`libx264`, preset `veryfast`) | 19 | 7.9 | 🔴 2.4× slower | 6.40 s | 15.26 s | 🔴 2.4× more |
 | MPEG-4 | 67 | 35 | 🟠 1.9× slower | 1.79 s | 3.38 s | 🟠 1.9× more |
 | MPEG-2 | 74 | 40 | 🟠 1.8× slower | 1.63 s | 2.98 s | 🟠 1.8× more |
 | Motion JPEG | 113 | 73 | 🟠 1.5× slower | 1.07 s | 1.64 s | 🟠 1.5× more |
@@ -58,7 +58,7 @@ Each program can use only one processor core. Measured on 2026-12-27 to 2026-12-
 | Change to RGB | 669 | 376 | 🟠 1.8× slower | 0.36 s | 0.64 s | 🟠 1.8× more |
 | Blur (`gblur`) | 194 | 110 | 🟠 1.8× slower | 0.62 s | 1.09 s | 🟠 1.8× more |
 | Deinterlace (`yadif`) | 256 | 194 | 🟠 1.3× slower | 0.47 s | 0.62 s | 🟠 1.3× more |
-| Full job: H.264 to smaller H.264 | 38 | 13 | 🔴 3.0× slower | 6.28 s | 18.70 s | 🔴 3.0× more |
+| Full job: H.264 to smaller H.264 | 29 | 14 | 🔴 2.1× slower | 8.13 s | 16.83 s | 🔴 2.1× more |
 
 ### Sound
 
@@ -106,8 +106,8 @@ Each program can use all four processor cores. Measured on 2026-12-27 to 2026-12
 
 | Work | FFmpeg, frames/s | Go, frames/s | Speed of the port | FFmpeg, CPU time | Go, CPU time | CPU time of the port |
 | --- | ---: | ---: | --- | ---: | ---: | --- |
-| H.264 (`libx264`, preset `medium`) | 26 | 7.5 | 🔴 3.4× slower | 5.27 s | 19.24 s | 🔴 3.6× more |
-| H.264 (`libx264`, preset `veryfast`) | 87 | 25 | 🔴 3.4× slower | 4.77 s | 17.86 s | 🔴 3.7× more |
+| H.264 (`libx264`, preset `medium`) | 19 | 8.8 | 🔴 2.1× slower | 7.68 s | 17.32 s | 🔴 2.3× more |
+| H.264 (`libx264`, preset `veryfast`) | 62 | 30 | 🔴 2.1× slower | 6.72 s | 14.89 s | 🔴 2.2× more |
 | MPEG-4 | 171 | 90 | 🟠 1.9× slower | 1.79 s | 3.42 s | 🟠 1.9× more |
 | MPEG-2 | 178 | 97 | 🟠 1.8× slower | 1.67 s | 3.05 s | 🟠 1.8× more |
 | Motion JPEG | 369 | 147 | 🔴 2.5× slower | 1.11 s | 1.75 s | 🟠 1.6× more |
@@ -120,7 +120,7 @@ Each program can use all four processor cores. Measured on 2026-12-27 to 2026-12
 | Change to RGB | 1420 | 762 | 🟠 1.9× slower | 0.38 s | 0.67 s | 🟠 1.8× more |
 | Blur (`gblur`) | 179 | 112 | 🟠 1.6× slower | 1.00 s | 1.09 s | ⚪ same |
 | Deinterlace (`yadif`) | 625 | 194 | 🔴 3.2× slower | 0.49 s | 0.63 s | 🟠 1.3× more |
-| Full job: H.264 to smaller H.264 | 132 | 49 | 🔴 2.7× slower | 6.34 s | 18.91 s | 🔴 3.0× more |
+| Full job: H.264 to smaller H.264 | 95 | 52 | 🟠 1.8× slower | 8.96 s | 17.64 s | 🔴 2.0× more |
 
 ### Sound
 
