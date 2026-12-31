@@ -157,7 +157,7 @@ func (s *slice) decodeArithmetic(r *bitio.Reader, size int) error {
 	r.Align()
 	// FFmpeg reads pairs of bytes before it needs them. It finds an error after more than four additional bytes.
 	last := (size+7)>>3 - r.Position()>>3 + 4
-	if !a.open(r.Rest()) {
+	if !a.Open(r.Rest()) {
 		return invalid("start of the data")
 	}
 	table := 0
@@ -170,8 +170,8 @@ func (s *slice) decodeArithmetic(r *bitio.Reader, size int) error {
 		if err := s.decodeUnit(); err != nil {
 			return err
 		}
-		end := a.end()
-		if a.position()>>4*2+2 > last {
+		end := a.End()
+		if a.Position()>>4*2+2 > last {
 			return invalid("size of the data")
 		}
 		if s.advance() || end {

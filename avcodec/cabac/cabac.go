@@ -24,7 +24,7 @@ import (
 )
 
 // Decoder is the binary arithmetic decoder. It compares the highest nine bits of the value with the range. It keeps more bits
-// than it needs, thus it does not read the data for each symbol.
+// than it needs, thus it does not read the data for each symbol. The assembly code uses the order of the fields.
 type Decoder struct {
 	value uint64
 	spare int // The number of bits that the decoder does not use yet.
@@ -91,11 +91,12 @@ func InitialState(slope, offset, qp int) uint8 {
 	return uint8(state)
 }
 
-// Symbol reads one binary symbol.
+// symbolPlain reads one binary symbol.
 //
 // Parameters:
+//   - d: the decoder.
 //   - state: the state of the context.
-func (d *Decoder) Symbol(state *uint8) int {
+func symbolPlain(d *Decoder, state *uint8) int {
 	s := *state
 	low := uint32(lessProbableRange[(d.width&0xC0)<<1+uint32(s)&127])
 	width := d.width - low

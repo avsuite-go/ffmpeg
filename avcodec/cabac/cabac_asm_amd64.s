@@ -1,4 +1,4 @@
-// H.264: assembly code for arithmetic decoding
+// Assembly code for arithmetic decoding
 //
 // This file is part of ffmpeg-go.
 //
@@ -92,9 +92,9 @@ ready:                  \
 	CMOVQCC CX, R8      \
 	SBBL    CX, CX
 
-// func positionsBMI2(a *arithmetic, significant, last *uint8, offsets *uint8, length int, ends *uint8, to *uint8) int
+// func positionsBMI2(d *Decoder, significant, last *uint8, offsets *uint8, length int, ends *uint8, to *uint8) int
 TEXT ·positionsBMI2(SB), NOSPLIT, $0-64
-	MOVQ a+0(FP), DI
+	MOVQ d+0(FP), DI
 	MOVQ to+48(FP), SI
 	ENTER(entered)
 
@@ -134,9 +134,9 @@ end:
 	MOVQ SI, ret+56(FP)
 	RET
 
-// func levelsBMI2(a *arithmetic, contexts *uint8, tables *levelTables, count int, to *int32)
+// func levelsBMI2(d *Decoder, states *uint8, tables *LevelTables, count int, to *int32)
 TEXT ·levelsBMI2(SB), NOSPLIT, $0-40
-	MOVQ a+0(FP), DI
+	MOVQ d+0(FP), DI
 	MOVQ to+32(FP), SI
 	ENTER(entered)
 
@@ -146,7 +146,7 @@ entered:
 next:
 	MOVQ    tables+16(FP), CX
 	MOVBLZX (CX)(R11*1), R15
-	ADDQ    contexts+8(FP), R15
+	ADDQ    states+8(FP), R15
 	READ(first)
 
 first:
@@ -159,7 +159,7 @@ first:
 
 large:
 	MOVBLZX 8(CX)(R11*1), R15
-	ADDQ    contexts+8(FP), R15
+	ADDQ    states+8(FP), R15
 	MOVBLZX 24(CX)(R11*1), R11
 	MOVL    $2, R14
 
@@ -212,14 +212,37 @@ sign:
 	LEAVE
 	RET
 
-// func symbolAsm(a *arithmetic, context int) int
+// func flagsBMI2(d *Decoder, states *[9]uint8, contexts *[16]uint8, start, count int, list *[16]uint8) int
+TEXT ·flagsBMI2(SB), NOSPLIT, $0-56
+	MOVQ d+0(FP), DI
+	MOVQ start+24(FP), R11
+	MOVQ count+32(FP), SI
+	MOVQ contexts+16(FP), R14
+	ENTER(next)
+
+next:
+	MOVBLZX (R14)(R11*1), R15
+	ADDQ    states+8(FP), R15
+	READ(ready)
+
+ready:
+	// The function writes each position, but the number increases only if the symbol is 1.
+	MOVQ list+40(FP), CX
+	MOVB R11, (CX)(SI*1)
+	ANDL $1, AX
+	ADDQ AX, SI
+	DECQ R11
+	JNE  next
+	LEAVE
+	MOVQ SI, ret+48(FP)
+	RET
+
+// func symbolAsm(d *Decoder, state *uint8) int
 TEXT ·symbolAsm(SB), NOSPLIT, $0-24
 	CMPB ·hasBMI2(SB), $0
 	JEQ  plain
-	MOVQ a+0(FP), DI
-	MOVQ context+8(FP), R15
-	ANDL $1023, R15
-	LEAQ 56(DI)(R15*1), R15
+	MOVQ d+0(FP), DI
+	MOVQ state+8(FP), R15
 
 	// This is READ, but the refill is different, because it is possible that this is the end of the data.
 	MOVQ    8(DI), R9
