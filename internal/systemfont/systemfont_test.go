@@ -28,7 +28,7 @@ func TestScan(t *testing.T) {
 		t.Fatalf("the directory has %d fonts, want 1", len(fonts))
 	}
 	f := fonts[0]
-	if f.Families[0] != "DejaVu Sans" || f.FullNames[0] != "DejaVu Sans" || f.PostScriptName != "DejaVuSans" || f.Weight != 400 ||
+	if f.Families[0] != "Letters" || f.FullNames[0] != "Letters" || f.PostScriptName != "Letters" || f.Weight != 400 ||
 		f.Italic || f.PostScript || f.Index != 0 {
 		t.Errorf("the font has the properties %+v", f)
 	}

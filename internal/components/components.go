@@ -158,6 +158,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avfilter/picture"
 	_ "github.com/avsuite-go/ffmpeg/avfilter/sound"
 	_ "github.com/avsuite-go/ffmpeg/avfilter/source"
+	_ "github.com/avsuite-go/ffmpeg/avfilter/subtitles"
 	_ "github.com/avsuite-go/ffmpeg/avfilter/text"
 	_ "github.com/avsuite-go/ffmpeg/avfilter/visual"
 	_ "github.com/avsuite-go/ffmpeg/avformat/aac"

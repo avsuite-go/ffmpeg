@@ -55,13 +55,24 @@ func (f *Face) SetPixels(size uint32) error {
 	if err != nil {
 		return err
 	}
+	scale := func(v int64) int32 { return int32((v*f.Info().UnitsPerEM + 1<<15) >> 16) }
+	f.Prepare(metrics, &advances{
+		Dimensions: Dimensions{Font: f.Font, Options: freetype.LoadOptions{NoHinting: true}}, known: map[harfbuzz.GID]harfbuzz.Position{},
+	}, scale)
+	return nil
+}
+
+// Prepare tells the shaper the size of the font.
+//
+// Parameters:
+//   - metrics: the properties of the font at the size.
+//   - glyphs: gives the shaper the dimensions of the glyphs.
+//   - scale: converts the scale of the font to the length of the em square in 1/64 pixel.
+func (f *Face) Prepare(metrics freetype.SizeMetrics, glyphs harfbuzz.Metrics, scale func(v int64) int32) {
 	f.Metrics = metrics
-	units := f.Info().UnitsPerEM
-	scale := func(v int64) int32 { return int32((v*units + 1<<15) >> 16) }
-	f.shaper = harfbuzz.NewFont(f.shapes, &dimensions{font: f.Font, advances: map[harfbuzz.GID]harfbuzz.Position{}}, harfbuzz.Size{
+	f.shaper = harfbuzz.NewFont(f.shapes, glyphs, harfbuzz.Size{
 		XScale: scale(metrics.XScale), YScale: scale(metrics.YScale), XPPEM: uint16(metrics.XPPEM), YPPEM: uint16(metrics.YPPEM),
 	})
-	return nil
 }
 
 // Shape finds the glyphs for a line of text, and their positions in 1/64 pixel. The next call overwrites the result.
@@ -69,78 +80,84 @@ func (f *Face) SetPixels(size uint32) error {
 // Parameters:
 //   - properties: the language and the direction. If there is no script, the function finds it in the text.
 //   - fill: adds the characters to the empty buffer.
-func (f *Face) Shape(properties harfbuzz.SegmentProperties, fill func(b *harfbuzz.Buffer)) ([]harfbuzz.GlyphInfo, []harfbuzz.GlyphPosition) {
+//   - features: the changes to the usual features of the font.
+func (f *Face) Shape(properties harfbuzz.SegmentProperties, fill func(b *harfbuzz.Buffer), features ...harfbuzz.Feature,
+) ([]harfbuzz.GlyphInfo, []harfbuzz.GlyphPosition) {
 	f.buffer.Clear()
 	fill(f.buffer)
 	f.buffer.Props = properties
 	f.buffer.GuessSegmentProperties()
-	f.buffer.Shape(f.shaper, nil)
+	f.buffer.Shape(f.shaper, features)
 	return f.buffer.Info, f.buffer.Pos
 }
 
-// dimensions gives the shaper the dimensions of the glyphs without hints. It is the part hb-ft of HarfBuzz.
-type dimensions struct {
-	font     *freetype.Font
-	advances map[harfbuzz.GID]harfbuzz.Position
+// Dimensions gives the shaper the dimensions of the glyphs of a font. It implements [harfbuzz.Metrics]. A different type can
+// contain it and replace some of its methods.
+type Dimensions struct {
+	Font    *freetype.Font
+	Options freetype.LoadOptions // The options for all glyphs.
+
+	metrics map[harfbuzz.GID]*freetype.Metrics
 }
 
-// load loads a glyph, or returns nil.
-func (d *dimensions) load(glyph harfbuzz.GID) *freetype.Glyph {
-	g, err := d.font.Load(int(glyph), freetype.LoadOptions{NoHinting: true})
-	if err != nil {
-		return nil
+// Measure returns the dimensions of a glyph, or nil if the font cannot load it.
+func (d *Dimensions) Measure(glyph harfbuzz.GID) *freetype.Metrics {
+	m, ok := d.metrics[glyph]
+	if !ok {
+		if g, err := d.Font.Load(int(glyph), d.Options); err == nil {
+			m = &freetype.Metrics{}
+			*m = g.Metrics
+		}
+		if d.metrics == nil {
+			d.metrics = map[harfbuzz.GID]*freetype.Metrics{}
+		}
+		d.metrics[glyph] = m
 	}
-	return g
+	return m
 }
 
 // NominalGlyph implements [harfbuzz.Metrics].
-func (d *dimensions) NominalGlyph(char rune) (harfbuzz.GID, bool) {
-	glyph := d.font.GlyphIndex(uint32(char))
+func (d *Dimensions) NominalGlyph(char rune) (harfbuzz.GID, bool) {
+	glyph := d.Font.GlyphIndex(uint32(char))
 	return harfbuzz.GID(glyph), glyph != 0
 }
 
 // VariationGlyph implements [harfbuzz.Metrics].
-func (d *dimensions) VariationGlyph(char, selector rune) (harfbuzz.GID, bool) {
-	glyph := d.font.VariantIndex(uint32(char), uint32(selector))
+func (d *Dimensions) VariationGlyph(char, selector rune) (harfbuzz.GID, bool) {
+	glyph := d.Font.VariantIndex(uint32(char), uint32(selector))
 	return harfbuzz.GID(glyph), glyph != 0
 }
 
 // HorizontalAdvance implements [harfbuzz.Metrics].
-func (d *dimensions) HorizontalAdvance(glyph harfbuzz.GID) harfbuzz.Position {
-	advance, ok := d.advances[glyph]
-	if !ok {
-		v, _ := d.font.Advance(int(glyph)) // A glyph that is not there has no width.
-		// HarfBuzz calculates with this precision. The input has 16 bits after the binary point.
-		advance = harfbuzz.Position(int32(float32(max(v, -v))+1<<9) >> 10)
-		d.advances[glyph] = advance
+func (d *Dimensions) HorizontalAdvance(glyph harfbuzz.GID) harfbuzz.Position {
+	if m := d.Measure(glyph); m != nil {
+		return harfbuzz.Position(m.Advance)
 	}
-	return advance
+	return 0
 }
 
 // VerticalAdvance implements [harfbuzz.Metrics].
-func (d *dimensions) VerticalAdvance(glyph harfbuzz.GID) harfbuzz.Position {
-	if g := d.load(glyph); g != nil {
-		return harfbuzz.Position(-g.Metrics.VertAdvance)
+func (d *Dimensions) VerticalAdvance(glyph harfbuzz.GID) harfbuzz.Position {
+	if m := d.Measure(glyph); m != nil {
+		return harfbuzz.Position(-m.VertAdvance)
 	}
 	return 0
 }
 
 // VerticalOrigin implements [harfbuzz.Metrics].
-func (d *dimensions) VerticalOrigin(glyph harfbuzz.GID) (x, y harfbuzz.Position) {
-	if g := d.load(glyph); g != nil {
-		m := &g.Metrics
+func (d *Dimensions) VerticalOrigin(glyph harfbuzz.GID) (x, y harfbuzz.Position) {
+	if m := d.Measure(glyph); m != nil {
 		return harfbuzz.Position(m.BearingX - m.VertBearingX), harfbuzz.Position(m.BearingY + m.VertBearingY)
 	}
 	return 0, 0
 }
 
 // Extents implements [harfbuzz.Metrics].
-func (d *dimensions) Extents(glyph harfbuzz.GID) (harfbuzz.GlyphExtents, bool) {
-	g := d.load(glyph)
-	if g == nil {
+func (d *Dimensions) Extents(glyph harfbuzz.GID) (harfbuzz.GlyphExtents, bool) {
+	m := d.Measure(glyph)
+	if m == nil {
 		return harfbuzz.GlyphExtents{}, false
 	}
-	m := &g.Metrics
 	return harfbuzz.GlyphExtents{
 		XBearing: harfbuzz.Position(m.BearingX), YBearing: harfbuzz.Position(m.BearingY),
 		Width: harfbuzz.Position(m.Width), Height: harfbuzz.Position(-m.Height),
@@ -148,9 +165,9 @@ func (d *dimensions) Extents(glyph harfbuzz.GID) (harfbuzz.GlyphExtents, bool) {
 }
 
 // ContourPoint implements [harfbuzz.Metrics].
-func (d *dimensions) ContourPoint(glyph harfbuzz.GID, index uint16) (x, y harfbuzz.Position, ok bool) {
-	g := d.load(glyph)
-	if g == nil || g.Bitmap != nil || int(index) >= len(g.Outline.Points) {
+func (d *Dimensions) ContourPoint(glyph harfbuzz.GID, index uint16) (x, y harfbuzz.Position, ok bool) {
+	g, err := d.Font.Load(int(glyph), d.Options)
+	if err != nil || g.Bitmap != nil || int(index) >= len(g.Outline.Points) {
 		return 0, 0, false
 	}
 	p := g.Outline.Points[index]
@@ -158,6 +175,24 @@ func (d *dimensions) ContourPoint(glyph harfbuzz.GID, index uint16) (x, y harfbu
 }
 
 // Kerning implements [harfbuzz.Metrics].
-func (d *dimensions) Kerning(first, second harfbuzz.GID) harfbuzz.Position {
-	return harfbuzz.Position(d.font.Kerning(int(first), int(second)).X)
+func (d *Dimensions) Kerning(first, second harfbuzz.GID) harfbuzz.Position {
+	return harfbuzz.Position(d.Font.Kerning(int(first), int(second)).X)
+}
+
+// advances is a [Dimensions] with exact advances. Together, they are the part hb-ft of HarfBuzz.
+type advances struct {
+	Dimensions
+	known map[harfbuzz.GID]harfbuzz.Position
+}
+
+// HorizontalAdvance implements [harfbuzz.Metrics].
+func (d *advances) HorizontalAdvance(glyph harfbuzz.GID) harfbuzz.Position {
+	advance, ok := d.known[glyph]
+	if !ok {
+		v, _ := d.Font.Advance(int(glyph)) // A glyph that is not there has no width.
+		// HarfBuzz calculates with this precision. The input has 16 bits after the binary point.
+		advance = harfbuzz.Position(int32(float32(max(v, -v))+1<<9) >> 10)
+		d.known[glyph] = advance
+	}
+	return advance
 }

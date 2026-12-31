@@ -1,0 +1,11 @@
+1
+00:00:00,000 --> 00:00:01,500
+<b>Hello</b> <i>Wörld</i> <font color="#ff0000">red</font>
+
+2
+00:00:00,400 --> 00:00:02,000
+A second text with many words, that is so long that the line must have a break somewhere
+
+3
+00:00:01,600 --> 00:00:01,900
+{\an8}السلام עולם abc
