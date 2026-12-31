@@ -92,8 +92,8 @@ ready:                  \
 	CMOVQCC CX, R8      \
 	SBBL    CX, CX
 
-// func positionsBMI2(d *Decoder, significant, last *uint8, offsets *uint8, length int, ends *uint8, to *uint8) int
-TEXT ·positionsBMI2(SB), NOSPLIT, $0-64
+// func positionsAsm(d *Decoder, significant, last *uint8, offsets *uint8, length int, ends *uint8, to *uint8) int
+TEXT ·positionsAsm(SB), NOSPLIT, $0-64
 	MOVQ d+0(FP), DI
 	MOVQ to+48(FP), SI
 	ENTER(entered)
@@ -134,8 +134,8 @@ end:
 	MOVQ SI, ret+56(FP)
 	RET
 
-// func levelsBMI2(d *Decoder, states *uint8, tables *LevelTables, count int, to *int32)
-TEXT ·levelsBMI2(SB), NOSPLIT, $0-40
+// func levelsAsm(d *Decoder, states *uint8, tables *LevelTables, count int, to *int32)
+TEXT ·levelsAsm(SB), NOSPLIT, $0-40
 	MOVQ d+0(FP), DI
 	MOVQ to+32(FP), SI
 	ENTER(entered)
@@ -212,8 +212,8 @@ sign:
 	LEAVE
 	RET
 
-// func flagsBMI2(d *Decoder, states *[9]uint8, contexts *[16]uint8, start, count int, list *[16]uint8) int
-TEXT ·flagsBMI2(SB), NOSPLIT, $0-56
+// func flagsAsm(d *Decoder, states *[9]uint8, contexts *[16]uint8, start, count int, list *[16]uint8) int
+TEXT ·flagsAsm(SB), NOSPLIT, $0-56
 	MOVQ d+0(FP), DI
 	MOVQ start+24(FP), R11
 	MOVQ count+32(FP), SI
@@ -239,7 +239,7 @@ ready:
 
 // func symbolAsm(d *Decoder, state *uint8) int
 TEXT ·symbolAsm(SB), NOSPLIT, $0-24
-	CMPB ·hasBMI2(SB), $0
+	CMPB ·hasAssembly(SB), $0
 	JEQ  plain
 	MOVQ d+0(FP), DI
 	MOVQ state+8(FP), R15

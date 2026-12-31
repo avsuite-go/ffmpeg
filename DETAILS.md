@@ -87,7 +87,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/h264` | The decoder for H.264 also has the profiles with 10 bits, 4:2:2 and 4:4:4, and fields. [The H.264 decoder](#the-h264-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/hevc` | The decoder for HEVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The HEVC decoder](#the-hevc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/vvc` | The decoder for VVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The VVC decoder](#the-vvc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
-| `avcodec/cabac` | The arithmetic decoder of H.264 and HEVC. On amd64, it has assembly for the symbols, the flags and the levels of the coefficients |
+| `avcodec/cabac` | The arithmetic decoder of H.264 and HEVC. On amd64 and arm64, it has assembly for the positions, the flags and the levels of the coefficients. On amd64, it also has assembly for one symbol |
 | `avcodec/vp3` | The decoders for VP3, VP4 and Theora, and the parser for these codecs and VP6 |
 | `avcodec/vp6` | The decoders for VP5 and VP6, also with an alpha channel. The interface `version` contains the steps that are different for each format |
 | `avcodec/vp8` | The decoders for VP7 and VP8. The interface `version` contains the steps that are different for each format |
@@ -624,7 +624,7 @@ The type `decoder` divides a packet into units and keeps the reference frames. T
 
 The vector code has one implementation for the transforms of all sizes. `network_vector.go` makes a list of simple operations for each transform: rotations, and sums with differences. Each operation changes two vectors with one value for each column. Some lists are for blocks where only the first half, quarter or eighth of the coefficients can have values. The code uses 16-bit values. For video with 10 bits, it first examines if the coefficients are small. If they are not, or if the video has 12 bits, it uses the plain code.
 
-On amd64, `transform_asm_amd64.s` replaces the operations of the cosine transforms for 8, 16 and 32 values, and `entropy_asm_amd64.s` has the arithmetic decoder. Each function of the arithmetic decoder agrees with a plain function. `readSquareAsm` and `readSignsAsm` read all tokens and all signs of a transform. They stop 64 bytes before the end of the data, and the plain code reads the other tokens.
+On amd64, `transform_asm_amd64.s` replaces the operations of the cosine transforms for 8, 16 and 32 values, and `entropy_asm_amd64.s` has the arithmetic decoder. `entropy_asm_arm64.s` has the arithmetic decoder for arm64, without the function for one bit, because the plain code has the same speed there. Each function of the arithmetic decoder agrees with a plain function. `readSquareAsm` and `readSignsAsm` read all tokens and all signs of a transform. They stop 64 bytes before the end of the data, and the plain code reads the other tokens.
 
 The option `threads` sets the number of cores, and `max_frame_delay` sets the number of frames that the decoder decodes at the same time. A frame waits for the necessary rows of its reference frames. The number of threads does not change the output.
 
