@@ -17,7 +17,7 @@ This is the mean speed of the port in each group, compared with the original.
 
 | Work | One core | Four cores | Graphics card |
 | --- | --- | --- | --- |
-| Read video | 🟠 1.9× slower | 🟠 1.7× slower | – |
+| Read video | 🟠 1.8× slower | 🟠 1.7× slower | – |
 | Write video | 🔴 2.4× slower | 🔴 2.5× slower | – |
 | Change video | 🟠 1.7× slower | 🔴 2.2× slower | – |
 | Sound | 🟠 1.6× slower | 🟠 1.6× slower | – |
@@ -33,7 +33,7 @@ Each program can use only one processor core. Measured on 2026-12-27 to 2026-12-
 
 | Work | FFmpeg, frames/s | Go, frames/s | Speed of the port | FFmpeg, CPU time | Go, CPU time | CPU time of the port |
 | --- | ---: | ---: | --- | ---: | ---: | --- |
-| H.264 | 146 | 74 | 🔴 2.0× slower | 1.64 s | 3.22 s | 🔴 2.0× more |
+| H.264 | 118 | 67 | 🟠 1.8× slower | 2.03 s | 3.57 s | 🟠 1.8× more |
 | HEVC | 104 | 59 | 🟠 1.8× slower | 2.30 s | 4.05 s | 🟠 1.8× more |
 | AV1 | 137 | 51 | 🔴 2.7× slower | 1.75 s | 4.67 s | 🔴 2.7× more |
 | VP9 | 133 | 79 | 🟠 1.7× slower | 1.80 s | 3.04 s | 🟠 1.7× more |
@@ -95,7 +95,7 @@ Each program can use all four processor cores. Measured on 2026-12-27 to 2026-12
 
 | Work | FFmpeg, frames/s | Go, frames/s | Speed of the port | FFmpeg, CPU time | Go, CPU time | CPU time of the port |
 | --- | ---: | ---: | --- | ---: | ---: | --- |
-| H.264 | 381 | 209 | 🟠 1.8× slower | 1.78 s | 3.45 s | 🟠 1.9× more |
+| H.264 | 291 | 186 | 🟠 1.6× slower | 2.40 s | 4.23 s | 🟠 1.8× more |
 | HEVC | 276 | 148 | 🟠 1.9× slower | 2.38 s | 4.22 s | 🟠 1.8× more |
 | AV1 | 240 | 113 | 🔴 2.1× slower | 2.12 s | 4.97 s | 🔴 2.3× more |
 | VP9 | 305 | 199 | 🟠 1.5× slower | 1.94 s | 3.67 s | 🟠 1.9× more |
