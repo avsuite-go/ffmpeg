@@ -55,6 +55,13 @@ Make an animation from a part of a video:
 ffmpeg -ss 10 -t 3 -i in.mp4 -lavfi "fps=10,scale=480:-1,split[a][b];[a]palettegen[p];[b][p]paletteuse" out.gif
 ```
 
+Make a file for a video editor, with ProRes 422 HQ or with DNxHR HQ:
+
+```
+ffmpeg -i in.mp4 -c:v prores_ks -profile:v hq -c:a pcm_s16le out.mov
+ffmpeg -i in.mp4 -c:v dnxhd -profile:v dnxhr_hq -pix_fmt yuv422p -c:a pcm_s16le out.mov
+```
+
 Save one picture for each second of a video:
 
 ```

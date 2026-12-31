@@ -661,7 +661,7 @@ encoder,cljr,core,yes,todo,,libavcodec/cljrenc.c,
 encoder,comfortnoise,core,yes,todo,,libavcodec/cngenc.c,lpc
 encoder,dca,core,yes,done,avcodec/dca,libavcodec/dcaenc.c libavcodec/dcadata.c libavcodec/dcahuff.c libavcodec/dcaadpcm.c,
 encoder,dfpwm,core,yes,todo,,libavcodec/dfpwmenc.c,
-encoder,dnxhd,core,yes,todo,,libavcodec/dnxhdenc.c libavcodec/dnxhddata.c,blockdsp fdctdsp idctdsp mpegvideoenc pixblockdsp videodsp
+encoder,dnxhd,core,yes,done,avcodec/dnxhd,libavcodec/dnxhdenc.c libavcodec/dnxhddata.c,blockdsp fdctdsp idctdsp mpegvideoenc pixblockdsp videodsp
 encoder,dpx,core,yes,todo,,libavcodec/dpxenc.c,
 encoder,dsd_msbf,core,yes,todo,,libavcodec/dsdenc.c,
 encoder,dvbsub,core,yes,done,avcodec/bitmapsub,libavcodec/dvbsubenc.c,
@@ -820,9 +820,9 @@ encoder,pgmyuv,core,yes,todo,,libavcodec/pnmenc.c,
 encoder,phm,core,yes,todo,,libavcodec/pnmenc.c libavcodec/float2half.c,
 encoder,png,core,yes,done,avcodec/png,libavcodec/png.c libavcodec/pngenc.c,deflate_wrapper llvidencdsp
 encoder,ppm,core,yes,todo,,libavcodec/pnmenc.c,
-encoder,prores,core,yes,todo,,libavcodec/proresenc_anatoliy.c libavcodec/proresdata.c,fdctdsp
-encoder,prores_aw,core,yes,todo,,libavcodec/proresenc_anatoliy.c libavcodec/proresdata.c,fdctdsp
-encoder,prores_ks,core,yes,todo,,libavcodec/proresenc_kostya.c libavcodec/proresdata.c libavcodec/proresenc_kostya_common.c,fdctdsp
+encoder,prores,core,yes,done,avcodec/prores,libavcodec/proresenc_anatoliy.c libavcodec/proresdata.c,fdctdsp
+encoder,prores_aw,core,yes,done,avcodec/prores,libavcodec/proresenc_anatoliy.c libavcodec/proresdata.c,fdctdsp
+encoder,prores_ks,core,yes,done,avcodec/prores,libavcodec/proresenc_kostya.c libavcodec/proresdata.c libavcodec/proresenc_kostya_common.c,fdctdsp
 encoder,prores_ks_vulkan,gpu,no,todo,,libavcodec/proresenc_kostya_vulkan.c libavcodec/proresdata.c libavcodec/proresenc_kostya_common.c,vulkan spirv_compiler vulkan_seg_gather
 encoder,prores_videotoolbox,gpu,no,todo,,libavcodec/videotoolboxenc.c,pthreads videotoolbox_encoder
 encoder,qoi,core,yes,todo,,libavcodec/qoienc.c,
@@ -1292,7 +1292,7 @@ muxer,data,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,daud,core,yes,done,avformat/recorder,libavformat/daudenc.c,pcm_rechunk_bsf
 muxer,dfpwm,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
 muxer,dirac,core,yes,done,avformat/elementary,libavformat/rawenc.c,
-muxer,dnxhd,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
+muxer,dnxhd,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,dts,core,yes,done,avformat/dts,libavformat/rawenc.c,
 muxer,dv,core,yes,done,avformat/dv,libavformat/dvenc.c,dvprofile
 muxer,eac3,core,yes,done,avformat/ac3,libavformat/rawenc.c,

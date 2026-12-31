@@ -26,8 +26,8 @@ type format struct {
 	indexBits     int // The number of the higher bits of a large coefficient.
 	depth         int // The number of bits of a sample. Zero if the header has it.
 	luma, chroma  *[64]uint8
-	means         *bitio.VLC
-	levels, runs  *bitio.VLC
+	means         *codeTable
+	levels, runs  *codeTable
 }
 
 // formats has the formats for each compression ID.
@@ -57,13 +57,19 @@ var formats = map[uint32]*format{
 // tableBits is the number of bits in an index of the variable-length codes.
 const tableBits = 9
 
+// codeTable has variable-length codes.
+type codeTable struct {
+	*bitio.VLC              // For the decoder.
+	list       []bitio.Code // For the encoder, in ascending order.
+}
+
 // newCodes makes a table for variable-length codes.
 //
 // Parameters:
 //   - counts: the number of codes with one bit, with two bits, and so on.
 //   - symbols: the symbols of the codes in ascending order.
-func newCodes(counts []int, symbols ...uint16) *bitio.VLC {
-	return bitio.MustVLC(tableBits, bitio.CodesFromCounts(counts, symbols))
+func newCodes(counts []int, symbols ...uint16) *codeTable {
+	return &codeTable{bitio.MustVLC(tableBits, bitio.CodesFromCounts(counts, symbols)), bitio.CodesFromCounts(counts, symbols)}
 }
 
 // These are the quantizer matrices, with the values in the order of the bitstream.

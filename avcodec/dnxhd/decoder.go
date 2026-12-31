@@ -366,7 +366,7 @@ func (r *row) decodeBlock(b *blocks.Block, plane int) bool {
 	if plane != 0 {
 		steps, weights = &r.steps[1], r.chroma
 	}
-	size := r.VLC(r.format.means)
+	size := r.VLC(r.format.means.VLC)
 	if size < 0 {
 		return false
 	}
@@ -379,7 +379,7 @@ func (r *row) decodeBlock(b *blocks.Block, plane int) bool {
 	}
 	b[0] = int16(r.means[plane])
 	for i := 0; ; {
-		symbol := r.VLC(r.levels)
+		symbol := r.VLC(r.levels.VLC)
 		if symbol <= 0 {
 			return symbol == 0
 		}
@@ -388,7 +388,7 @@ func (r *row) decodeBlock(b *blocks.Block, plane int) bool {
 			level += int32(r.Bits(r.indexBits)) << 7
 		}
 		if symbol&hasRun != 0 {
-			run := r.VLC(r.runs)
+			run := r.VLC(r.runs.VLC)
 			if run < 0 {
 				return false
 			}
