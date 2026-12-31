@@ -1,4 +1,4 @@
-// x
+// DPX pictures
 // Copyright (c) 2009 Jimmy Christensen
 //
 // This file is part of ffmpeg-go.
@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/dpx.c in FFmpeg 9.1.
 
-// Package dpx decodes DPX pictures, which film scanners make.
+// Package dpx decodes and encodes DPX pictures, which film scanners make.
 package dpx
 
 import (

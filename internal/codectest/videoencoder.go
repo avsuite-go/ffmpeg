@@ -131,7 +131,7 @@ func EncodeVideo(tb testing.TB, name, options string, frames []*avutil.Frame) ([
 	first := frames[0]
 	format := &avcodec.Parameters{
 		Type: avcodec.Video, PixelFormat: first.PixelFormat, Width: first.Width, Height: first.Height, SampleRate: 25,
-		FrameRate: avutil.Rational{Num: 25, Den: 1}, Color: first.Color,
+		FrameRate: avutil.Rational{Num: 25, Den: 1}, SampleAspect: avutil.Rational{Num: 0, Den: 1}, Color: first.Color,
 	}
 	encode, packets := OpenEncoder(tb, name, format, values)
 	for _, f := range append(frames[:len(frames):len(frames)], nil) {
@@ -222,7 +222,7 @@ func parseVideoEncoders(tb testing.TB, list string) (cases []videoEncoderCase) {
 
 // CheckVideoEncoders encodes frames from [Pictures] for each line of a list. A line has the encoder, the pixel format, the size and
 // the options as in the command. The checksum of all packets follows after " = " as a hexadecimal number. If the C version is
-// available, the function also compares all bytes with it.
+// available, the function also compares all bytes with it, if the result does not depend on the processor.
 //
 // Parameters:
 //   - t: the test.
@@ -244,7 +244,8 @@ func CheckVideoEncoders(t *testing.T, list string, count int) {
 			if len(packets) != count {
 				t.Errorf("got %d packets, want %d", len(packets), count)
 			}
-			if os.Getenv(reftest.EnvFFmpeg) != "" {
+			hasHalfFloats := c.name == "phm" || strings.Contains(c.options, "-format half")
+			if os.Getenv(reftest.EnvFFmpeg) != "" && !(hasHalfFloats && reftest.RoundsHalfFloats()) {
 				compareVideoEncoder(t, &c, frames, got)
 			}
 		})
@@ -268,8 +269,12 @@ func compareVideoEncoder(t *testing.T, c *videoEncoderCase, frames []*avutil.Fra
 	if err := os.WriteFile(input, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	args := strings.Fields(fmt.Sprintf("-cpuflags 0 -f rawvideo -s %dx%d -r 25 -pix_fmt %s -i %s -c:v %s %s -map 0 -f data -",
-		c.width, c.height, c.format, input, c.name, strings.NewReplacer("-b ", "-b:v ", "-q ", "-q:v ").Replace(c.options)))
+	filter := "null"
+	if d, err := avcodec.EncoderByName(c.name); err == nil && len(d.VideoSupport.Alphas) > 0 {
+		filter = "setparams=alpha_mode=" + d.VideoSupport.Alphas[0].String() // The program does not change the pixels.
+	}
+	args := strings.Fields(fmt.Sprintf("-cpuflags 0 -f rawvideo -s %dx%d -r 25 -pix_fmt %s -i %s -vf %s -c:v %s %s -map 0 -f data -",
+		c.width, c.height, c.format, input, filter, c.name, strings.NewReplacer("-b ", "-b:v ", "-q ", "-q:v ").Replace(c.options)))
 	if want := reftest.FFmpeg(t, args...); !bytes.Equal(got, want) {
 		t.Errorf("got %d bytes with the checksum %08x, but FFmpeg gives %d bytes with the checksum %08x",
 			len(got), crc32.ChecksumIEEE(got), len(want), crc32.ChecksumIEEE(want))

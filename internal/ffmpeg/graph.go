@@ -476,7 +476,11 @@ func (out *graphOutput) connect(graph *avfilter.Graph, pad avfilter.OpenPad) err
 		} else if len(o.video.Ranges) > 0 {
 			formats["color_ranges"] = joined(o.video.Ranges)
 		}
-		set("alpha_modes", p.Color.Alpha != avutil.AlphaUnspecified, p.Color.Alpha)
+		if p.Color.Alpha != avutil.AlphaUnspecified {
+			formats["alpha_modes"] = p.Color.Alpha.String()
+		} else if len(o.video.Alphas) > 0 {
+			formats["alpha_modes"] = joined(o.video.Alphas)
+		}
 		location := p.Color.Location
 		if location == avutil.ChromaUnspecified {
 			location = o.video.Location

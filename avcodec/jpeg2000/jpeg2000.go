@@ -54,7 +54,7 @@ type decoder struct {
 func newDecoder(stream *avcodec.Parameters, options *avutil.Options) (picture.Reader, error) {
 	d := &decoder{
 		Base: picture.NewBase(stream), threads: picture.ReadThreads(options),
-		isExact: options.Bool("bitexact", false) || avcodec.ReadFlags(options).Has(avcodec.FlagBitExact),
+		isExact: avcodec.IsBitExact(options),
 	}
 	d.reduction = options.Int("lowres", 0, 0, mostLevels)
 	return d, options.Err()

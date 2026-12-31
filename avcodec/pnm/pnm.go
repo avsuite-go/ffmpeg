@@ -15,7 +15,7 @@
 
 // Ported to Go from libavcodec/pnm.c and libavcodec/pnmdec.c in FFmpeg 9.1.
 
-// Package pnm decodes the portable images of the Netpbm programs: PBM, PGM, PPM, PAM, PFM and PHM.
+// Package pnm decodes and encodes the portable images of the Netpbm programs: PBM, PGM, PPM, PAM, PFM and PHM.
 package pnm
 
 import (
@@ -31,17 +31,20 @@ import (
 )
 
 func init() {
-	for name, longName := range map[string]string{
-		"pam":    "PAM (Portable AnyMap) image",
-		"pbm":    "PBM (Portable BitMap) image",
-		"pgm":    "PGM (Portable GrayMap) image",
-		"pgmyuv": "PGMYUV (Portable GrayMap YUV) image",
-		"ppm":    "PPM (Portable PixelMap) image",
-		"pfm":    "PFM (Portable FloatMap) image",
-		"phm":    "PHM (Portable HalfFloatMap) image",
-	} {
+	for name, longName := range longNames {
 		picture.RegisterFunction(name, longName, read)
 	}
+}
+
+// longNames gives the description of each codec.
+var longNames = map[string]string{
+	"pam":    "PAM (Portable AnyMap) image",
+	"pbm":    "PBM (Portable BitMap) image",
+	"pgm":    "PGM (Portable GrayMap) image",
+	"pgmyuv": "PGMYUV (Portable GrayMap YUV) image",
+	"ppm":    "PPM (Portable PixelMap) image",
+	"pfm":    "PFM (Portable FloatMap) image",
+	"phm":    "PHM (Portable HalfFloatMap) image",
 }
 
 // yuvID is the codec in which a gray image contains the three planes of a color image.

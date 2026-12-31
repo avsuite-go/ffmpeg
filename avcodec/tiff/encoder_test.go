@@ -15,11 +15,8 @@
 package tiff
 
 import (
-	"math/rand/v2"
-	"slices"
 	"testing"
 
-	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/codectest"
 )
 
@@ -58,78 +55,16 @@ tiff rgb24 1x1 -compression_algo deflate = 0
 tiff yuv420p 1x1 = 0`)
 }
 
-// checkLossless encodes and decodes a picture, and compares the samples.
-//
-// Parameters:
-//   - format: the format.
-//   - method: the value of the option compression_algo.
-//   - width, height: the size. A decoder can read some files only if the height is a multiple of the chroma subsampling.
-//   - fill: changes the bytes of a plane.
-func checkLossless(t *testing.T, format avutil.PixelFormat, method string, width, height int, fill func(plane []byte)) {
-	frames := codectest.Pictures(format, width, height, 1)
-	if format == avutil.PixelFormatPAL8 {
-		fill(frames[0].Data[0])
-		palette := avutil.View[uint32](frames[0].Data[1])
-		for i := range palette {
-			palette[i] |= 0xFF << 24 // The files have no transparent colors.
-		}
-	} else {
-		for _, plane := range frames[0].Data {
-			fill(plane)
-		}
-	}
-	packets, stream := codectest.EncodeVideo(t, "tiff", "-compression_algo "+method, frames)
-	decoded := codectest.DecodePictures(t, stream, packets)
-	if len(decoded) != 1 || !codectest.SamePixels(frames[0], decoded[0]) {
-		t.Fatalf("%v %dx%d %s: the samples changed", format, width, height, method)
-	}
-}
+// lossless has the formats and the options in which the pixels do not change. Refer to [codectest.CheckLossless].
+const lossless = `
+tiff rgb24,rgb48le,rgba,rgba64le,pal8,gray,ya8,gray16le,ya16le,monob,yuv420p,yuv422p,yuv440p,yuv444p,yuv410p,yuv411p -compression_algo raw
+tiff rgb24,rgb48le,rgba,rgba64le,pal8,gray,ya8,gray16le,ya16le,monob,yuv420p,yuv422p,yuv440p,yuv444p,yuv410p,yuv411p -compression_algo packbits
+tiff rgb24,rgb48le,rgba,rgba64le,pal8,gray,ya8,gray16le,ya16le,monob,yuv420p,yuv422p,yuv440p,yuv444p,yuv410p,yuv411p -compression_algo lzw
+tiff rgb24,rgb48le,rgba,rgba64le,pal8,gray,ya8,gray16le,ya16le,monob,yuv420p,yuv422p,yuv440p,yuv444p,yuv410p,yuv411p -compression_algo deflate
+`
 
-// methods has the values of the option compression_algo.
-var methods = []string{"raw", "packbits", "lzw", "deflate"}
+// TestLossless decodes the packets.
+func TestLossless(t *testing.T) { codectest.CheckLossless(t, lossless, 1) }
 
-// losslessFormats returns the formats of the encoder that keep all bytes. The other ones have unused bits at the end of a row.
-func losslessFormats() (list []avutil.PixelFormat) {
-	for format := range encoderFormats {
-		if format != avutil.PixelFormatMONOBLACK && format != avutil.PixelFormatMONOWHITE {
-			list = append(list, format)
-		}
-	}
-	slices.Sort(list)
-	return list
-}
-
-// TestLossless decodes pictures with equal bytes, with short groups of equal bytes, and with noise.
-func TestLossless(t *testing.T) {
-	random := rand.New(rand.NewPCG(1, 2))
-	for _, mask := range []byte{0, 1, 0xFF} {
-		for _, format := range losslessFormats() {
-			for _, method := range methods {
-				checkLossless(t, format, method, 301, 40, func(plane []byte) {
-					for i := range plane {
-						plane[i] = byte(random.Uint32()) & mask
-					}
-				})
-			}
-		}
-	}
-}
-
-// FuzzEncoders encodes pictures with any samples and compares the decoded samples.
-func FuzzEncoders(f *testing.F) {
-	f.Add(uint8(0), uint8(0), uint8(0), uint8(0), []byte{1, 2, 3, 200, 255, 0, 9})
-	f.Add(uint8(13), uint8(1), uint8(16), uint8(33), []byte{255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2})
-	formats := losslessFormats()
-	f.Fuzz(func(t *testing.T, format, method, width, height uint8, data []byte) {
-		if len(data) == 0 {
-			return
-		}
-		at := 0
-		checkLossless(t, formats[int(format)%len(formats)], methods[int(method)%len(methods)], int(width)+1, int(height)&^3+4, func(plane []byte) {
-			for i := range plane {
-				plane[i] = data[at%len(data)]
-				at++
-			}
-		})
-	})
-}
+// FuzzEncoders encodes pictures with any bytes.
+func FuzzEncoders(f *testing.F) { codectest.FuzzLossless(f, lossless) }

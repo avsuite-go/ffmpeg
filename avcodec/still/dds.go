@@ -1,4 +1,4 @@
-// x
+// DDS pictures (DirectDraw)
 // Copyright (C) 2015 Vittorio Giovara <vittorio.giovara@gmail.com>
 //
 // This file is part of ffmpeg-go.

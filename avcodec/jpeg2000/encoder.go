@@ -97,7 +97,7 @@ func openEncoder(frames *avcodec.Parameters, o *avutil.Options) (picture.Encodin
 		tileWidth:  o.Int("tile_width", 256, 1, largestTile),
 		tileHeight: o.Int("tile_height", 256, 1, largestTile),
 		ratios:     readRatios(o.String("layer_rates", "")),
-		isExact:    avcodec.ReadFlags(o).Has(avcodec.FlagBitExact) || o.Bool("bitexact", false),
+		isExact:    avcodec.IsBitExact(o),
 	}
 	s.packetOptions = packetOptions{
 		hasMarkers: o.Int("sop", 0, 0, 1) != 0, hasHeaderEnds: o.Int("eph", 0, 0, 1) != 0,

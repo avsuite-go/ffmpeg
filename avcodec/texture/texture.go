@@ -1,4 +1,4 @@
-// x
+// Compressed textures
 // Copyright (C) 2009 Benjamin Dobell, Glass Echidna
 // Copyright (C) 2012 Matthäus G. "Anteru" Chajdas (http://anteru.net)
 // Copyright (C) 2015 Vittorio Giovara <vittorio.giovara@gmail.com>

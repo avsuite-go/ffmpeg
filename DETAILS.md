@@ -127,8 +127,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/timedtext` | The decoders for text subtitles with a layout: EBU STL, Blu-ray text (HDMV TextST), Kate, TTML and USF |
 | `internal/ttml`, `internal/xmltree` | The times in a TTML document, and XML documents in memory |
 | `avcodec/picture` | The parts that decoders and encoders of pictures and of simple video codecs have in common. A decoder gives one function that reads a packet and returns a frame. An encoder implements the interface `Coder`, which makes a packet from a frame |
-| `avcodec/still` | The decoders for BMP, PCX, QOI, SGI, Sun Raster, Targa, WBMP, XBM and XWD pictures. It also has those for DDS, FITS, HDR, MSP, PGX, Photo CD, PIC, PICT, PIX, PSD, PTX, TXD, VBN and X-Face. The tests make random files and compare them with FFmpeg |
-| `avcodec/dpx` | The decoder for DPX pictures from film scanners, with all formats that FFmpeg supports |
+| `avcodec/still` | The decoders and encoders for BMP, FITS, HDR, PCX, PIX, QOI, SGI, Sun Raster, Targa, WBMP, XBM, X-Face and XWD pictures. It also has the decoders for DDS, MSP, PGX, Photo CD, PIC, PICT, PSD, PTX, TXD and VBN. The tests make random files and compare them with FFmpeg |
+| `avcodec/dpx` | The decoder and the encoder for DPX pictures from film scanners, with all formats that FFmpeg supports |
 | `avcodec/texture` | The decompression of graphics card textures (DXT and RGTC). The decoders for DDS, TXD and VBN use it |
 | `avcodec/dxv` | The decoder for Resolume DXV, which has a second compression for textures: LZF, words with codes, or a finite state entropy decoder with commands for blocks |
 | `avcodec/iff` | The decoder for the IFF files of the Amiga: the pictures ACBM, DEEP, ILBM, PBM, RGB8 and RGBN, and the animations ANIM with the change types 3, 5, 7, 8, D, E, J and L |
@@ -137,7 +137,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/radvideo` | The video decoders of the RAD Game Tools formats Smacker (`smackvid`) and Bink (`binkvideo`, versions b, f, g, h, i and k) |
 | `avcodec/animation` | The decoders for old animation programs and special devices: Autodesk FLIC, Deluxe Paint Animation, Commodore CDXL, CD+G karaoke discs and the Playdate console |
 | `avcodec/cga` | The colors of the first graphics cards for personal computers |
-| `avcodec/pnm` | The decoders for PBM, PGM, PGMYUV, PPM, PAM, PFM and PHM pictures |
+| `avcodec/pnm` | The decoders and encoders for PBM, PGM, PGMYUV, PPM, PAM, PFM and PHM pictures |
 | `avcodec/png`, `avcodec/gif` | The decoders and the encoders for PNG and APNG, and for GIF. [The picture encoders](#the-picture-encoders) describes the encoders |
 | `avcodec/tiff` | TIFF pictures with all types of compression that FFmpeg supports without LZMA, and DNG pictures from camera sensors. As in FFmpeg, usual TIFF files with tiles or with JPEG data give an empty picture. Unlike FFmpeg, the decoder keeps no tags from the file before, and it decodes Deflate data with 12 bits. The tests make random files and compare them with FFmpeg. [The picture encoders](#the-picture-encoders) describes the encoder |
 | `avcodec/exr` | OpenEXR pictures with all types of compression, with tiles, layers and more than one part. A cosine transform (DWA) has the colors of FFmpeg on x86. Unlike FFmpeg, the decoder accepts PIZ blocks that need very large tables. The tests make random files and compare them with FFmpeg. |
@@ -669,6 +669,11 @@ In these formats, each packet contains one picture. The package `avcodec/picture
 | `tiff` | The encoder divides the picture into strips and compresses each one. The option `compression_algo` selects PackBits, LZW, Deflate or no compression |
 | `jpeg2000` | A wavelet transform makes blocks of 16x16 coefficients, and an arithmetic coder writes their bits, the highest ones first. With `-q:v`, the encoder omits the last bits if they do not decrease the error sufficiently. With `-layer_rates`, it finds the bits that make the largest decrease of the error for each size. `-pred 1` has no loss |
 
+| `exr` | The option `compression` selects no compression, runs of equal bytes (`rle`) or Deflate for each row (`zip1`) or for 16 rows (`zip16`). `-format half` writes numbers with 16 bits |
+| `sgi`, `targa`, `sunrast` | These encoders write equal pixels only one time. `-rle 0` writes all pixels |
+
+The encoders for BMP, DPX, FITS, HDR, PCX, PIX, QOI, WBMP, XBM, X-Face, XWD and the PNM formats have no options. Such simple formats use the type `picture.Writer`, which is one function that writes a frame. `picture.RegisterWriter` connects it to the program.
+
 The options `-pass 1` and `-pass 2` make FFV1 files smaller. They need `-coder range_def` or `-coder range_tab`. The first pass counts the decisions of the arithmetic coder. The second pass uses the numbers to select the first states of the coder.
 
 GIF pictures have a maximum of 256 colors. The filters `palettegen` and `paletteuse` select the best colors for a video. Without them, the encoder uses a constant palette.
@@ -688,9 +693,11 @@ Some results are different from FFmpeg:
 - If the width of a CineForm video is less than 48 (YUV) or 32 (RGB), the port gives an error. Decoders cannot read such files.
 - A very large CineForm coefficient becomes zero in FFmpeg. The port writes the largest possible coefficient.
 - JPEG 2000 coefficients of noise can need more bits than FFmpeg permits. The port then increases the number of guard bits in the header.
+- The `pgmyuv` encoder accepts only an even width and an even height. With 16 bits, FFmpeg also accepts an odd size, but then the file is not complete.
+- If `exr` or `phm` writes numbers with 16 bits, FFmpeg on ARM rounds them to the nearest number. On x86, it removes the last bits. The port gives the x86 result on all processors.
 - With `-layer_rates`, JPEG 2000 files have a small loss, also with `-pred 1`. This is the same in FFmpeg.
 
-To add an encoder, put its checksums in a list for `codectest.CheckVideoEncoders`. This function also compares the packets with those of FFmpeg.
+To add an encoder, put its checksums in a list for `codectest.CheckVideoEncoders`. This function also compares the packets with those of FFmpeg. If the encoder has no loss, put its formats in a list for `codectest.CheckLossless`, which decodes the packets.
 
 ### The picture scaler
 

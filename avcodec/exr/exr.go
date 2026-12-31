@@ -1,4 +1,4 @@
-// x
+// OpenEXR pictures
 // Copyright (c) 2006 Industrial Light & Magic, a division of Lucas Digital Ltd. LLC
 // Copyright (c) 2009 Jimmy Christensen
 //
@@ -16,7 +16,7 @@
 
 // Ported to Go from libavcodec/exr.c and libavcodec/exrdsp.c in FFmpeg 9.1.
 
-// Package exr decodes OpenEXR pictures.
+// Package exr decodes and encodes OpenEXR pictures.
 package exr
 
 import (

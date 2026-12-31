@@ -13,7 +13,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavcodec/tiffenc.c and libavcodec/rle.c in FFmpeg 9.1.
+// Ported to Go from libavcodec/tiffenc.c in FFmpeg 9.1.
 
 package tiff
 
@@ -81,7 +81,7 @@ type encoderSettings struct {
 //   - o: the options.
 func newEncoder(frames *avcodec.Parameters, o *avutil.Options) (picture.Encoding, error) {
 	s := &encoderSettings{
-		stream: *frames, density: o.Int("dpi", 72, 1, 1<<16), isExact: avcodec.ReadFlags(o).Has(avcodec.FlagBitExact) || o.Bool("bitexact", false), columns: 1, rows: 1,
+		stream: *frames, density: o.Int("dpi", 72, 1, 1<<16), isExact: avcodec.IsBitExact(o), columns: 1, rows: 1,
 		method: compression(o.NamedInt("compression_algo", int(compressionPackBits), int(compressionNone), int(compressionDeflate), map[string]int{
 			"packbits": int(compressionPackBits), "raw": int(compressionNone), "lzw": int(compressionLZW), "deflate": int(compressionDeflate),
 		})),
@@ -330,30 +330,16 @@ func (w *fileWriter) finish() {
 	w.data = append(append(w.data, w.tags...), 0, 0, 0, 0) // There is no other directory.
 }
 
-// appendPackBits compresses a row with PackBits. The result has groups of equal bytes and groups of different bytes.
+// appendPackBits compresses a row with PackBits. Refer to [picture.AppendRuns].
 //
 // Parameters:
 //   - dst: the function appends the result to this slice.
 //   - row: the bytes.
 func appendPackBits(dst, row []byte) []byte {
-	const longest = 127
-	for len(row) > 0 {
-		limit, count := min(longest, len(row)), 1
-		for count < limit && row[count] == row[0] {
-			count++
+	return picture.AppendRuns(dst, row, 1, func(out []byte, count int, isRun bool) []byte {
+		if isRun {
+			return append(out, byte(1-count))
 		}
-		if count > 1 {
-			dst, row = append(dst, byte(1-count), row[0]), row[count:]
-			continue
-		}
-		for ; count < limit; count++ {
-			// Two equal bytes between different ones need less space in the same group.
-			if row[count] == row[count-1] && (count+1 >= limit || row[count] == row[count+1]) {
-				count--
-				break
-			}
-		}
-		dst, row = append(append(dst, byte(count-1)), row[:count]...), row[count:]
-	}
-	return dst
+		return append(out, byte(count-1))
+	})
 }
