@@ -28,7 +28,7 @@ import (
 
 func init() {
 	bytes, words := vectorKernels[uint8](), vectorKernels[uint16]()
-	bytes.sad = sadBytesAVX2
+	bytes.sad, bytes.planar = sadBytesAVX2, planarBytesAVX2
 	byteKernels.Add(vec.NameAVX2, bytes, vec.HasAVX2())
 	wordKernels.Add(vec.NameAVX2, words, vec.HasAVX2())
 }
@@ -38,6 +38,7 @@ func vectorKernels[P sample]() kernels[P] {
 	return kernels[P]{
 		sad: sadWordsAVX2[P], satd: satdAVX2[P], sa8d: sa8dAVX2[P], sse: sseAVX2[P], psychoCost: psychoCostAVX2[P],
 		mean: meanAVX2[P], subtract: subtractAVX2[P], addResidual: addResidualAVX2[P], countEdges: countEdgesAVX2[P],
+		planar: predictPlanar[P], slant: slantAVX2[P],
 	}
 }
 
@@ -641,6 +642,56 @@ func countEdgesAVX2[P sample](source []P, strideS int, recon []P, at, strideR, d
 		class := saoEdgeClasses[k]
 		counts[class] += int32(addLanes(number[k]))
 		sums[class] += int32(addLanes(total[k]))
+	}
+	vec.ClearUpperHalves()
+}
+
+// planarBytesAVX2 is [predictPlanar] with vectors for pixels with 8 bits. The sums of larger pixels do not fit in 16 bits.
+//
+// Parameters: Refer to predictPlanar.
+func planarBytesAVX2(dst []uint8, stride int, edge []uint8, size int) {
+	edge = edge[1:][:4*size]
+	out, above, left := newView(dst, stride, size, size), newView(edge, 0, 2*size, 1), edge[2*size:]
+	shift := vec.BroadcastUint16x16(uint16(log2(size) + 1))
+	for x := 0; x < size; x += 16 {
+		part := partWidth(size - x)
+		// The sum of the parts that change only with the row, without the left sample. Each row adds the same values to it.
+		column := vec.LoadInt16x16(columnNumbers[x:])
+		v := above.loadPart(x, part)
+		step := vec.BroadcastInt16x16(int16(left[size])).Sub(v)
+		sum := column.Mul(vec.BroadcastInt16x16(int16(edge[size]))).Add(v.Mul(vec.BroadcastInt16x16(int16(size)))).Add(vec.BroadcastInt16x16(int16(size)))
+		rest := vec.BroadcastInt16x16(int16(size)).Sub(column)
+		for y := range size {
+			sum = sum.Add(step)
+			out.storePart(y*stride+x, part, sum.Add(rest.Mul(vec.BroadcastInt16x16(int16(left[y])))).ToBits().ShiftRight(shift).BitsToInt16())
+		}
+	}
+	vec.ClearUpperHalves()
+}
+
+// columnNumbers has the number of each column, from 1.
+var columnNumbers = [32]int16{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}
+
+// slantAVX2 is [slant] with vectors.
+//
+// Parameters: Refer to slant.
+func slantAVX2[P sample](dst []P, stride int, line []P, at, size, angle int) {
+	out := newView(dst, stride, size, size)
+	// The first and the last row have the smallest and the largest position.
+	first, last := at+angle>>5, at+(size*angle)>>5
+	_, _ = line[min(first, last)], line[max(first, last)+size]
+	in := newView(line, 0, 1, 1)
+	one := vec.BroadcastInt16x16(1)
+	for y := range size {
+		sum := (y + 1) * angle
+		// These factors give the product divided by 16 in the upper half of 32 bits, thus pixels with 12 bits are also correct.
+		from, fraction := at+sum>>5, vec.BroadcastInt16x16(int16(sum&31<<9))
+		for x := 0; x < size; x += 16 {
+			part := partWidth(size - x)
+			v := in.loadPart(from+x, part)
+			change := in.loadPart(from+x+1, part).Sub(v).ShiftAllLeft(3).MulHigh(fraction)
+			out.storePart(y*stride+x, part, v.Add(change.Add(one).ShiftAllRight(1)))
+		}
 	}
 	vec.ClearUpperHalves()
 }

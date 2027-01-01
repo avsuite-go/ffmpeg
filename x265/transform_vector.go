@@ -33,11 +33,16 @@ func init() {
 //
 // Parameters: Refer to forwardTransform.
 func forwardAVX2(dst, src []int16, stride, size, depth int, memory *transformMemory) {
-	if size == 4 {
-		forwardTransform(dst, src, stride, size, depth, memory)
+	logarithm := log2(size)
+	first, second := uint(logarithm-1+depth-8), uint(logarithm+6)
+	switch size {
+	case 4:
+		forwardFour(dst, src, stride, first, second)
+		return
+	case 8:
+		forwardEight(dst, src, stride, first, second)
 		return
 	}
-	logarithm := log2(size)
 	block, turned := &memory.first, &memory.second
 	copyBlock(block[:], size, src, stride, size, size)
 	hevcdct.Flip.Best(turned, block, size, size)
@@ -46,13 +51,92 @@ func forwardAVX2(dst, src []int16, stride, size, depth int, memory *transformMem
 		pass = forwardColumns
 	}
 	for x := 0; x < size; x += 16 {
-		pass(block, turned, x, size, uint(logarithm-1+depth-8), memory)
+		pass(block, turned, x, size, first, memory)
 	}
 	hevcdct.Flip.Best(turned, block, size, size)
 	for x := 0; x < size; x += 16 {
-		forwardColumns(block, turned, x, size, uint(logarithm+6), memory)
+		forwardColumns(block, turned, x, size, second, memory)
 	}
 	copy(dst[:size*size], block[:])
+	vec.ClearUpperHalves()
+}
+
+// sumFour multiplies the values of four rows by one row of the matrix for 4x4 values.
+//
+// Parameters:
+//   - left, right: The values 0 and 1 of each row, and the values 2 and 3.
+//   - k: The row of the matrix.
+//   - half, unused: The value to add for the rounding, and the number of bits to remove.
+func sumFour(left, right vec.Int16x8, k int, half vec.Int32x4, unused vec.Uint32x4) vec.Int32x4 {
+	f := &neighborFactors[k*(maxTUSize/4)]
+	sum := left.DotProductPairs(vec.BroadcastInt32x4(f[0]).AsInt16x8()).Add(right.DotProductPairs(vec.BroadcastInt32x4(f[1]).AsInt16x8()))
+	return sum.Add(half).ShiftRight(unused)
+}
+
+// forwardFour makes the transform of a block of 4x4 differences.
+//
+// Parameters:
+//   - dst: The output, without a space between the rows.
+//   - src, stride: The differences and the distance between their rows.
+//   - first, second: The number of bits to remove after each pass.
+func forwardFour(dst, src []int16, stride int, first, second uint) {
+	pixelvec.PrepareSmallVectors()
+	in, out := newView(src, stride, 4, 4), newView(dst, 4, 4, 4)
+	// Each vector has two rows. A pass multiplies the rows, and its output has the rows and the columns in exchange.
+	a, b := in.load4(0, stride), in.load4(2*stride, 3*stride)
+	for _, shift := range [2]uint{first, second} {
+		low, high := a.AsInt32x4().InterleaveLo(b.AsInt32x4()), a.AsInt32x4().InterleaveHi(b.AsInt32x4())
+		left, right := low.InterleaveLo(high).AsInt16x8(), low.InterleaveHi(high).AsInt16x8()
+		half, unused := vec.BroadcastInt32x4(1<<(shift-1)), vec.BroadcastUint32x4(uint32(shift))
+		a = sumFour(left, right, 0, half, unused).SaturateToInt16Concat(sumFour(left, right, 1, half, unused))
+		b = sumFour(left, right, 2, half, unused).SaturateToInt16Concat(sumFour(left, right, 3, half, unused))
+	}
+	a.StoreArray((*[8]int16)(out.pointer(0)))
+	b.StoreArray((*[8]int16)(out.pointer(8)))
+}
+
+// sumEight multiplies the values of eight rows by one row of the matrix for 8x8 values.
+//
+// Parameters:
+//   - v0, v1, v2, v3: The values 2i and 2i+1 of each row in the vector i.
+//   - k: The row of the matrix.
+//   - half, unused: The value to add for the rounding, and the number of bits to remove.
+func sumEight(v0, v1, v2, v3 vec.Int16x16, k int, half vec.Int32x8, unused vec.Uint32x8) vec.Int32x8 {
+	f := &eightFactors[k]
+	sum := v0.DotProductPairs(vec.LoadInt16x16Array(&f[0])).Add(v1.DotProductPairs(vec.LoadInt16x16Array(&f[1])))
+	sum = sum.Add(v2.DotProductPairs(vec.LoadInt16x16Array(&f[2]))).Add(v3.DotProductPairs(vec.LoadInt16x16Array(&f[3])))
+	return sum.Add(half).ShiftRight(unused)
+}
+
+// rowPairOrder puts the two rows from a pack instruction into the two halves of a vector.
+var rowPairOrder = [8]uint32{0, 1, 4, 5, 2, 3, 6, 7}
+
+// forwardEight makes the transform of a block of 8x8 differences.
+//
+// Parameters: Refer to [forwardFour].
+func forwardEight(dst, src []int16, stride int, first, second uint) {
+	in, out := newView(src, stride, 8, 8), newView(dst, 8, 8, 8)
+	order := vec.LoadUint32x8(rowPairOrder[:])
+	// The vector i has the rows i and i+4. Refer to forwardFour for the passes.
+	r0 := vec.Int16x16{}.SetLo(in.load8(0)).SetHi(in.load8(4 * stride)).AsInt32x8()
+	r1 := vec.Int16x16{}.SetLo(in.load8(stride)).SetHi(in.load8(5 * stride)).AsInt32x8()
+	r2 := vec.Int16x16{}.SetLo(in.load8(2 * stride)).SetHi(in.load8(6 * stride)).AsInt32x8()
+	r3 := vec.Int16x16{}.SetLo(in.load8(3 * stride)).SetHi(in.load8(7 * stride)).AsInt32x8()
+	for _, shift := range [2]uint{first, second} {
+		a, b := r0.InterleaveLoGrouped(r2), r0.InterleaveHiGrouped(r2)
+		c, d := r1.InterleaveLoGrouped(r3), r1.InterleaveHiGrouped(r3)
+		v0, v1 := a.InterleaveLoGrouped(c).AsInt16x16(), a.InterleaveHiGrouped(c).AsInt16x16()
+		v2, v3 := b.InterleaveLoGrouped(d).AsInt16x16(), b.InterleaveHiGrouped(d).AsInt16x16()
+		h, u := vec.BroadcastInt32x8(1<<(shift-1)), vec.BroadcastUint32x8(uint32(shift))
+		r0 = sumEight(v0, v1, v2, v3, 0, h, u).SaturateToInt16ConcatGrouped(sumEight(v0, v1, v2, v3, 4, h, u)).AsInt32x8().Permute(order)
+		r1 = sumEight(v0, v1, v2, v3, 1, h, u).SaturateToInt16ConcatGrouped(sumEight(v0, v1, v2, v3, 5, h, u)).AsInt32x8().Permute(order)
+		r2 = sumEight(v0, v1, v2, v3, 2, h, u).SaturateToInt16ConcatGrouped(sumEight(v0, v1, v2, v3, 6, h, u)).AsInt32x8().Permute(order)
+		r3 = sumEight(v0, v1, v2, v3, 3, h, u).SaturateToInt16ConcatGrouped(sumEight(v0, v1, v2, v3, 7, h, u)).AsInt32x8().Permute(order)
+	}
+	out.storePart(0, 16, r0.ConcatPermute128Scalars(0, 2, r1).AsInt16x16())
+	out.storePart(16, 16, r2.ConcatPermute128Scalars(0, 2, r3).AsInt16x16())
+	out.storePart(32, 16, r0.ConcatPermute128Scalars(1, 3, r1).AsInt16x16())
+	out.storePart(48, 16, r2.ConcatPermute128Scalars(1, 3, r3).AsInt16x16())
 	vec.ClearUpperHalves()
 }
 
@@ -63,9 +147,20 @@ var (
 	// oppositeFactors has the factors of the value i and of the opposite value. The first index is 1 for the rows with an odd number
 	// in the matrix for the size of the block. For these, the two factors have different signs.
 	oppositeFactors [2][maxTUSize][maxTUSize / 2]int32
+
+	// eightFactors has the factors of the values 2i and 2i+1 for each row of the matrix for 8x8 values. They fill full vectors, because
+	// the code is much slower if it makes the vectors from single numbers.
+	eightFactors [8][4][16]int16
 )
 
 func init() {
+	for row := range eightFactors {
+		for i := range eightFactors[row] {
+			for j := range eightFactors[row][i] {
+				eightFactors[row][i][j] = int16(transform32[row*maxTUSize/8][2*i+j&1])
+			}
+		}
+	}
 	for row, factors := range transform32 {
 		for i := range neighborFactors[row] {
 			neighborFactors[row][i] = pixelvec.JoinFactors(int16(factors[2*i]), int16(factors[2*i+1]))
@@ -77,15 +172,14 @@ func init() {
 	}
 }
 
-// writeSums calculates one row of the output from pairs of rows.
+// writeSums calculates 16 values of one row of the output from pairs of rows.
 //
 // Parameters:
 //   - dst: The output for the row.
-//   - size: The size of the block. If it is 8, there are only 8 columns.
 //   - shift: The number of bits to remove from the result.
 //   - pairs: The values of two rows in turn, with 32 values for each pair of rows.
 //   - factors: The factors of each pair.
-func writeSums(dst []int16, size int, shift uint, pairs [][32]int16, factors []int32) {
+func writeSums(dst []int16, shift uint, pairs [][32]int16, factors []int32) {
 	low := vec.BroadcastInt32x8(1 << (shift - 1))
 	high, unused := low, vec.BroadcastUint32x8(uint32(shift))
 	factors = factors[:len(pairs)]
@@ -94,12 +188,7 @@ func writeSums(dst []int16, size int, shift uint, pairs [][32]int16, factors []i
 		low = low.Add(vec.LoadInt16x16(p[:]).DotProductPairs(f))
 		high = high.Add(vec.LoadInt16x16(p[16:]).DotProductPairs(f))
 	}
-	sum := low.ShiftRight(unused).SaturateToInt16ConcatGrouped(high.ShiftRight(unused))
-	if size == 8 {
-		sum.GetLo().Store(dst)
-	} else {
-		sum.Store(dst)
-	}
+	low.ShiftRight(unused).SaturateToInt16ConcatGrouped(high.ShiftRight(unused)).Store(dst)
 }
 
 // storePair puts the values of two rows in turn.
@@ -118,7 +207,7 @@ func storePair(to *[32]int16, a, b vec.Int16x16) {
 // Parameters:
 //   - dst, src: The output and the input, without a space between the rows.
 //   - x: The first column.
-//   - size: The size of the block, from 8 to 32. If it is 8, there are only 8 columns.
+//   - size: The size of the block, 16 or 32.
 //   - shift: The number of bits to remove from the result.
 //   - memory: The temporary values.
 func forwardDifferences(dst, src *[maxTUSize * maxTUSize]int16, x, size int, shift uint, memory *transformMemory) {
@@ -134,13 +223,13 @@ func forwardDifferences(dst, src *[maxTUSize * maxTUSize]int16, x, size int, shi
 			c.Add(d).Store(memory.sums[(i+1)*16:])
 		}
 		for k := 1; k < n; k += 2 {
-			writeSums(out[k*step*size/maxTUSize*size:], size, shift, memory.pairs[:half/2], neighborFactors[k*step][:])
+			writeSums(out[k*step*size/maxTUSize*size:], shift, memory.pairs[:half/2], neighborFactors[k*step][:])
 		}
 		values, rows, x = memory.sums[:], 16, 0
 	}
 	storePair(&memory.pairs[0], vec.LoadInt16x16(memory.sums[:]), vec.LoadInt16x16(memory.sums[16:]))
-	writeSums(out, size, shift, memory.pairs[:1], neighborFactors[0][:])
-	writeSums(out[size/2*size:], size, shift, memory.pairs[:1], neighborFactors[maxTUSize/2][:])
+	writeSums(out, shift, memory.pairs[:1], neighborFactors[0][:])
+	writeSums(out[size/2*size:], shift, memory.pairs[:1], neighborFactors[maxTUSize/2][:])
 }
 
 // forwardColumns makes the transform of 16 columns. All values can have 16 bits.
@@ -152,7 +241,7 @@ func forwardColumns(dst, src *[maxTUSize * maxTUSize]int16, x, size int, shift u
 		storePair(&memory.pairs[i], vec.LoadInt16x16(src[i*size+x:]), vec.LoadInt16x16(src[(size-1-i)*size+x:]))
 	}
 	for k := range size {
-		writeSums(dst[k*size+x:], size, shift, memory.pairs[:half], oppositeFactors[k&1][k*maxTUSize/size][:])
+		writeSums(dst[k*size+x:], shift, memory.pairs[:half], oppositeFactors[k&1][k*maxTUSize/size][:])
 	}
 }
 

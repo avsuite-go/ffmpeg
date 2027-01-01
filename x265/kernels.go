@@ -44,6 +44,9 @@ type kernels[P sample] struct {
 	subtract    func(dst []int16, strideD int, a []P, strideA int, b []P, strideB, width, height int)
 	addResidual func(dst []P, strideD int, prediction []P, strideP int, residual []int16, strideR, width, height, limit int)
 	countEdges  func(source []P, strideS int, recon []P, at, strideR, d, width, height int, counts, sums *[saoClasses]int32)
+
+	planar func(dst []P, stride int, edge []P, size int)
+	slant  func(dst []P, stride int, line []P, at, size, angle int)
 }
 
 // coefficientKernels has the functions for coefficients that use most of the time. Refer to kernels.
@@ -59,6 +62,7 @@ func plainKernels[P sample]() kernels[P] {
 	return kernels[P]{
 		sad: sad[P], satd: satd[P], sa8d: sa8d[P], sse: sse[P], psychoCost: psychoCost[P],
 		mean: mean[P], subtract: subtract[P], addResidual: addResidual[P], countEdges: countEdges[P],
+		planar: predictPlanar[P], slant: slant[P],
 	}
 }
 

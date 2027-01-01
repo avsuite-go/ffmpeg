@@ -18,6 +18,7 @@ package x265
 import (
 	"fmt"
 	"iter"
+	"math/bits"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -111,6 +112,14 @@ func kernelCases[P sample](sizes [][2]int) (cases []kernelCase[P]) {
 		add("addResidual", w, h, func(k *kernels[P], in *kernelInput[P], out *kernelOutput[P]) {
 			k.addResidual(out.pixels, w, in.a[testOrigin:], testStride, in.residual, testStride, w, h, 1<<in.depth-1)
 		})
+		if w == h && bits.OnesCount(uint(w)) == 1 && w <= maxTUSize {
+			add("planar", w, h, func(k *kernels[P], in *kernelInput[P], out *kernelOutput[P]) { k.planar(out.pixels, w, in.a, w) })
+			for _, angle := range []int{-32, -21, -2, 5, 26} {
+				add(fmt.Sprint("slant ", angle), w, h, func(k *kernels[P], in *kernelInput[P], out *kernelOutput[P]) {
+					k.slant(out.pixels, w, in.a, w, w, angle)
+				})
+			}
+		}
 		for kind := range saoBand {
 			add(fmt.Sprint("countEdges ", kind), w-1, h, func(k *kernels[P], in *kernelInput[P], out *kernelOutput[P]) {
 				k.countEdges(in.a, testStride, in.b, testOrigin, testStride, edgeSteps(kind, testStride), w-1, h, &out.counts[0], &out.counts[1])

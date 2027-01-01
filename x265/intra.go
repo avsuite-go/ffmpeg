@@ -135,22 +135,33 @@ func predictAngle[P sample](dst []P, stride int, edge []P, size, mode int, filte
 				buffer[start-1-i] = left[sum>>8-1]
 			}
 		}
-		for y := range size {
-			sum := (y + 1) * angle
-			fraction := sum & 31
-			ref := buffer[start+1+sum>>5:][:size+1]
-			row := dst[y*stride:][:size]
-			if fraction == 0 {
-				copy(row, ref)
-				continue
-			}
-			for x := range row {
-				row[x] = P(((32-fraction)*int(ref[x]) + fraction*int(ref[x+1]) + 16) >> 5)
-			}
-		}
+		fastest[P]().slant(dst, stride, buffer[:], start+1, size, angle)
 	}
 	if horizontal {
 		transposeSquare(dst, stride, size)
+	}
+}
+
+// slant fills a block with samples in the direction of an angle.
+//
+// Parameters:
+//   - dst, stride: The output and the distance between its rows.
+//   - line, at: The samples above the block, and the position of the sample above the first column.
+//   - size: The size of the block.
+//   - angle: The distance to the right for each row, in 1/32 of a pixel.
+func slant[P sample](dst []P, stride int, line []P, at, size, angle int) {
+	for y := range size {
+		sum := (y + 1) * angle
+		fraction := sum & 31
+		ref := line[at+sum>>5:][:size+1]
+		row := dst[y*stride:][:size]
+		if fraction == 0 {
+			copy(row, ref)
+			continue
+		}
+		for x := range row {
+			row[x] = P(((32-fraction)*int(ref[x]) + fraction*int(ref[x+1]) + 16) >> 5)
+		}
 	}
 }
 
@@ -179,7 +190,7 @@ func transposeSquare[P sample](pix []P, stride, size int) {
 func predictIntra[P sample](dst []P, stride int, edge []P, size, mode int, filter bool, limit int) {
 	switch mode {
 	case modePlanar:
-		predictPlanar(dst, stride, edge, size)
+		fastest[P]().planar(dst, stride, edge, size)
 	case modeDC:
 		predictMean(dst, stride, edge, size, filter)
 	default:
