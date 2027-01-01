@@ -354,7 +354,7 @@ func (f *frameFilter[P]) isComplete() bool {
 //   - y, height: The range of rows.
 func (f *frameFilter[P]) addErrors(y, height int) {
 	recon, source := f.frame.recon, f.frame.source
-	width := f.params.Width - f.params.ConformanceRight
+	width := f.params.Width - f.params.conformance.right
 	for i := range recon.planeCount() {
 		w, h := width, height
 		if i != 0 {

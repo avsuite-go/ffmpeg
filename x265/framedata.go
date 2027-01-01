@@ -70,7 +70,6 @@ type frameData struct {
 	setIndex      int     // The number of the set of references for multiple passes.
 	rateQP        float64 // The mean quantizer from the rate control.
 	meanQP        float64 // The mean quantizer after the adaptive quantization.
-	rateFactor    float64
 	hasReferences bool
 
 	refreshStart, refreshEnd int // The columns that the periodic refresh encodes without other pictures.

@@ -203,7 +203,7 @@ func (c *cuData) spatialCandidates(part, pu, limit int, both bool, m *mergeList)
 	fraction, offset := partSizes[shape][pu][0], partSizes[shape][pu][1]
 	width, height := (fraction>>4)*size>>2, (fraction&15)*size>>2
 	x, y := (offset>>4)*size>>2, (offset&15)*size>>2
-	aboveLeft, aboveRight, belowLeft := c.corners(pu)
+	_, aboveRight, belowLeft := c.corners(pu)
 	// Units in the same block of 4x4 pixels are one region, and a candidate from the same region is not permitted.
 	usable := func(cu *cuData, at, nx, ny int) bool {
 		return cu != nil && (nx>>2 != x>>2 || ny>>2 != y>>2) && cu.isInter(at)
@@ -245,7 +245,6 @@ func (c *cuData) spatialCandidates(part, pu, limit int, both bool, m *mergeList)
 			m.add(cu, at, both)
 		}
 	}
-	_ = aboveLeft
 }
 
 // temporalCandidate adds the motion of the unit at the same position in a different picture.

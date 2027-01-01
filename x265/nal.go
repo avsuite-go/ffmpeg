@@ -101,3 +101,13 @@ func (l *unitList) addRows(rows []bitstream) (sizes []int, largest int) {
 	l.rows = out
 	return sizes, largest
 }
+
+// take returns copies of the units, and removes them from the list.
+func (l *unitList) take() []Unit {
+	units, data := make([]Unit, len(l.units)), append([]byte(nil), l.buffer...)
+	for i, u := range l.units {
+		units[i] = Unit{Type: u.kind, Data: data[u.first:u.end:u.end]}
+	}
+	l.reset()
+	return units
+}

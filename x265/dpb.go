@@ -57,7 +57,7 @@ func (b *pictureBuffer[P]) recycle() {
 			continue
 		}
 		b.freeCoded = append(b.freeCoded, codedPicture[P]{f.data, f.recon})
-		f.data, f.recon = nil, nil
+		f.data, f.recon, f.chromaExtended = nil, nil, false
 		b.free = append(b.free, f)
 	}
 	clear(b.pictures[len(kept):])

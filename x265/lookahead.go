@@ -140,6 +140,13 @@ func (l *lookahead[P]) flush() {
 	l.mutex.Unlock()
 }
 
+// fill tells the lookahead that the encoder can take frames before the lookahead is full.
+func (l *lookahead[P]) fill() {
+	l.mutex.Lock()
+	l.filled = true
+	l.mutex.Unlock()
+}
+
 // startDecision starts a decision in the background if there are sufficient frames. The caller must hold the lock.
 func (l *lookahead[P]) startDecision() {
 	if l.busy || len(l.input) < l.fullSize {

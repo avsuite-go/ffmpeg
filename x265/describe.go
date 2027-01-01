@@ -19,6 +19,7 @@ package x265
 
 import (
 	"fmt"
+	"math/bits"
 	"strings"
 )
 
@@ -59,6 +60,9 @@ func (d *describer) flags(names ...string) {
 		d.flag(false, name)
 	}
 }
+
+// buildInfo returns a text about the program and the number of bits of a pixel.
+func (p *Parameters) buildInfo() string { return fmt.Sprintf("[Go][%d bit] %dbit", bits.UintSize, p.BitDepth) }
 
 // describe returns a text with all settings. The stream and the file with the statistics have it. It has the same order
 // and the same format as the text from the C program.

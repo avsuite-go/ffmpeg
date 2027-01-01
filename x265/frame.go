@@ -90,7 +90,6 @@ type frameInfo struct {
 	temporal      int
 	fieldNumber   int
 	sameLayer     bool
-	rate          rateFrame
 	bufferEnd     int
 }
 
@@ -98,13 +97,6 @@ type frameInfo struct {
 type Message struct {
 	Type int
 	Data []byte
-}
-
-// rateFrame has the values of the rate control at the start of a frame.
-type rateFrame struct {
-	quantizer  float64
-	frameSize  float64
-	bufferFill float64
 }
 
 // frame is a frame with its pixels.

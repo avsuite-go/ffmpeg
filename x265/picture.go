@@ -17,6 +17,8 @@
 
 package x265
 
+import "encoding/binary"
+
 // plane has the pixels of one plane of a picture and a margin on each side.
 type plane[P sample] struct {
 	pix              []P
@@ -151,17 +153,18 @@ type brightness struct {
 // load copies a picture from the caller. It also makes the size of the pixels correct.
 //
 // Parameters:
-//   - planes, strides: The pixels from the caller and the distances between the rows.
+//   - planes, strides: The pixels from the caller, and the distances between the rows in bytes. A pixel with more than
+//     8 bits has two bytes, and the low byte is first.
 //   - depth: The number of bits of the pixels from the caller.
 //   - p: The settings.
-func (p *picture[P]) load(planes [3][]P, strides [3]int, depth int, params *Parameters) (light brightness) {
-	width, height := params.Width-params.ConformanceRight, params.Height-params.ConformanceBottom
+func (p *picture[P]) load(planes [3][]byte, strides [3]int, depth int, params *Parameters) (light brightness) {
+	width, height := params.Width-params.conformance.right, params.Height-params.conformance.bottom
 	padX, padY := roundUp(width, 16)-width, roundUp(height, 16)-height
 	if padX == 0 {
-		padX = params.ConformanceRight
+		padX = params.conformance.right
 	}
 	if padY == 0 {
-		padY = params.ConformanceBottom
+		padY = params.conformance.bottom
 	}
 	// The picture of half the size needs one more row and one more column.
 	padX, padY = padX+1, padY+1
@@ -195,22 +198,31 @@ func (p *picture[P]) load(planes [3][]P, strides [3]int, depth int, params *Para
 // copyDepth copies a row and changes the number of bits.
 //
 // Parameters:
-//   - dst, src: The output and the input.
+//   - dst: The output.
+//   - src: The bytes of the input. A pixel with more than 8 bits has two bytes, and the low byte is first.
 //   - from, to: The number of bits in the input and in the output.
-func copyDepth[P sample](dst, src []P, from, to int) {
-	src = src[:len(dst)]
+func copyDepth[P sample](dst []P, src []byte, from, to int) {
+	if from == 8 {
+		src = src[:len(dst)]
+		if same, ok := any(dst).([]uint8); ok {
+			copy(same, src)
+			return
+		}
+		for i, v := range src {
+			dst[i] = P(uint32(v) << (to - 8))
+		}
+		return
+	}
+	src = src[:2*len(dst)]
 	limit := uint32(1)<<to - 1
-	switch {
-	case from == to && to == 8:
-		copy(dst, src)
-	case from > to:
-		for i, v := range src {
-			dst[i] = P(uint32(v) >> (from - to) & limit)
+	if from > to {
+		for i := range dst {
+			dst[i] = P(uint32(binary.LittleEndian.Uint16(src[2*i:])) >> (from - to) & limit)
 		}
-	default:
-		for i, v := range src {
-			dst[i] = P(uint32(v) << (to - from) & limit)
-		}
+		return
+	}
+	for i := range dst {
+		dst[i] = P(uint32(binary.LittleEndian.Uint16(src[2*i:])) << (to - from) & limit)
 	}
 }
 

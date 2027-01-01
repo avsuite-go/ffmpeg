@@ -28,7 +28,7 @@ const noiseCategories = 16 // Four sizes, for the brightness and the colors, for
 type noiseReduction struct {
 	sums    [noiseCategories][maxTUSize * maxTUSize]uint32
 	counts  [noiseCategories]uint32
-	offsets *[noiseCategories][maxTUSize * maxTUSize]uint16 // The values to subtract, or nil.
+	offsets *noiseOffsets // The values to subtract, or nil.
 }
 
 // quantStep has the values that the quantizer calculates from its parameter.
