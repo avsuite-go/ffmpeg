@@ -67,21 +67,23 @@ func (m *levelMap) find(scan []uint16, levels []int16, count int) {
 	for at := 0; ; at += coefficientGroup {
 		group, order := at>>log2CoefficientGroup, scan[at:][:coefficientGroup]
 		var signs, flags uint16
-		n := uint(0)
-		for i, position := range order {
-			v := levels[position]
-			flags <<= 1
-			if v != 0 {
-				flags |= 1
-				signs |= uint16(v) >> 15 << n
-				n++
-				if count--; count == 0 {
-					m.last, m.signs[group], m.flags[group], m.counts[group] = at+i, signs, flags, uint8(n)
-					return
-				}
-			}
+		n := uint16(0)
+		// The code has no branches for the values, because a processor cannot predict them.
+		for _, position := range order {
+			v := uint16(levels[position])
+			set := (v | -v) >> 15
+			flags = flags<<1 | set
+			signs |= v >> 15 << (n & 15)
+			n += set
+		}
+		if count -= int(n); count == 0 {
+			after := bits.TrailingZeros16(flags)
+			m.last, flags = at+coefficientGroup-1-after, flags>>after
 		}
 		m.signs[group], m.flags[group], m.counts[group] = signs, flags, uint8(n)
+		if count == 0 {
+			return
+		}
 	}
 }
 
@@ -144,7 +146,8 @@ func (e *entropyCoder) codeCoefficients(c *cuData, levels []int16, part, log2Siz
 			if log2Size == 2 {
 				pattern = 4
 			}
-			table, contexts := &flagContexts[pattern], e.contexts[flagContext:]
+			table, contexts := &flagContexts[pattern], (*[flagContextsLuma]uint8)(e.contexts[flagContext:])
+			fraction := e.fraction
 			for at := start; at >= 0; at-- {
 				position := int(scan4[at]) & 15
 				flag := flags & 1
@@ -154,19 +157,21 @@ func (e *entropyCoder) codeCoefficients(c *cuData, levels []int16, part, log2Siz
 					if at|i == 0 {
 						context = 0
 					}
+					state := &contexts[context]
 					if e.out == nil {
-						state := &contexts[context]
-						e.fraction += uint64(entropyBits[(uint32(*state)^flag)&127])
-						*state = nextStates[*state&127][flag]
+						old := *state & 127
+						fraction += uint64(entropyBits[uint32(old)^flag])
+						*state = nextStates[old][flag]
 					} else {
-						e.writeCode(flag, &contexts[context])
+						e.writeCode(flag, state)
 					}
 				}
 				if flag != 0 {
-					sizes[found] = uint16(abs(levels[first+position>>2<<log2Size+position&3]))
+					sizes[found&15] = uint16(abs(levels[first+position>>2<<log2Size+position&3]))
 					found++
 				}
 			}
+			e.fraction = fraction
 		}
 		if n := int(m.counts[i]); n > 0 {
 			set := toInt(c1 == 0)
