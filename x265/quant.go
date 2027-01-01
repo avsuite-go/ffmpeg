@@ -64,9 +64,8 @@ type quantizer[P sample] struct {
 	lists    *scalingList
 	coder    *entropyCoder
 	steps    [3]quantStep
-	psyScale int64            // The strength of the model of the visible structure, with 8 bits for the fraction.
-	noise    []noiseReduction // One for each frame encoder, or nil.
-	current  *noiseReduction
+	psyScale int64           // The strength of the model of the visible structure, with 8 bits for the fraction.
+	current  *noiseReduction // The caller sets this field before each coding tree unit. It can be nil.
 
 	residual  [maxTUSize * maxTUSize]int16 // The coefficients before the quantizer.
 	source    [maxTUSize * maxTUSize]int16 // The coefficients of the source.
@@ -90,9 +89,6 @@ type quantizer[P sample] struct {
 func (q *quantizer[P]) initialize(p *Parameters, lists *scalingList, coder *entropyCoder) {
 	q.params, q.lists, q.coder = p, lists, coder
 	q.psyScale = int64(p.PsyRDOQ * 256)
-	if p.NoiseIntra != 0 || p.NoiseInter != 0 {
-		q.noise = make([]noiseReduction, p.FrameThreads)
-	}
 }
 
 // setQP selects the quantizer for a coding unit.
@@ -101,9 +97,6 @@ func (q *quantizer[P]) initialize(p *Parameters, lists *scalingList, coder *entr
 //   - c: The coding unit.
 //   - qp: The quantizer for the brightness.
 func (q *quantizer[P]) setQP(c *cuData, qp int) {
-	if q.noise != nil {
-		q.current = &q.noise[c.data.encoder]
-	}
 	depth := q.params.BitDepth
 	q.steps[0].set(qp+6*(depth-8), depth, q.params.costs)
 	if c.format == chroma400 {
