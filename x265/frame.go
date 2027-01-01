@@ -17,6 +17,8 @@
 
 package x265
 
+import "sync/atomic"
+
 const maxDistance = maxBFrames + 2 // The number of distances between two frames in the lookahead, with the distance 0.
 
 // lowResolution has the data that the lookahead calculates for a frame from a picture of half the size.
@@ -117,13 +119,14 @@ type rateFrame struct {
 // frame is a frame with its pixels.
 type frame[P sample] struct {
 	frameInfo
-	source          *picture[P]
-	recon           *picture[P] // The decoded picture, or nil before the encoder starts.
-	planes          [4]plane[P] // The picture of half the size, and the pictures at half positions between its pixels.
-	weighted        []plane[P]  // The buffers for pictures of half the size with weights.
-	edges           plane[P]    // The edges in the picture, if an option uses them.
-	chromaExtended  bool
-	countReferences int // The number of frame encoders that use the frame.
+	source         *picture[P]
+	recon          *picture[P] // The decoded picture, or nil before the encoder starts.
+	planes         [4]plane[P] // The picture of half the size, and the pictures at half positions between its pixels.
+	weighted       []plane[P]  // The buffers for pictures of half the size with weights.
+	edges          plane[P]    // The edges in the picture, if an option uses them.
+	chromaExtended bool
+	references     [2][maxReferences + 1]*frame[P] // The reference pictures of the frame.
+	users          atomic.Int32                    // The number of frame encoders that use the frame, and 1 more until the output.
 }
 
 // newFrame returns a frame with its buffers.

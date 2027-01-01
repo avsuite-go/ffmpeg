@@ -21,6 +21,7 @@ package x265
 const (
 	maxReferencePictures = 16
 	maxReferenceSets     = 64
+	maxMergeCandidates   = 5
 )
 
 // referenceSet tells a decoder which pictures it must keep.
@@ -232,7 +233,7 @@ type slice struct {
 	endAddress     int
 	lowDelay       bool // All references are before the picture.
 	filterAcross   bool
-	sao            int
+	sao            bool
 	baseQP         int // The start value of the quantizer in the parameter set, less 26.
 	defaultCount   [2]int
 	setsInSequence int
@@ -275,6 +276,11 @@ func (s *slice) isIntra() bool { return s.kind == sliceI }
 
 // isB returns true if the slice has predictions from two lists.
 func (s *slice) isB() bool { return s.kind == sliceB }
+
+// hasWeights returns true if the stream has weights for the references of the slice.
+func (s *slice) hasWeights() bool {
+	return s.kind == sliceP && s.pps.weightedP || s.kind == sliceB && s.pps.weightedB
+}
 
 // realEndAddress returns the address of the unit after the last unit that is in the picture.
 //

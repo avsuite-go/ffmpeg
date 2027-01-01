@@ -69,7 +69,7 @@ func (r *predictor[P]) predictInter(c *cuData, u region, dst *block[P], luma, ch
 		last = dst.count
 	}
 	s := c.slice
-	weighted := s.isB() && s.pps.weightedB || !s.isB() && s.pps.weightedP
+	weighted := s.hasWeights()
 	var used [2]*[3]weight
 	var from [2]*picture[P]
 	var mv [2]vector
