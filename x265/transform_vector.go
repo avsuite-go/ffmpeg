@@ -85,8 +85,9 @@ func forwardFour(dst, src []int16, stride int, first, second uint) {
 	// Each vector has two rows. A pass multiplies the rows, and its output has the rows and the columns in exchange.
 	a, b := in.load4(0, stride), in.load4(2*stride, 3*stride)
 	for _, shift := range [2]uint{first, second} {
-		low, high := a.AsInt32x4().InterleaveLo(b.AsInt32x4()), a.AsInt32x4().InterleaveHi(b.AsInt32x4())
-		left, right := low.InterleaveLo(high).AsInt16x8(), low.InterleaveHi(high).AsInt16x8()
+		p, q := a.ToBits().AsUint32x4(), b.ToBits().AsUint32x4()
+		low, high := p.InterleaveLo(q), p.InterleaveHi(q)
+		left, right := low.InterleaveLo(high).AsUint16x8().BitsToInt16(), low.InterleaveHi(high).AsUint16x8().BitsToInt16()
 		half, unused := vec.BroadcastInt32x4(1<<(shift-1)), vec.BroadcastUint32x4(uint32(shift))
 		a = sumFour(left, right, 0, half, unused).SaturateToInt16Concat(sumFour(left, right, 1, half, unused))
 		b = sumFour(left, right, 2, half, unused).SaturateToInt16Concat(sumFour(left, right, 3, half, unused))

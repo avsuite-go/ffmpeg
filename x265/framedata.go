@@ -121,19 +121,6 @@ func (p *progress) set(v int) {
 	p.mutex.Unlock()
 }
 
-// add increases the number.
-//
-// Parameters:
-//   - v: The increase.
-func (p *progress) add(v int) {
-	p.mutex.Lock()
-	p.value += v
-	if p.waiting != nil {
-		p.waiting.Broadcast()
-	}
-	p.mutex.Unlock()
-}
-
 // get returns the number.
 func (p *progress) get() int {
 	p.mutex.Lock()

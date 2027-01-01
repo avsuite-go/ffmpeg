@@ -227,7 +227,7 @@ func (l *lookahead[P]) finishTree(low *lowResolution, duration float64) {
 		if !ok {
 			continue
 		}
-		change := l.treeStrength * ratio
+		change := float64(l.treeStrength * ratio)
 		for _, at := range l.partsOf(block, small) {
 			low.treeOffsets[at] = low.aqOffsets[at] - change
 		}

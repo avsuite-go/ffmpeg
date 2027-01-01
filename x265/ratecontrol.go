@@ -41,7 +41,7 @@ const (
 //
 // Parameters:
 //   - qp: The quantizer.
-func qpToScale(qp float64) float64 { return 0.85 * libm.Pow(2, (qp-12)/6) }
+func qpToScale(qp float64) float64 { return float64(0.85 * libm.Pow(2, (qp-12)/6)) }
 
 // scaleToQP returns the quantizer for a quantizer scale.
 //
@@ -201,7 +201,7 @@ func newRateControl(p *Parameters, profile *profileTierLevel) *rateControl {
 		rate.QP, rate.Bitrate = int(rate.RateFactor), 0
 		tree := 0.0
 		if rate.CUTree {
-			tree = (1 - rate.Compress) * 13.5
+			tree = float64((1 - rate.Compress) * 13.5)
 		}
 		c.rateFactor = libm.Pow(c.normalComplexity(), 1-c.compress) / qpToScale(rate.RateFactor+tree)
 		if rate.RateFactorMax != 0 {
@@ -517,7 +517,7 @@ func (c *rateControl) updatePattern(f *frameInfo, e *rateEntry) {
 
 // addP adds the quantizer of the current frame to the mean value for the P frames.
 func (c *rateControl) addP() {
-	c.sumP *= 0.95
+	c.sumP = float64(c.sumP * 0.95)
 	c.normP = float64(c.normP*0.95) + 1
 	if c.kind == sliceI {
 		c.sumP += float64(c.qp) + c.offsetI
@@ -564,7 +564,7 @@ func (c *rateControl) estimateScale(f *frameInfo, e *rateEntry) float64 {
 	e.estimated, e.newScale = e.planned, scale
 	if c.kind == sliceB && e.lastB {
 		if c.firstGroup && rate.Grain {
-			c.meanP = (c.meanP + e.unlimitedQP) / 2
+			c.meanP = float64((c.meanP + e.unlimitedQP) / 2)
 			c.lastScale[sliceP] = qpToScale(c.meanP)
 		}
 		c.firstGroup = false
@@ -621,15 +621,15 @@ func (c *rateControl) scaleOfB(f *frameInfo, e *rateEntry) float64 {
 		i0, d0, q0 = i1, d1, q1
 	}
 	if before.slice.kind == sliceB && before.frame.low.kind != typeB {
-		q0 -= c.offsetB / 2
+		q0 -= float64(c.offsetB/2)
 	}
 	if after.slice.kind == sliceB && after.frame.low.kind != typeB {
-		q1 -= c.offsetB / 2
+		q1 -= float64(c.offsetB/2)
 	}
 	var q float64
 	switch {
 	case i0 && i1:
-		q = (q0+q1)/2 + c.offsetI
+		q = float64((q0+q1)/2) + c.offsetI
 	case i0:
 		q = q1
 	case i1:
@@ -640,7 +640,7 @@ func (c *rateControl) scaleOfB(f *frameInfo, e *rateEntry) float64 {
 		q = (float64(q0*d1) + float64(q1*d0)) / (d0 + d1)
 	}
 	if f.low.kind != typeB {
-		q += c.offsetB / 2
+		q += float64(c.offsetB/2)
 	} else {
 		q += c.offsetB
 	}
@@ -765,7 +765,7 @@ func (c *rateControl) addMeanP(e *rateEntry, scale float64) {
 		if c.meanP == 0 {
 			c.meanP = e.unlimitedQP
 		}
-		c.meanP = (c.meanP + e.unlimitedQP) / 2
+		c.meanP = float64((c.meanP + e.unlimitedQP) / 2)
 	}
 }
 
@@ -813,7 +813,7 @@ func (c *rateControl) correctRate(scale float64) float64 {
 	p := c.params
 	buffer := 2 * c.tolerance * c.bitRate
 	done := float64(c.framesDone-p.FrameThreads+1) * c.frameTime
-	wanted, bits := done*c.bitRate, c.totalBits
+	wanted, bits := float64(done*c.bitRate), c.totalBits
 	if p.TotalFrames != 0 && float64(p.TotalFrames) <= 2*c.frameRate {
 		buffer = float64(p.TotalFrames) * (c.bitRate / c.frameRate)
 		bits = c.encodedBits
@@ -838,7 +838,7 @@ func (c *rateControl) scaleForGrain(overflow float64) float64 {
 	} else if overflow > 1 {
 		next = now + 1
 	}
-	current, projected := c.bitsForQP[now]*each, each*c.bitsForQP[next]
+	current, projected := float64(c.bitsForQP[now]*each), float64(each*c.bitsForQP[next])
 	switch {
 	case current > 0 && projected > 0:
 		if math.Abs(projected-c.bitRate) < math.Abs(current-c.bitRate) {

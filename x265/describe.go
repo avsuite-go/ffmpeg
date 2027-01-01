@@ -320,7 +320,7 @@ func (p *Parameters) showSettings() {
 	if p.KeyframeMax == infinite {
 		info("Keyframe min / max / scenecut", "disabled")
 	} else if p.SceneCut != 0 {
-		info("Keyframe min / max / scenecut / bias", "%d / %d / %d / %.2f", p.KeyframeMin, p.KeyframeMax, p.SceneCut, p.SceneCutBias*100)
+		info("Keyframe min / max / scenecut / bias  ", "%d / %d / %d / %.2f ", p.KeyframeMin, p.KeyframeMax, p.SceneCut, p.SceneCutBias*100)
 	}
 	if p.CbOffset != 0 || p.CrOffset != 0 {
 		info("Cb/Cr QP Offset", "%d / %d", p.CbOffset, p.CrOffset)
@@ -351,14 +351,20 @@ func (p *Parameters) showSettings() {
 	p.showTools()
 }
 
-// showTools sends a message with the names of the tools that are on.
+// showTools sends messages with the names of the tools that are on. A name that makes a line too long starts a new message.
 func (p *Parameters) showTools() {
-	var text strings.Builder
+	const limit = 80 - len("x265 [info]: tools: ")
+	line := ""
 	tool := func(on bool, format string, values ...any) {
-		if on {
-			text.WriteByte(' ')
-			fmt.Fprintf(&text, format, values...)
+		if !on {
+			return
 		}
+		name := fmt.Sprintf(format, values...)
+		if len(line)+len(name) >= limit {
+			p.log(LogInfo, "tools:%s", line)
+			line = ""
+		}
+		line += " " + name
 	}
 	tool(p.Rectangular, "rect")
 	tool(p.Asymmetric, "amp")
@@ -398,5 +404,5 @@ func (p *Parameters) showTools() {
 	tool(p.Rate.StatWrite, "stats-write")
 	tool(p.Rate.StatRead, "stats-read")
 	tool(p.SingleSEI, "single-sei")
-	p.log(LogInfo, "tools:%s", text.String())
+	p.log(LogInfo, "tools:%s", line)
 }

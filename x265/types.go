@@ -49,11 +49,9 @@ const (
 	maxFrameThreads = 16
 	maxNeighbors    = 6 // The number of candidates that the prediction of a vector examines.
 
-	qpMin        = 0
-	qpMaxSpec    = 51 // The largest quantizer that a stream can have.
-	maxQPMax     = 69 // The largest quantizer that the rate control can use.
-	minQuantStep = 0.21249999999999999
-	maxQuantStep = 615.46574234477100
+	qpMin     = 0
+	qpMaxSpec = 51 // The largest quantizer that a stream can have.
+	maxQPMax  = 69 // The largest quantizer that the rate control can use.
 
 	coefficientGroup     = 16 // The number of coefficients in a group.
 	log2CoefficientGroup = 4
@@ -64,8 +62,6 @@ const (
 	maxDynamicRange      = 15 // The number of bits of a coefficient, without the sign.
 
 	interpolationPrecision = 14 // The number of bits of the values between two passes of a filter.
-	interpolationOffset    = 1 << (interpolationPrecision - 1)
-	filterPrecision        = 6
 
 	lowResCUBits = 3 // The lookahead uses blocks of 8x8 pixels in a picture of half the size.
 	lowResCUSize = 1 << lowResCUBits

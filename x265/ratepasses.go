@@ -482,7 +482,7 @@ func (c *rateControl) blurComplexity() {
 		add := func(j int, weight float64) {
 			e := &c.saved[j]
 			distance := i - j
-			factor := weight * libm.Exp(float64(-distance*distance)/200)
+			factor := float64(weight * libm.Exp(float64(-distance*distance)/200))
 			weights += factor
 			sum += factor * (e.bitsAt(1) - float64(e.otherBits)) / time
 		}

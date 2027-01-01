@@ -261,9 +261,6 @@ func (s *slice) disableWeights() {
 	}
 }
 
-// isRandomAccess returns true if a decoder can start at this picture.
-func (s *slice) isRandomAccess() bool { return s.isIDR() || s.nalType == nalCRA }
-
 // isIDR returns true if this picture starts a new sequence.
 func (s *slice) isIDR() bool { return s.nalType == nalIDRWRADL || s.nalType == nalIDRNLP }
 

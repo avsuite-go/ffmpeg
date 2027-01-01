@@ -389,7 +389,7 @@ func (c *rateControl) fillAfterLookahead(f *frameInfo, q float64) (fill, duratio
 		scales[sliceP] = q
 	}
 	scales[sliceB], scales[sliceI] = scales[sliceP]*rate.PBFactor, scales[sliceP]/rate.IPFactor
-	wanted := c.largestRate * c.frameTime
+	wanted := float64(c.largestRate * c.frameTime)
 	for j := 0; fill >= 0; j++ {
 		kind := f.low.plannedType[j]
 		if kind == typeAuto || duration >= 1 {

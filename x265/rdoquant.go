@@ -511,8 +511,8 @@ func (q *quantizer[P]) hideSignsByCost(levels []int16, count, keep int, order co
 func (q *quantizer[P]) structureDistortion(c *cuData, source []P, strideS int, decoded []P, strideD, log2Size, plane, part int) uint64 {
 	size, depth := 1<<log2Size, q.params.BitDepth
 	shift, limit := depth-8, float64(int(1)<<depth-1)
-	c1 := uint64(int(.01*.01*limit*limit*64 + .5))
-	c2 := uint64(int(.03*.03*limit*limit*64*63 + .5))
+	c1 := uint64(int(float64(.01*.01*limit*limit*64) + .5))
+	c2 := uint64(int(float64(.03*.03*limit*limit*64*63) + .5))
 	total, squares := structureDistance(source, strideS, decoded, strideD, size, shift)
 	var first, firstSquares uint64 // The values for the first pixel of each block of 4x4 pixels.
 	for y := 0; y < size; y += 4 {

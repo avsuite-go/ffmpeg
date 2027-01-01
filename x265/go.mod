@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	github.com/avsuite-go/ffmpeg v0.0.0
+	github.com/avsuite-go/kernels/base v0.0.0-20261227120216-6857dbf13264
 	github.com/avsuite-go/kernels/ffmpeg v0.0.0-20261231142618-b02b27ea3b8d
 )
 
@@ -15,7 +16,6 @@ require (
 	github.com/avsuite-go/imagelibs/lcms v0.0.0-20261231134845-738a677eae7b // indirect
 	github.com/avsuite-go/imagelibs/openjpeg v0.0.0-20261231134845-738a677eae7b // indirect
 	github.com/avsuite-go/imagelibs/webp v0.0.0-20261231174241-8c5ee782c6fa // indirect
-	github.com/avsuite-go/kernels/base v0.0.0-20261227120216-6857dbf13264 // indirect
 	github.com/avsuite-go/kernels/dav1d v0.0.0-20261227120216-6857dbf13264 // indirect
 	github.com/dunglas/httpsfv v1.1.1 // indirect
 	github.com/kolesa-team/go-webp/v2 v2.1.0 // indirect

@@ -652,7 +652,7 @@ func countEdgesAVX2[P sample](source []P, strideS int, recon []P, at, strideR, d
 func planarBytesAVX2(dst []uint8, stride int, edge []uint8, size int) {
 	edge = edge[1:][:4*size]
 	out, above, left := newView(dst, stride, size, size), newView(edge, 0, 2*size, 1), edge[2*size:]
-	shift := vec.BroadcastUint16x16(uint16(log2(size) + 1))
+	shift := uint64(log2(size) + 1)
 	for x := 0; x < size; x += 16 {
 		part := partWidth(size - x)
 		// The sum of the parts that change only with the row, without the left sample. Each row adds the same values to it.
@@ -663,7 +663,7 @@ func planarBytesAVX2(dst []uint8, stride int, edge []uint8, size int) {
 		rest := vec.BroadcastInt16x16(int16(size)).Sub(column)
 		for y := range size {
 			sum = sum.Add(step)
-			out.storePart(y*stride+x, part, sum.Add(rest.Mul(vec.BroadcastInt16x16(int16(left[y])))).ToBits().ShiftRight(shift).BitsToInt16())
+			out.storePart(y*stride+x, part, sum.Add(rest.Mul(vec.BroadcastInt16x16(int16(left[y])))).ToBits().ShiftAllRight(shift).BitsToInt16())
 		}
 	}
 	vec.ClearUpperHalves()

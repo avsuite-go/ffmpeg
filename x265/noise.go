@@ -117,6 +117,6 @@ func emergencyOffset(lists *scalingList, step, category, i int) uint16 {
 	list := toInt(category >= 8)*3 + toInt(first == 0)
 	position := float64(step-first+1) / float64(emergencySteps-first)
 	start := float64(uint64(1)<<(step/6+16+8)) / float64(lists.quant[category&3][list][qpMaxSpec%6][i])
-	bias := (float64(libm.Pow(2, position*emergencySteps)*0.003) - 0.003) * start
+	bias := float64((float64(libm.Pow(2, position*emergencySteps)*0.003) - 0.003) * start)
 	return uint16(min(bias+0.5, largest))
 }

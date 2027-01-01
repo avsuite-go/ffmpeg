@@ -414,8 +414,8 @@ func sumSimilarity[P sample](a []P, strideA int, b []P, strideB int) (s similari
 //   - depth: The number of bits of a pixel.
 func similarity(s similaritySums, depth int) float32 {
 	limit := float64(int(1)<<depth - 1)
-	c1 := float64(float64(.01*.01*limit)*limit) * 64
-	c2 := float64(float64(float64(.03*.03*limit)*limit)*64) * 63
+	c1 := float64(float64(float64(.01*.01*limit)*limit) * 64)
+	c2 := float64(float64(float64(float64(.03*.03*limit)*limit)*64) * 63)
 	if depth == 8 {
 		a, b, c1, c2 := s.a, s.b, int32(c1+.5), int32(c2+.5)
 		variances := s.squares*64 - a*a - b*b

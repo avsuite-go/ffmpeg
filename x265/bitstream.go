@@ -27,9 +27,6 @@ type bitstream struct {
 // reset removes all bits.
 func (b *bitstream) reset() { b.bytes, b.held, b.count = b.bytes[:0], 0, 0 }
 
-// size returns the number of bits.
-func (b *bitstream) size() int { return len(b.bytes)*8 + b.count }
-
 // write adds a number with a constant number of bits.
 //
 // Parameters:
@@ -78,13 +75,6 @@ func (b *bitstream) signed(v int) {
 func (b *bitstream) alignZero() {
 	if b.count != 0 {
 		b.write(0, 8-b.count)
-	}
-}
-
-// alignOne adds bits with the value 1 until the last byte is complete.
-func (b *bitstream) alignOne() {
-	if b.count != 0 {
-		b.write(1<<(8-b.count)-1, 8-b.count)
 	}
 }
 

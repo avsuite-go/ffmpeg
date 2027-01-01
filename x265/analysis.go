@@ -596,7 +596,7 @@ func (f *frameInfo) needsFullAnalysis(c *cuData, g *geometry) bool {
 //   - depth: The number of bits of a pixel.
 func setNormalFactors[P sample](c *cuData, source *block[P], qp, depth int) {
 	limit, shift := float64(int(1)<<depth-1), depth-8
-	c1, c2 := int(.01*.01*limit*limit*64+.5), int(.03*.03*limit*limit*64*63+.5)
+	c1, c2 := int(float64(.01*.01*limit*limit*64)+.5), int(float64(.03*.03*limit*limit*64*63)+.5)
 	scale := 1 + float64(0.005*float64(qp))
 	for i := range source.count {
 		pix, size := source.planes[i], source.strides[i]

@@ -132,39 +132,6 @@ func (e *entropyCoder) codePredMode(c *cuData, part int) {
 	e.codeFlag(c.isIntra(part), contextPredMode)
 }
 
-// interModeBits returns the number of bits for the type and the shape of a prediction from other pictures.
-//
-// Parameters:
-//   - c: The coding unit.
-//   - depth: The depth of the coding unit.
-func (e *entropyCoder) interModeBits(c *cuData, depth int) int {
-	n := e.bitsOf(0, contextSkip+c.skipContext(0)) + e.bitsOf(0, contextPredMode)
-	shape := c.shape[0]
-	across, symmetric := false, uint8(size2NxN)
-	switch shape {
-	case size2Nx2N:
-		return n + e.bitsOf(1, contextShape)
-	case sizeNx2N, sizenLx2N, sizenRx2N:
-		across, symmetric = true, sizeNx2N
-	}
-	n += e.bitsOf(0, contextShape) + e.bitsOf(uint32(toInt(!across)), contextShape+1)
-	if across && depth == c.data.params.cuDepth && c.log2Size[0] != 3 {
-		n += e.bitsOf(1, contextShape+2)
-	}
-	if c.slice.sps.maxAMPDepth > depth {
-		n += e.bitsOf(uint32(toInt(shape == symmetric)), contextShape+3) + toInt(shape != symmetric)
-	}
-	return n
-}
-
-// intraModeBits returns the number of bits for the type of a prediction from the same picture.
-//
-// Parameters:
-//   - c: The coding unit.
-func (e *entropyCoder) intraModeBits(c *cuData) int {
-	return e.bitsOf(0, contextSkip+c.skipContext(0)) + e.bitsOf(1, contextPredMode)
-}
-
 // codeShape writes the shape of the prediction units.
 //
 // Parameters:
