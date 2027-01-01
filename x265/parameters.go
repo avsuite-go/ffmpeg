@@ -270,11 +270,11 @@ type Parameters struct {
 	MaxAccessUnitSize float64
 
 	// These values come from the sizes above.
-	log2CUSize int
-	cuDepth    int // The number of times that the encoder can divide a coding tree unit.
-	unitDepth  int // The number of times that a coding tree unit can be divided to units of 4x4 pixels.
-	partitions int // The number of units of 4x4 pixels in a coding tree unit.
-	costs      *costTables
+	log2CUSize  int
+	cuDepth     int // The number of times that the encoder can divide a coding tree unit.
+	unitDepth   int // The number of times that a coding tree unit can be divided to units of 4x4 pixels.
+	partitions  int // The number of units of 4x4 pixels in a coding tree unit.
+	costs       *costTables
 	conformance window // The pixels that the encoder adds to the picture, because the size must be a multiple of a block.
 }
 

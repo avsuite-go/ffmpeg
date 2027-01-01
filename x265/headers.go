@@ -241,12 +241,12 @@ func (b *bitstream) writeDisplay(s *sequenceParameterSet) {
 	b.flag(false)
 	b.flag(d.fieldSequence)
 	b.flag(d.fieldInfoPresent)
-	b.flag(d.window.enabled)
-	if d.window.enabled {
-		b.unsigned(d.window.left)
-		b.unsigned(d.window.right)
-		b.unsigned(d.window.top)
-		b.unsigned(d.window.bottom)
+	b.flag(d.DisplayWindow)
+	if d.DisplayWindow {
+		b.unsigned(d.Left)
+		b.unsigned(d.Right)
+		b.unsigned(d.Top)
+		b.unsigned(d.Bottom)
 	}
 	b.flag(s.timingInfo)
 	if s.timingInfo {

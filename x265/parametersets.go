@@ -36,12 +36,13 @@ type streamHeaders struct {
 	pic    pictureParameterSet
 
 	// The mutex protects the fields below, and the fields of the sets that change.
-	mutex      sync.Mutex
-	baseQP     int                   // The start value of the quantizer, less 26.
-	qpCosts    [maxCodedQP]int64     // The number of bits for the slices of a group, for each start value.
-	qpFrames   int                   // The number of frames in these costs.
-	refCounts  [2][maxReferences]int // How frequently each number of references occurs in a group.
-	groupStart int                   // The number of the first frame after the group that has sets of references.
+	mutex        sync.Mutex
+	baseQP       int                   // The start value of the quantizer, less 26.
+	qpCosts      [maxCodedQP]int64     // The number of bits for the slices of a group, for each start value.
+	qpFrames     int                   // The number of frames in these costs.
+	refCounts    [2][maxReferences]int // How frequently each number of references occurs in a group.
+	framesInSets int                   // The number of frames with a set in the parameters of the sequence.
+	groupStart   int                   // The number of the first frame after the group that has sets of references.
 }
 
 // newStreamHeaders returns the parameter sets for the settings.
@@ -268,6 +269,7 @@ func (h *streamHeaders) selectReferenceSets() {
 	for i := range sets {
 		h.seq.referenceSets = append(h.seq.referenceSets, *sets[i].set)
 		position[sets[i].index] = i
+		h.framesInSets += sets[i].count
 	}
 	for i := first; i < end; i++ {
 		e := &saved[i]

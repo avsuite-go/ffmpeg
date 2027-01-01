@@ -345,11 +345,11 @@ func roundedMean(sum, count int32) int32 {
 //   - distortions, costs: The output for each class.
 func (s *saoFilter[P]) selectOffsets(plane, kind, first, last int, distortions *[saoClasses]int32, costs *[saoClasses]int64) {
 	depth := s.params.BitDepth
-	shift, limit, lambda := max(depth-10, 0), int32(1)<<min(depth-5, 5)-1, s.lambda[toInt(plane != 0)]
+	limit, lambda := int32(1)<<min(depth-5, 5)-1, s.lambda[toInt(plane != 0)]
 	for class := first; class <= last; class++ {
 		count, sum, offset := s.numbers.counts[plane][kind][class], s.numbers.sums[plane][kind][class], int32(0)
 		if count != 0 {
-			offset = clip3(-limit, limit, roundedMean(sum, count<<shift))
+			offset = clip3(-limit, limit, roundedMean(sum, count))
 			if kind != saoBand {
 				if class < 3 {
 					offset = max(offset, 0)
@@ -362,7 +362,7 @@ func (s *saoFilter[P]) selectOffsets(plane, kind, first, last int, distortions *
 		for ; offset != 0; offset -= int32(signOf(int(offset))) {
 			size := abs(int(offset))
 			rate := size + 1 + toInt(kind == saoBand) - toInt(size == int(limit))
-			d := saoDistortion(count, offset<<shift, sum)
+			d := saoDistortion(count, offset, sum)
 			if cost := saoCost(int64(d), rate, lambda); cost < lowest {
 				lowest, best, distortion = cost, offset, d
 			}
@@ -662,11 +662,11 @@ func (s *saoFilter[P]) applyUnit(c *cuData, above *[3][]P) {
 //   - above: The row above the picture area, before the filter.
 func (s *saoFilter[P]) applyPlane(to *plane[P], a *saoArea, u *saoUnit, left, above []P) {
 	depth := s.params.BitDepth
-	shift, limit := max(depth-10, 0), int32(1)<<depth-1
+	limit := int32(1)<<depth - 1
 	if u.kind == saoBand {
 		var table [saoClasses]int32
 		for i, offset := range u.offsets {
-			table[(u.band+i)%saoClasses] = int32(offset) << shift
+			table[(u.band+i)%saoClasses] = int32(offset)
 		}
 		for y := range a.height {
 			row := to.pix[to.at(a.x, a.y+y):][:a.width]
@@ -679,7 +679,7 @@ func (s *saoFilter[P]) applyPlane(to *plane[P], a *saoArea, u *saoUnit, left, ab
 	var table [8]int32
 	for i, class := range saoEdgeClasses {
 		if class != 0 {
-			table[i] = int32(u.offsets[class-1]) << shift
+			table[i] = int32(u.offsets[class-1])
 		}
 	}
 	x0, y0, x1, y1 := saoBounds(a, u.kind, 0, 0)

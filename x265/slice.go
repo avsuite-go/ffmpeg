@@ -112,7 +112,6 @@ type displayInfo struct {
 	fieldSequence      bool
 	bufferPresent      bool
 	buffer             bufferInfo
-	window             window
 	unitsInTick        int
 	timeScale          int
 }

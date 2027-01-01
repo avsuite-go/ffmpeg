@@ -416,6 +416,6 @@ func (e *engine[P]) close() error {
 	for _, encoder := range e.encoders {
 		encoder.wait()
 	}
-	e.results.show(e.params)
+	e.results.show(e.params, len(e.rate.saved), e.headers.framesInSets)
 	return errors.Join(e.err, e.rate.close())
 }

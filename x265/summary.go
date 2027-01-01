@@ -139,7 +139,9 @@ func (s *qualitySums) describe(p *Parameters) string {
 //
 // Parameters:
 //   - p: The settings.
-func (s *summary) show(p *Parameters) {
+//   - saved: The number of frames from an earlier pass.
+//   - inSets: The number of those frames with a set of references in the parameters of the sequence.
+func (s *summary) show(p *Parameters, saved, inSets int) {
 	for _, kind := range []struct {
 		index int
 		name  string
@@ -163,6 +165,11 @@ func (s *summary) show(p *Parameters) {
 		size := float32(p.Width-p.conformance.right) * float32(p.Height-p.conformance.bottom)
 		size *= float32(p.BitDepth) * float32(all.frames)
 		p.log(LogInfo, "lossless compression ratio %.2f::1", size/float32(all.bits))
+	}
+	if p.MultiPassReferenceSet && p.Rate.StatRead {
+		part := func(count int) float32 { return float32(100) * float32(count) / float32(saved) }
+		p.log(LogInfo, "RPS in SPS: %d frames (%.2f%%), RPS not in SPS: %d frames (%.2f%%)", inSets, part(inSets),
+			saved-inSets, part(saved-inSets))
 	}
 	// A message that starts with a new line is for the output without a name before it.
 	if all.frames == 0 {
