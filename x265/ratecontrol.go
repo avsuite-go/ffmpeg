@@ -621,10 +621,10 @@ func (c *rateControl) scaleOfB(f *frameInfo, e *rateEntry) float64 {
 		i0, d0, q0 = i1, d1, q1
 	}
 	if before.slice.kind == sliceB && before.frame.low.kind != typeB {
-		q0 -= float64(c.offsetB/2)
+		q0 -= float64(c.offsetB / 2)
 	}
 	if after.slice.kind == sliceB && after.frame.low.kind != typeB {
-		q1 -= float64(c.offsetB/2)
+		q1 -= float64(c.offsetB / 2)
 	}
 	var q float64
 	switch {
@@ -640,7 +640,7 @@ func (c *rateControl) scaleOfB(f *frameInfo, e *rateEntry) float64 {
 		q = (float64(q0*d1) + float64(q1*d0)) / (d0 + d1)
 	}
 	if f.low.kind != typeB {
-		q += float64(c.offsetB/2)
+		q += float64(c.offsetB / 2)
 	} else {
 		q += c.offsetB
 	}
