@@ -21,6 +21,7 @@ package x265
 
 import (
 	"unsafe"
+	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 
 	"github.com/avsuite-go/kernels/base/vec"
 	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
