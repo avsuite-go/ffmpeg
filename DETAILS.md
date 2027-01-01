@@ -14,6 +14,7 @@ One repository contains several Go modules. The file `go.work` connects them.
 | `sox` | Go port of SoX. Refer to [sox/DETAILS.md](sox/DETAILS.md) | GPL 2 or later |
 | `sox/dolby` | The SoX effects for Dolby noise reduction | GPL 2 only |
 | `x264` | Go port of x264, which registers as `libx264`. Refer to [x264/DETAILS.md](x264/DETAILS.md) | GPL 2 or later |
+| `x265` | Go port of x265, which registers as `libx265`. Refer to [x265/DETAILS.md](x265/DETAILS.md) | GPL 2 or later |
 | `atmos` | The objects of Dolby Atmos. Refer to [atmos/DETAILS.md](atmos/DETAILS.md) | Apache 2.0 |
 | `wrappers/*` | Connections to external libraries. One module for each library | Depends on the library |
 | `gpu/*` | Hardware acceleration. One module for each GPU interface. Refer to [gpu/nvidia/DETAILS.md](gpu/nvidia/DETAILS.md) for NVIDIA graphics cards, and to [gpu/vulkan/DETAILS.md](gpu/vulkan/DETAILS.md) for Vulkan | LGPL 2.1 or later |
@@ -37,6 +38,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `make test-sox` | Compare the SoX effects with the C version of SoX |
 | `make test-plugins` | Compare the SoX effects that use plugins with the C version. This needs a C compiler |
 | `make test-x264` | Compare the H.264 encoder with the C version of x264 |
+| `make test-x265` | Compare the H.265 encoder with the C version of x265 |
 | `make bench` | Run the benchmarks |
 | `make parity` | Check the parity ledger and show the report |
 | `make speed` | Write the [speed dashboard](speed/README.md) again from its results. [speed/DETAILS.md](speed/DETAILS.md) tells you how to measure |
@@ -287,6 +289,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/avsort` | The sort function of FFmpeg, for lists where the order of equal elements has an effect on the output |
 | `internal/window` | The window functions for transforms and filters |
 | `internal/libm` | Sine, cosine, exponential and Bessel functions that give the same result on all processors |
+| `internal/hevcdct` | The inverse transforms of HEVC, which the decoder and the encoder in the module `x265` use |
 | `internal/cscan` | Reads numbers and words from text by the rules of the C function `sscanf`. Subtitle files with errors thus give the same result as in FFmpeg |
 | `internal/jpegxl` | The headers of JPEG XL pictures and of their frames, with the entropy decoder that the ICC profile and the table of contents need. The demuxer and the parser use them |
 | `internal/charset` | Conversion of the text in broadcast tables and in subtitles to UTF-8. It uses the package `golang.org/x/text`, because the standard library does not have these tables of characters |
@@ -300,7 +303,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/ffmpeg` | The code of the `ffmpeg` command. [The command](#the-command) describes its parts |
 | `transcode` | Does the work of the `ffmpeg` command inside a different program. The files can be in memory. Refer to [The command](#the-command) |
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands, with the core module only |
-| `gpl/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the modules `gpl`, `x264`, `gpu/nvidia` and `gpu/vulkan` |
+| `gpl/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the modules `gpl`, `x264`, `x265`, `gpu/nvidia` and `gpu/vulkan` |
 | `gpl3/cmd/ffmpeg` | The same command with the module `gpl3` |
 | `atmos/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `atmos` |
 | `gpu/nvidia/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `gpu/nvidia` |
@@ -2605,7 +2608,7 @@ To look for bad input that causes a failure, run a fuzz test. For example: `go t
 
 `scripts/build-reference.sh` downloads the FFmpeg source, checks its SHA-256 value and builds it. The build includes GPL parts. Use it only for tests, and do not distribute it.
 
-This build does not contain x264, because x264 changes the usual codec of some formats. `scripts/build-x264-reference.sh` makes a different, small build for the tests of the module `x264`.
+This build does not contain x264 and x265, because x264 changes the usual codec of some formats. `scripts/build-x264-reference.sh` and `scripts/build-x265-reference.sh` make different, small builds for the tests of the modules `x264` and `x265`.
 
 This build contains libwebp, OpenJPEG and Little CMS. `scripts/build-picture-libraries.sh` builds them. It does not contain libjxl, because the files of the port are not equal to those of libjxl. To compare the pictures of JPEG XL, use a build with `--enable-libjxl`.
 
@@ -2642,7 +2645,7 @@ To move to a new FFmpeg release, build that release and run `go run ./tools/cmd/
 - **Imports of packages with vectors:** The compiler can inline the methods of the vectors only if the package imports `simd/archsimd`. CI always runs the test `TestImports` in `internal/reftest`, which finds the packages without this import.
 - **Plugins:** If a package that uses cgo with the build tag `ffplugins` is affected, CI also tests it with this tag on Linux and macOS.
 - **Main branch:** CI builds and tests all modules on amd64 and arm64, at both levels. It also builds them for Windows and macOS.
-- **Caches:** CI keeps the Go build output and the C versions of FFmpeg, SoX and x264. It builds a C version again only when its script `scripts/build-*reference.sh` changes.
+- **Caches:** CI keeps the Go build output and the C versions of FFmpeg, SoX, x264 and x265. It builds a C version again only when its script `scripts/build-*reference.sh` changes.
 
 A change to `go.work` affects all packages, because it can change the Go version.
 

@@ -23,6 +23,7 @@ jobs:
       sox-reference: ${{ steps.affected.outputs.sox_reference }}
       vulkan: ${{ steps.windows.outputs.vulkan }}
       x264-reference: ${{ steps.affected.outputs.x264_reference }}
+      x265-reference: ${{ steps.affected.outputs.x265_reference }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,6 +96,7 @@ jobs:
           reference: ${{ needs.select.outputs.reference }}
           sox-reference: ${{ needs.select.outputs.sox-reference }}
           x264-reference: ${{ needs.select.outputs.x264-reference }}
+          x265-reference: ${{ needs.select.outputs.x265-reference }}
 
   plugins:
     name: Test plugins (${{ matrix.runner }})
@@ -116,6 +118,7 @@ jobs:
           reference: "false"
           sox-reference: ${{ runner.os == 'Linux' }} # The script for the C version is only for Linux.
           x264-reference: "false"
+          x265-reference: "false"
 
   browser:
     name: Test in a browser

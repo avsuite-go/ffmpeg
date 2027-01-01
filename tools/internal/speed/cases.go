@@ -91,6 +91,9 @@ func buildCases() []Case {
 	add("Write video", "encode-h264", "H.264 (`libx264`, preset `medium`)", 48, fromSource+"-frames:v 48 -c:v libx264 -b:v 8M"+toNull)
 	add("Write video", "encode-h264-fast", "H.264 (`libx264`, preset `veryfast`)", 120,
 		fromSource+"-frames:v 120 -c:v libx264 -preset veryfast -b:v 8M"+toNull)
+	add("Write video", "encode-hevc", "HEVC (`libx265`, preset `medium`)", 24, fromSource+"-frames:v 24 -c:v libx265 -b:v 4M"+toNull)
+	add("Write video", "encode-hevc-fast", "HEVC (`libx265`, preset `veryfast`)", 24,
+		fromSource+"-frames:v 24 -c:v libx265 -preset veryfast -b:v 4M"+toNull)
 	add("Write video", "encode-mpeg4", "MPEG-4", 120, fromSource+"-frames:v 120 -c:v mpeg4 -bf 2 -b:v 8M"+toNull)
 	add("Write video", "encode-mpeg2", "MPEG-2", 120, fromSource+"-frames:v 120 -c:v mpeg2video -bf 2 -b:v 20M"+toNull)
 	add("Write video", "encode-mjpeg", "Motion JPEG", 120, fromSource+"-frames:v 120 -c:v mjpeg -q:v 4 -pix_fmt yuvj420p"+toNull)

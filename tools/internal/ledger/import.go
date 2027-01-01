@@ -131,6 +131,8 @@ func moduleOf(c Component, deps map[string][]string, libraries map[string]Module
 	switch {
 	case slices.Contains(c.UpstreamDeps, "libx264"):
 		return X264
+	case slices.Contains(c.UpstreamDeps, "libx265"):
+		return X265
 	// FFmpeg uses lgpl_gpl for LGPL files that it builds only with --enable-gpl.
 	case slices.Contains(c.UpstreamDeps, "gpl"), slices.Contains(c.UpstreamDeps, "lgpl_gpl"):
 		return GPL

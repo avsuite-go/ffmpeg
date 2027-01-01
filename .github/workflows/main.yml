@@ -40,6 +40,7 @@ jobs:
           reference: "true"
           sox-reference: "true"
           x264-reference: "true"
+          x265-reference: "true"
 
   plugins:
     name: Test plugins (${{ matrix.runner }})
@@ -65,6 +66,7 @@ jobs:
           reference: "false"
           sox-reference: ${{ runner.os == 'Linux' }} # The script for the C version is only for Linux.
           x264-reference: "false"
+          x265-reference: "false"
 
   browser:
     name: Test in a browser

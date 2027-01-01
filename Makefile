@@ -19,8 +19,9 @@ MODULES   := $(shell go list -m -f '{{.Dir}}/...')
 REFERENCE := $(CURDIR)/.reference
 SOX       := $(CURDIR)/.reference-sox
 X264      := $(CURDIR)/.reference-x264
+X265      := $(CURDIR)/.reference-x265
 
-.PHONY: speed build test test-reference test-sox test-plugins test-x264 bench reference sox-reference x264-reference parity
+.PHONY: speed build test test-reference test-sox test-plugins test-x264 test-x265 bench reference sox-reference x264-reference x265-reference parity
 
 build:
 	go build $(MODULES)
@@ -45,6 +46,10 @@ test-plugins: sox-reference
 test-x264: x264-reference
 	X264_REFERENCE=$(X264)/bin/ffmpeg go test ./x264/...
 
+# Compare the encoder with the C version of x265.
+test-x265: x265-reference
+	X265_REFERENCE=$(X265)/bin/ffmpeg go test ./x265/...
+
 bench:
 	go test -run '^$$' -bench . $(MODULES)
 
@@ -59,6 +64,10 @@ sox-reference:
 # Build the C version of FFmpeg with x264. This occurs only one time.
 x264-reference:
 	scripts/build-x264-reference.sh $(X264)
+
+# Build the C version of FFmpeg with x265. This occurs only one time.
+x265-reference:
+	scripts/build-x265-reference.sh $(X265)
 
 # Check parity/components.csv and show the parity report.
 parity:

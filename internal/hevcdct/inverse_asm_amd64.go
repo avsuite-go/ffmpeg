@@ -18,19 +18,33 @@
 
 //go:build !purego && goexperiment.simd
 
-package hevc
+package hevcdct
 
 import (
 	"github.com/avsuite-go/kernels/base/cpu"
 	"github.com/avsuite-go/kernels/ffmpeg/pixelvec"
 )
 
-func init() { transformKernels.AddAssembly(invertTransformAsm, cpu.HasAssembly()) }
+func init() {
+	Inverse.AddAssembly(invertTransformAsm, cpu.HasAssembly())
+	Flip.AddAssembly(flipLargeAsm, cpu.HasAssembly())
+}
+
+// flipLargeAsm is a [FlipFunc] with assembly for the large blocks.
+//
+// Parameters: refer to FlipFunc.
+func flipLargeAsm(dst, src *[32 * 32]int16, size, columns int) {
+	if size < 16 {
+		flipAVX2(dst, src, size, columns)
+		return
+	}
+	flipAsm(&dst[0], &src[0], size, columns)
+}
 
 // eightFactors has the factors of the transform with 8 rows. Each element has one pair of factors eight times. The first four elements
 // are for the even rows. The others are for the odd rows: two elements for each of the first four rows of the output.
 var eightFactors = func() (factors [12][8]int32) {
-	matrix := func(row, i int) int16 { return int16(transformMatrix[4*row][i]) }
+	matrix := func(row, i int) int16 { return int16(Matrix[4*row][i]) }
 	pairs := [12]int32{
 		pixelvec.JoinFactors(64, 64), pixelvec.JoinFactors(64, -64),
 		pixelvec.JoinFactors(matrix(2, 0), matrix(6, 0)), pixelvec.JoinFactors(matrix(2, 1), matrix(6, 1)),
@@ -61,7 +75,7 @@ func invertEightAsm(block *int16, factors *[8]int32, shift uint)
 //
 // Parameters:
 //   - block: the first of the coefficients, and then the output.
-//   - pairs, sums: the fields of [transformMemory].
+//   - pairs, sums: the fields of [Memory].
 //   - factors: [pairFactors].
 //   - bits: the logarithm of the size.
 //   - count: the number of rows that can have a coefficient.
@@ -73,16 +87,16 @@ func invertColumnsAsm(block, pairs *int16, sums *int32, factors *[8][16]int32, b
 // flipAsm makes the columns of a block the rows of the output.
 //
 // Parameters:
-//   - dst, src, size, columns: refer to [flip]. The size is 16 or 32.
+//   - dst, src, size, columns: refer to [FlipFunc]. The size is 16 or 32.
 //
 //go:noescape
 func flipAsm(dst, src *int16, size, columns int)
 
-// invertTransformAsm is a [transformFunc] with assembly.
+// invertTransformAsm is a [Func] with assembly.
 //
 // Parameters:
-//   - block, bits, reach, shift, memory: refer to [transformFunc].
-func invertTransformAsm(block *[32 * 32]int16, bits uint, reach int, shift uint, memory *transformMemory) {
+//   - block, bits, reach, shift, memory: refer to [Func].
+func invertTransformAsm(block *[32 * 32]int16, bits uint, reach int, shift uint, memory *Memory) {
 	switch bits {
 	case 2:
 		invertSmall(block, shift)

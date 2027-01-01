@@ -81,23 +81,9 @@ func Configure(p *avcodec.Parameters, packing int, warn func(text string)) (conf
 		config.Profile = 8
 	}
 
-	isBT2020 := p.Color.Space == avutil.SpaceBT2020NCL && p.Color.Primaries == avutil.PrimariesBT2020
-	isKnown := true
-	switch {
-	case config.Profile == 5:
-		config.Compatibility = compatibleNone
-	case isBT2020 && p.Color.Transfer == avutil.TransferSMPTE2084:
-		config.Compatibility = compatibleHDR10
-	case isBT2020 && p.Color.Transfer == avutil.TransferAribStdB67:
-		config.Compatibility = compatibleHLG
-	case p.Color.Space == avutil.SpaceBT709 && p.Color.Primaries == avutil.PrimariesBT709 && p.Color.Transfer == avutil.TransferBT709:
-		config.Compatibility = compatibleSDR
-	default:
-		isKnown = false
-	}
-	if !isKnown || p.PixelFormat.String() != "yuv420p10le" {
-		return config, errors.New("Dolby Vision enabled, but could not determine profile and compatibility mode. " +
-			"Double-check colorspace and format settings for compatibility?")
+	isKnown := setCompatibility(&config, &p.Color, false)
+	if !isKnown || p.PixelFormat.String() != usualFormat {
+		return config, errUnknownProfile
 	}
 	if err := checkPacking(config.Profile, packing); err != nil {
 		return config, err
@@ -109,6 +95,89 @@ func Configure(p *avcodec.Parameters, packing int, warn func(text string)) (conf
 		warn("Dolby Vision metadata compression for profile 8 is known to be unsupported by many devices, use with caution.")
 	}
 	config.Level = findLevel(p, warn)
+	return config, nil
+}
+
+// usualFormat is the pixel format of the base layer.
+const usualFormat = "yuv420p10le"
+
+// errUnknownProfile is the result for a stream that cannot have Dolby Vision.
+var errUnknownProfile = errors.New("Dolby Vision enabled, but could not determine profile and compatibility mode. " +
+	"Double-check colorspace and format settings for compatibility?")
+
+// setCompatibility finds the displays that can show the base layer. It returns false if the function does not know them.
+//
+// Parameters:
+//   - config: the configuration, which has a profile.
+//   - color: the colors of the base layer.
+//   - own: true if an AV1 stream has the colors that only Dolby Vision uses.
+func setCompatibility(config *avcodec.DolbyVision, color *avutil.Color, own bool) bool {
+	isBT2020 := color.Space == avutil.SpaceBT2020NCL && color.Primaries == avutil.PrimariesBT2020
+	switch {
+	case config.Profile == 5, config.Profile == profileAV1 && own:
+		config.Compatibility = compatibleNone
+	case config.Profile != 8 && config.Profile != profileAV1:
+		return false
+	case isBT2020 && color.Transfer == avutil.TransferSMPTE2084:
+		config.Compatibility = compatibleHDR10
+	case isBT2020 && color.Transfer == avutil.TransferAribStdB67:
+		config.Compatibility = compatibleHLG
+	case color.Space == avutil.SpaceBT709 && color.Primaries == avutil.PrimariesBT709 && color.Transfer == avutil.TransferBT709:
+		config.Compatibility = compatibleSDR
+	default:
+		return false
+	}
+	return true
+}
+
+// ConfigureEncoder makes the configuration for an encoder that gets the metadata with its frames. The result has the profile 0 if the
+// stream does not contain the metadata.
+//
+// Parameters:
+//   - p: the format of the frames. The field First can have the metadata of the first frame.
+//   - enable: 1 if the metadata is necessary, 0 if the stream must not have it, and -1 to write it if the first frame has it.
+//   - compliance: tells how strictly the encoder must follow the standards.
+//   - warn: gets the messages.
+func ConfigureEncoder(p *avcodec.Parameters, enable int, compliance avutil.Compliance, warn func(text string)) (avcodec.DolbyVision, error) {
+	none := avcodec.DolbyVision{}
+	metadata, found := avutil.FindFrameData[*Metadata](p.First)
+	if enable == 0 || enable < 0 && !found {
+		return none, nil
+	}
+	config := avcodec.DolbyVision{Major: 1, HasRPU: 1, HasBase: 1}
+	switch {
+	case p.ID == avcodec.AV1:
+		config.Profile = profileAV1
+	case found:
+		config.Profile = profileOf(&metadata.Header)
+	case p.Color.Space == avutil.SpaceIPTC2 || p.Color.Space == avutil.SpaceUnspecified && p.Color.Transfer == avutil.TransferUnspecified:
+		config.Profile = 5
+	default:
+		config.Profile = 8
+	}
+	if compliance > avutil.ComplianceUnofficial && p.PixelFormat.String() != usualFormat {
+		config.Profile = 0
+	}
+	var err error
+	if config.Profile == 4 || config.Profile == 7 {
+		err = errors.New("Coding of Dolby Vision enhancement layers is currently unsupported.")
+	} else if !setCompatibility(&config, &p.Color, found && metadata.Header.FullRange) {
+		err = errUnknownProfile
+	}
+	if err != nil {
+		if enable > 0 {
+			return none, err
+		}
+		return none, nil
+	}
+	tooLarge := false
+	config.Level = findLevel(p, func(text string) {
+		tooLarge = true
+		warn(text)
+	})
+	if tooLarge && compliance >= avutil.ComplianceStrict {
+		return none, errors.New("the picture size and the frame rate exceed Dolby Vision limitations")
+	}
 	return config, nil
 }
 

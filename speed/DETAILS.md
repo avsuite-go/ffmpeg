@@ -51,7 +51,7 @@ Use `hevc_nvenc` for `gpu-hevc.mp4`, and `av1_nvenc` without `-bf 2` for `gpu-av
 - The mean in the summary is a geometric mean.
 - The colors use the limits in `tools/internal/speed/render.go`: 10% for "same", and two times for red.
 
-The originals for the processor are FFmpeg 9.1 with dav1d 1.6.0 and x264, and ImageMagick 7.1.2-39 with OpenMP. They have all of their assembly code. The reference builds for the tests do not have it, so do not use them here. The installed FFmpeg on the laptop is the version N-127043 (September 2026).
+The originals for the processor are FFmpeg 9.1 with dav1d 1.6.0, x264 and x265 4.2, and ImageMagick 7.1.2-39 with OpenMP. They have all of their assembly code. The reference builds for the tests do not have it, so do not use them here. The installed FFmpeg on the laptop is the version N-127043 (September 2026).
 
 ## Known causes of large differences
 

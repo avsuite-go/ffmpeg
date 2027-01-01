@@ -23,6 +23,7 @@ package hevc
 import (
 	"github.com/avsuite-go/ffmpeg/avcodec/cabac"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/hevcdct"
 )
 
 // These are the divisions of a coding block into parts with their own motion.
@@ -125,7 +126,7 @@ type tree struct {
 	painter painter
 	coder   cabac.Decoder
 	contexts
-	memory transformMemory
+	memory hevcdct.Memory
 	saved  contexts // The state after the second block of the row above, if the picture starts again at each row.
 
 	// These fields are for the current coding tree block.

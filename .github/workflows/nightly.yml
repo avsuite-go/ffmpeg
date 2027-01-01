@@ -99,13 +99,14 @@ jobs:
           convert() {
             local programs=$1-${{ matrix.platform }}
             "$programs/ffmpeg" -v error -f lavfi -i testsrc2=duration=1:size=320x240 -f lavfi -i sine=duration=1 \
-              -c:v "$2" -c:a aac "$1.mp4"
-            "$programs/ffprobe" -v error -count_frames -select_streams v -show_entries stream=nb_read_frames -of csv=p=0 "$1.mp4" |
+              -c:v "$2" -c:a aac "$2.mp4"
+            "$programs/ffprobe" -v error -count_frames -select_streams v -show_entries stream=nb_read_frames -of csv=p=0 "$2.mp4" |
               tr -d '\r' | tee frames.txt
             test "$(cat frames.txt)" = 25
           }
           convert ffmpeg-go mpeg4
           convert ffmpeg-go-gpl libx264
+          convert ffmpeg-go-gpl libx265
 
   publish:
     name: Publish
@@ -131,7 +132,7 @@ jobs:
             | Files | Contents | Licence |
             | --- | --- | --- |
             | `ffmpeg-go-…` | The standard edition | LGPL 2.1 or later |
-            | `ffmpeg-go-gpl-…` | Also writes H.264 video with x264, and reads some more formats | GPL 2 or later |
+            | `ffmpeg-go-gpl-…` | Also writes H.264 video with x264 and H.265 video with x265, and reads some more formats | GPL 2 or later |
 
             In the names, `darwin` is macOS, `arm64` is for ARM processors such as Apple M1, and `amd64` is for Intel and AMD processors.
 

@@ -159,6 +159,12 @@ Write H.264 video, which almost all devices can play:
 ./ffmpeg-gpl -i in.mov -crf 20 out.mp4
 ```
 
+Write H.265 video, which makes smaller files. Apple devices need the part `-tag:v hvc1`:
+
+```
+./ffmpeg-gpl -i in.mov -c:v libx265 -crf 24 -tag:v hvc1 out.mp4
+```
+
 Convert a Dolby Vision video to a video that shows the correct colors on usual screens:
 
 ```

@@ -12,4 +12,5 @@ use (
 	./sox/dolby
 	./tools
 	./x264
+	./x265
 )

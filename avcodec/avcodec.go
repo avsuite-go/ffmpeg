@@ -79,6 +79,9 @@ type Parameters struct {
 	// SideData applies to the full stream.
 	SideData SideDataList
 
+	// First has the information of the first frame, for an encoder that must know it before the start.
+	First avutil.FrameDataList
+
 	// Device is the device that a decoder or an encoder must use, or nil. Pool is the origin of the frames for an
 	// encoder, if the frames are in a device. A codec that uses them after New must retain them.
 	Device *avutil.Device

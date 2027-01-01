@@ -1,5 +1,5 @@
 name: Test packages
-description: Examine and test Go packages, and compare them with the C versions of FFmpeg, SoX and x264.
+description: Examine and test Go packages, and compare them with the C versions of FFmpeg, SoX, x264 and x265.
 inputs:
   packages:
     description: The packages to test, with a space between them.
@@ -12,6 +12,9 @@ inputs:
     required: true
   x264-reference:
     description: Set to "true" if a test needs the C version of x264.
+    required: true
+  x265-reference:
+    description: Set to "true" if a test needs the C version of x265.
     required: true
 runs:
   using: composite
@@ -49,12 +52,22 @@ runs:
     - if: inputs.x264-reference == 'true' && steps.x264-reference.outputs.cache-hit != 'true'
       shell: bash
       run: scripts/build-x264-reference.sh .reference-x264
+    - if: inputs.x265-reference == 'true'
+      id: x265-reference
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .reference-x265
+        key: reference-x265-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-x265-reference.sh') }}
+    - if: inputs.x265-reference == 'true' && steps.x265-reference.outputs.cache-hit != 'true'
+      shell: bash
+      run: scripts/build-x265-reference.sh .reference-x265
     - shell: bash
       env:
         PACKAGES: ${{ inputs.packages }}
         FFMPEG_REFERENCE: ${{ inputs.reference == 'true' && format('{0}/.reference/bin/ffmpeg', github.workspace) || '' }}
         SOX_REFERENCE: ${{ inputs.sox-reference == 'true' && format('{0}/.reference-sox/bin/sox_ng', github.workspace) || '' }}
         X264_REFERENCE: ${{ inputs.x264-reference == 'true' && format('{0}/.reference-x264/bin/ffmpeg', github.workspace) || '' }}
+        X265_REFERENCE: ${{ inputs.x265-reference == 'true' && format('{0}/.reference-x265/bin/ffmpeg', github.workspace) || '' }}
       run: |
         read -ra packages <<< "$PACKAGES"
         go vet "${packages[@]}"

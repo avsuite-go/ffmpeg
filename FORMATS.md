@@ -7,7 +7,8 @@ These tables show the most important formats. The commands `ffmpeg -formats`, `f
 | Group | Formats | Read | Write |
 | --- | --- | --- | --- |
 | Current | H.264 | Yes | With [x264](x264/README.md), [NVIDIA](gpu/nvidia/README.md), [Vulkan](gpu/vulkan/README.md) or a [browser](gpu/browser/README.md) |
-| | HEVC, AV1 | Yes | With NVIDIA, Vulkan or a browser |
+| | HEVC (H.265) | Yes | With [x265](x265/README.md), NVIDIA, Vulkan or a browser |
+| | AV1 | Yes | With NVIDIA, Vulkan or a browser |
 | | VP9 | Yes | With a browser |
 | | VVC | Yes | No |
 | Common | MPEG-1, MPEG-2, MPEG-4 (DivX and Xvid), H.263, H.261, Motion JPEG | Yes | Yes |
