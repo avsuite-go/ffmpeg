@@ -69,18 +69,21 @@ func forwardPass(dst, src []int16, size int, shift uint) {
 //   - src, stride: The differences and the distance between their rows.
 //   - size: The size of the block, from 4 to 32.
 //   - depth: The number of bits of a pixel.
-func forwardTransform(dst, src []int16, stride, size, depth int) {
-	var block, middle [maxTUSize * maxTUSize]int16
+//   - memory: The temporary values.
+func forwardTransform(dst, src []int16, stride, size, depth int, memory *transformMemory) {
+	block, middle := &memory.first, &memory.second
 	copyBlock(block[:], size, src, stride, size, size)
 	logarithm := log2(size)
 	forwardPass(middle[:size*size], block[:], size, uint(logarithm-1+depth-8))
 	forwardPass(dst, middle[:], size, uint(logarithm+6))
 }
 
-// inverseMemory has the temporary values of an inverse transform.
-type inverseMemory struct {
-	block [maxTUSize * maxTUSize]int16
-	other hevcdct.Memory
+// transformMemory has the temporary values of a transform.
+type transformMemory struct {
+	first, second [maxTUSize * maxTUSize]int16
+	inverse       hevcdct.Memory
+	pairs         [maxTUSize / 2][32]int16  // The rows of a transform with vectors, in pairs.
+	sums          [maxTUSize / 2 * 16]int16 // The sums of opposite rows.
 }
 
 // inverseTransform makes the differences from the coefficients of a block.
@@ -92,12 +95,12 @@ type inverseMemory struct {
 //   - depth: The number of bits of a pixel.
 //   - sine: True for the sine transform, which is only for blocks of 4x4 differences.
 //   - memory: The temporary values.
-func inverseTransform(dst []int16, stride int, src []int16, size, depth int, sine bool, memory *inverseMemory) {
-	block := memory.block[:copy(memory.block[:], src[:size*size])]
+func inverseTransform(dst []int16, stride int, src []int16, size, depth int, sine bool, memory *transformMemory) {
+	block := memory.first[:copy(memory.first[:], src[:size*size])]
 	if shift := uint(20 - depth); sine {
 		hevcdct.InvertSine(block, shift)
 	} else {
-		hevcdct.Inverse.Best(&memory.block, uint(log2(size)), usedDiagonal(block, size), shift, &memory.other)
+		hevcdct.Inverse.Best(&memory.first, uint(log2(size)), usedDiagonal(block, size), shift, &memory.inverse)
 	}
 	copyBlock(dst, stride, block, size, size, size)
 }
@@ -149,12 +152,12 @@ func forwardSine(dst, src []int16, stride, depth int) {
 // lowPassTransform makes only the coefficients of the low frequencies, from a block of half the size. It is faster and not accurate.
 //
 // Parameters:
-//   - transform: The function for the transform of the smaller block.
 //   - dst: The output, without a space between the rows.
 //   - src, stride: The differences and the distance between their rows.
 //   - size: The size of the block, which is 16 or 32.
 //   - depth: The number of bits of a pixel.
-func lowPassTransform(transform func(dst, src []int16, stride, size, depth int), dst, src []int16, stride, size, depth int) {
+//   - memory: The temporary values.
+func lowPassTransform(dst, src []int16, stride, size, depth int, memory *transformMemory) {
 	var small, coefficients [maxTUSize * maxTUSize / 4]int16
 	half := size / 2
 	total := int32(0)
@@ -166,7 +169,7 @@ func lowPassTransform(transform func(dst, src []int16, stride, size, depth int),
 			total += int32(sum)
 		}
 	}
-	transform(coefficients[:], small[:], half, half, depth)
+	levelKernels.Best.transform(coefficients[:], small[:], half, half, depth, memory)
 	clear(dst[:size*size])
 	copyBlock(dst, size, coefficients[:], half, half, half)
 	// The first coefficient comes from the mean of all the values.

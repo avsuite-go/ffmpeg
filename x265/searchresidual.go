@@ -254,7 +254,7 @@ func cbfContext(plane, depth int) int {
 //   - b, strideB: The second block and the distance between its rows.
 //   - size: The size of the blocks.
 func (s *searcher[P]) scaledError(plane int, a []P, strideA int, b []P, strideB, size int) uint64 {
-	distortion := sse(a, strideA, b, strideB, size, size)
+	distortion := fastest[P]().sse(a, strideA, b, strideB, size, size)
 	if plane != 0 {
 		return s.rates.scaleChroma(plane, distortion)
 	}
@@ -291,7 +291,7 @@ func (s *searcher[P]) tryTransform(m *mode[P], g *geometry, b *residualBlock[P],
 		s.quant.inverse(c, b.to, b.stride, b.levels, b.log2Size, plane, false, false, r.count)
 		layer := &s.layers[g.log2Size-b.depth-2]
 		recon, strideR := layer.recon.from(plane, part), layer.recon.strides[plane]
-		addResidual(recon, strideR, prediction, strideP, b.to, b.stride, size, size, s.limit)
+		fastest[P]().addResidual(recon, strideR, prediction, strideP, b.to, b.stride, size, size, s.limit)
 		coded := transformResult{count: r.count, coded: true, bits: bits}
 		coded.distortion = s.scaledError(plane, source, strideS, recon, strideR, size)
 		coded.energy = s.energyChange(c, source, strideS, recon, strideR, b.log2Size, plane, part)
@@ -337,7 +337,7 @@ func (s *searcher[P]) tryOmission(m *mode[P], g *geometry, b *residualBlock[P], 
 			r.bits = bits
 		}
 		s.quant.inverse(c, s.skipResidual[:], size, levels, b.log2Size, plane, false, true, count)
-		addResidual(s.skipRecon[:], size, prediction, strideP, s.skipResidual[:], size, size, size, s.limit)
+		fastest[P]().addResidual(s.skipRecon[:], size, prediction, strideP, s.skipResidual[:], size, size, size, s.limit)
 		distortion := s.scaledError(plane, source, strideS, s.skipRecon[:], size, size)
 		energy := s.energyChange(c, source, strideS, s.skipRecon[:], size, b.log2Size, plane, part)
 		if r.cost >= s.rates.total(distortion, bits, energy) {

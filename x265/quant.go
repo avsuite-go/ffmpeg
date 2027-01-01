@@ -70,7 +70,7 @@ type quantizer[P sample] struct {
 	residual  [maxTUSize * maxTUSize]int16 // The coefficients before the quantizer.
 	source    [maxTUSize * maxTUSize]int16 // The coefficients of the source.
 	pixels    [maxTUSize * maxTUSize]int16
-	memory    inverseMemory
+	memory    transformMemory
 	deltas    [maxTUSize * maxTUSize]int32
 	levels    levelMap
 	uncoded   [maxTUSize * maxTUSize]int64 // The cost of each coefficient if the stream does not have it.
@@ -185,7 +185,7 @@ func (q *quantizer[P]) forward(c *cuData, source []P, sourceStride int, residual
 		rounding = 171
 	}
 	factors := q.lists.quant[log2Size-2][listOf(intra, plane)][step.rem]
-	n := quantize(levels, q.deltas[:count], coefficients, factors, uint(shiftBits), rounding<<(shiftBits-9))
+	n := levelKernels.Best.quantize(levels, q.deltas[:count], coefficients, factors, uint(shiftBits), rounding<<(shiftBits-9))
 	if n >= 2 && c.slice.pps.signHiding {
 		return q.hideSigns(levels, n, c.orderOf(part, log2Size, luma))
 	}
@@ -200,10 +200,10 @@ func (q *quantizer[P]) forward(c *cuData, source []P, sourceStride int, residual
 //   - size: The size of the transform.
 func (q *quantizer[P]) transform(dst, src []int16, stride, size int) {
 	if q.params.LowPassDCT && size >= 16 {
-		lowPassTransform(forwardTransform, dst, src, stride, size, q.params.BitDepth)
+		lowPassTransform(dst, src, stride, size, q.params.BitDepth, &q.memory)
 		return
 	}
-	forwardTransform(dst, src, stride, size, q.params.BitDepth)
+	levelKernels.Best.transform(dst, src, stride, size, q.params.BitDepth, &q.memory)
 }
 
 // listOf returns the number of the list with the factors.
@@ -237,7 +237,7 @@ func (q *quantizer[P]) inverse(c *cuData, residual []int16, stride int, levels [
 	if q.lists.enabled {
 		dequantizeScaled(coefficients, levels, q.lists.inverse[log2Size-2][listOf(intra, plane)][step.rem], step.per, down)
 	} else {
-		dequantize(coefficients, levels, inverseQuantScales[step.rem]<<step.per, uint(down))
+		levelKernels.Best.dequantize(coefficients, levels, inverseQuantScales[step.rem]<<step.per, uint(down))
 	}
 	sine := log2Size == 2 && plane == 0 && intra
 	switch {

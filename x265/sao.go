@@ -246,7 +246,7 @@ func (s *saoFilter[P]) count(to *saoStatistics, plane, kind, x, y, width, height
 		countBands(from, source.stride, recon.pix, at, recon.stride, s.params.BitDepth-saoBandBits, width, height, counts, sums)
 		return
 	}
-	countEdges(from, source.stride, recon.pix, at, recon.stride, edgeSteps(kind, recon.stride), width, height, counts, sums)
+	fastest[P]().countEdges(from, source.stride, recon.pix, at, recon.stride, edgeSteps(kind, recon.stride), width, height, counts, sums)
 }
 
 // saoSkipped has the number of columns and rows at the right side and at the bottom that the filter for the edges can

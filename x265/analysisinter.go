@@ -608,7 +608,7 @@ func (a *analyzer[P]) differenceOf(source, prediction *block[P]) uint64 {
 	}
 	for i := range count {
 		w, h := source.area(i, source.size, source.size)
-		sum += sa8d(source.planes[i], source.strides[i], prediction.planes[i], prediction.strides[i], w, h)
+		sum += fastest[P]().sa8d(source.planes[i], source.strides[i], prediction.planes[i], prediction.strides[i], w, h)
 	}
 	return uint64(sum)
 }

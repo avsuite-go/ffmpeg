@@ -212,7 +212,7 @@ func (s *searcher[P]) setLambda(c *cuData, qp, lambdaQP int) int {
 func (s *searcher[P]) energyChange(c *cuData, source []P, strideS int, decoded []P, strideD, log2Size, plane, part int) uint32 {
 	switch {
 	case s.rates.psy != 0:
-		return uint32(psychoCost(source, strideS, decoded, strideD, 1<<log2Size))
+		return uint32(fastest[P]().psychoCost(source, strideS, decoded, strideD, 1<<log2Size))
 	case s.rates.ssim:
 		return uint32(s.quant.structureDistortion(c, source, strideS, decoded, strideD, log2Size, plane, part))
 	}
@@ -232,7 +232,7 @@ func (s *searcher[P]) updateCost(m *mode[P]) { m.rate = s.rates.total(m.distorti
 func (s *searcher[P]) chromaError(a, b *block[P]) (sum uint64) {
 	for i := 1; i < a.count; i++ {
 		w, h := a.area(i, a.size, a.size)
-		sum += s.rates.scaleChroma(i, sse(a.planes[i], a.strides[i], b.planes[i], b.strides[i], w, h))
+		sum += s.rates.scaleChroma(i, fastest[P]().sse(a.planes[i], a.strides[i], b.planes[i], b.strides[i], w, h))
 	}
 	return sum
 }
@@ -242,7 +242,7 @@ func (s *searcher[P]) chromaError(a, b *block[P]) (sum uint64) {
 // Parameters:
 //   - a, b: The blocks.
 func lumaError[P sample](a, b *block[P]) uint64 {
-	return sse(a.planes[0], a.size, b.planes[0], b.size, a.size, a.size)
+	return fastest[P]().sse(a.planes[0], a.size, b.planes[0], b.size, a.size, a.size)
 }
 
 // writeBypass writes the flag that omits the transform and the quantizer, if the stream has it.
@@ -269,12 +269,12 @@ func (s *searcher[P]) bits() uint32 { return uint32(s.coder.counted()) }
 //   - skip: True to omit the transform.
 func (s *searcher[P]) reconstruct(c *cuData, b *transformBlock[P], levels []int16, recon []P, stride int, skip bool) int {
 	size := 1 << b.log2Size
-	subtract(b.residual, b.stride, b.source, b.stride, b.prediction, b.stride, size, size)
+	fastest[P]().subtract(b.residual, b.stride, b.source, b.stride, b.prediction, b.stride, size, size)
 	count := s.quant.forward(c, b.source, b.stride, b.residual, b.stride, levels, b.log2Size, b.plane, b.part, skip)
 	switch {
 	case count != 0:
 		s.quant.inverse(c, b.residual, b.stride, levels, b.log2Size, b.plane, true, skip, count)
-		addResidual(recon, stride, b.prediction, b.stride, b.residual, b.stride, size, size, s.limit)
+		fastest[P]().addResidual(recon, stride, b.prediction, b.stride, b.residual, b.stride, size, size, s.limit)
 	case !skip:
 		copyBlock(recon, stride, b.prediction, b.stride, size, size)
 	}

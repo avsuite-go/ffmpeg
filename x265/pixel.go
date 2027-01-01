@@ -48,7 +48,7 @@ func sad[P sample](a []P, strideA int, b []P, strideB, width, height int) int {
 //   - costs: The output. It has one element for each position.
 func sadMany[P sample](source, ref []P, stride int, at []int, width, height int, costs *[4]int) {
 	for i, position := range at {
-		costs[i] = sad(source, sourceStride, ref[position:], stride, width, height)
+		costs[i] = fastest[P]().sad(source, sourceStride, ref[position:], stride, width, height)
 	}
 }
 
@@ -58,7 +58,7 @@ func sadMany[P sample](source, ref []P, stride int, at []int, width, height int,
 //   - a, strideA: The first block and the distance between its rows.
 //   - b, strideB: The second block and the distance between its rows.
 //   - width, height: The size of the blocks.
-func sse[T sample | ~int16](a []T, strideA int, b []T, strideB, width, height int) uint64 {
+func sse[P sample](a []P, strideA int, b []P, strideB, width, height int) uint64 {
 	sum := uint64(0)
 	for y := range height {
 		rowA := a[y*strideA:][:width]
@@ -66,21 +66,6 @@ func sse[T sample | ~int16](a []T, strideA int, b []T, strideB, width, height in
 		for x, v := range rowA {
 			d := int64(v) - int64(rowB[x])
 			sum += uint64(d * d)
-		}
-	}
-	return sum
-}
-
-// energy returns the sum of the squares of a square block.
-//
-// Parameters:
-//   - a, stride: The block and the distance between its rows.
-//   - size: The size of the block.
-func energy(a []int16, stride, size int) uint64 {
-	sum := uint64(0)
-	for y := range size {
-		for _, v := range a[y*stride:][:size] {
-			sum += uint64(int64(v) * int64(v))
 		}
 	}
 	return sum

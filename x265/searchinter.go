@@ -77,7 +77,7 @@ func (m *motionSearch[P]) blockDifference(b *block[P], part int) uint32 {
 	if m.chroma {
 		for i := 1; i < 3; i++ {
 			w, h := b.area(i, m.width, m.height)
-			sum += satd(m.source.planes[i], m.source.strides[i], b.from(i, part), b.strides[i], w, h)
+			sum += fastest[P]().satd(m.source.planes[i], m.source.strides[i], b.from(i, part), b.strides[i], w, h)
 		}
 	}
 	return uint32(sum)
@@ -302,7 +302,7 @@ func (s *searcher[P]) canTryZero(c *cuData, pair *[2]motion) bool {
 func (s *searcher[P]) zeroDifference(b *block[P], u *region, pair *[2]motion) uint32 {
 	p0, p1 := s.references[0][pair[0].ref].planes[0], s.references[1][pair[1].ref].planes[0]
 	to := b.from(0, u.part)
-	mean(to, b.size, p0.pix[p0.at(u.x, u.y):], p0.stride, p1.pix[p1.at(u.x, u.y):], p1.stride, u.width, u.height)
+	fastest[P]().mean(to, b.size, p0.pix[p0.at(u.x, u.y):], p0.stride, p1.pix[p1.at(u.x, u.y):], p1.stride, u.width, u.height)
 	return uint32(s.motion.difference(to, b.size, true))
 }
 
@@ -350,7 +350,7 @@ func (s *searcher[P]) searchPair(m *mode[P], g *geometry, u *region, best *[2]mo
 			s.compensate(one[list], 0, s.references[list][pair[list].ref].recon, *u, pair[list].mv)
 		}
 		to := layer.tempPrediction
-		mean(to.from(0, u.part), to.size, one[0].from(0, u.part), to.size, one[1].from(0, u.part), to.size, u.width, u.height)
+		fastest[P]().mean(to.from(0, u.part), to.size, one[0].from(0, u.part), to.size, one[1].from(0, u.part), to.size, u.width, u.height)
 		cost = uint32(s.motion.difference(to.from(0, u.part), to.size, true))
 	}
 	direction := s.directionBits[2] - s.directionBits[0] - s.directionBits[1]

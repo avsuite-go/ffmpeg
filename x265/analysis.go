@@ -489,7 +489,7 @@ func (a *analyzer[P]) encodeResidue(ctu *cuData, g *geometry) {
 	residual, prediction := a.layers[g.depth].tempResidual, a.steps[0].best.prediction
 	for i := range residual.count {
 		w, h := residual.area(i, residual.size, residual.size)
-		subtract(residual.planes[i], residual.strides[i], step.source.planes[i], step.source.strides[i],
+		fastest[P]().subtract(residual.planes[i], residual.strides[i], step.source.planes[i], step.source.strides[i],
 			prediction.from(i, g.part), prediction.strides[i], w, h)
 	}
 	low, high := c.transformRange(0, false)
@@ -502,7 +502,7 @@ func (a *analyzer[P]) encodeResidue(ctu *cuData, g *geometry) {
 		to, from := &a.recon.planes[i], prediction.from(i, g.part)
 		pix := to.pix[a.reconAt(c, i, 0):]
 		if c.cbf[i][0] != 0 {
-			addResidual(pix, to.stride, from, prediction.strides[i], residual.planes[i], residual.strides[i], w, h, a.limit)
+			fastest[P]().addResidual(pix, to.stride, from, prediction.strides[i], residual.planes[i], residual.strides[i], w, h, a.limit)
 		} else {
 			copyBlock(pix, to.stride, from, prediction.strides[i], w, h)
 		}

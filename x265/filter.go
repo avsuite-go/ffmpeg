@@ -361,7 +361,7 @@ func (f *frameFilter[P]) addErrors(y, height int) {
 			w, h = w>>recon.shiftX, h>>recon.shiftY
 		}
 		a, b, at := &source.planes[i], &recon.planes[i], recon.at(i, 0, y)
-		f.quality.errors[i] += sse(a.pix[at:], a.stride, b.pix[at:], b.stride, w, h)
+		f.quality.errors[i] += fastest[P]().sse(a.pix[at:], a.stride, b.pix[at:], b.stride, w, h)
 	}
 }
 

@@ -203,9 +203,9 @@ func (m *motionSearch[P]) vectorCost(mv vector) int {
 //   - hadamard: True for the sum of the transformed differences, false for the sum of the absolute differences.
 func (m *motionSearch[P]) difference(other []P, stride int, hadamard bool) int {
 	if hadamard {
-		return satd(m.source.planes[0], maxCUSize, other, stride, m.width, m.height)
+		return fastest[P]().satd(m.source.planes[0], maxCUSize, other, stride, m.width, m.height)
 	}
-	return sad(m.source.planes[0], maxCUSize, other, stride, m.width, m.height)
+	return fastest[P]().sad(m.source.planes[0], maxCUSize, other, stride, m.width, m.height)
 }
 
 // fullDifference returns the difference for a vector in full pixels, without the cost of the vector.
@@ -687,11 +687,11 @@ func (m *motionSearch[P]) compare(mv vector, hadamard bool) int {
 		p := m.planes[i]
 		at, source := p.at(m.x>>shiftX+x, m.y>>shiftY+y), m.source.planes[i]
 		if across == nil && down == nil {
-			cost += satd(source, m.source.strides[i], p.pix[at:], p.stride, w, h)
+			cost += fastest[P]().satd(source, m.source.strides[i], p.pix[at:], p.stride, w, h)
 			continue
 		}
 		interpolate(m.pixels[:], w, p.pix, at, p.stride, across, down, w, h, m.depth, &m.memory)
-		cost += satd(source, m.source.strides[i], m.pixels[:], w, w, h)
+		cost += fastest[P]().satd(source, m.source.strides[i], m.pixels[:], w, w, h)
 	}
 	return cost
 }
@@ -709,7 +709,7 @@ func (m *motionSearch[P]) compareLow(mv vector, hadamard bool) int {
 	if (mv.x|mv.y)&1 == 0 {
 		return m.difference(at(mv), stride, hadamard)
 	}
-	mean(m.pixels[:], lowResCUSize, at(mv), stride, at(vector{mv.x + mv.x&1, mv.y + mv.y&1}), stride, lowResCUSize, lowResCUSize)
+	fastest[P]().mean(m.pixels[:], lowResCUSize, at(mv), stride, at(vector{mv.x + mv.x&1, mv.y + mv.y&1}), stride, lowResCUSize, lowResCUSize)
 	return m.difference(m.pixels[:], lowResCUSize, hadamard)
 }
 

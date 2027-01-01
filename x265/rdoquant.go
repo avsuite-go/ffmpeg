@@ -120,7 +120,7 @@ func (q *quantizer[P]) optimize(c *cuData, levels []int16, log2Size, plane, part
 	transformShift, list := q.transformShift(log2Size), listOf(c.isIntra(part), plane)
 	residual := q.residual[:size*size]
 	shiftBits := uint(quantShift + step.per + transformShift)
-	count := quantizeSizes(levels, residual, q.lists.quant[log2Size-2][list][step.rem], shiftBits, 1<<(shiftBits-1))
+	count := levelKernels.Best.quantizeSizes(levels, residual, q.lists.quant[log2Size-2][list][step.rem], shiftBits, 1<<(shiftBits-1))
 	if count == 0 {
 		return 0
 	}

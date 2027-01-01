@@ -111,7 +111,7 @@ func (s *searcher[P]) encodeIntraLuma(m *mode[P], g *geometry, depth, part int, 
 		coded := toInt(count != 0)
 		flag = uint8(coded << depth)
 		c.setCBF(flag, 0, part, fullDepth)
-		full.distortion = sse(recon, stride, b.source, b.stride, size, size)
+		full.distortion = fastest[P]().sse(recon, stride, b.source, b.stride, size, size)
 		e.resetBits()
 		s.writeIntraHeader(c, g, depth, part)
 		if log2Size != low {
@@ -205,7 +205,7 @@ func (s *searcher[P]) encodeIntraSmall(m *mode[P], g *geometry, depth, part int,
 		}
 		tested = skip
 		coded := toInt(count != 0)
-		cost := transformCost{distortion: sse(to, toStride, b.source, b.stride, size, size)}
+		cost := transformCost{distortion: fastest[P]().sse(to, toStride, b.source, b.stride, size, size)}
 		fill(c.units(c.transformSkip[0], part, fullDepth), uint8(toInt(skip)))
 		c.setCBF(uint8(coded<<depth), 0, part, fullDepth)
 		if skip {
@@ -446,7 +446,7 @@ func (s *searcher[P]) encodeIntraChroma(m *mode[P], g *geometry, depth, part int
 		fill(c.transformSkip[b.plane][b.part:][:t.units], 0)
 		count := s.reconstruct(c, b, layer.levels[b.plane][c.chromaLevelAt(b.part):], recon, stride, false)
 		fill(c.cbf[b.plane][b.part:][:t.units], uint8(toInt(count != 0)<<depth))
-		out.distortion += s.rates.scaleChroma(b.plane, sse(recon, stride, b.source, b.stride, size, size))
+		out.distortion += s.rates.scaleChroma(b.plane, fastest[P]().sse(recon, stride, b.source, b.stride, size, size))
 		out.energy += s.energyChange(c, b.source, b.stride, recon, stride, t.log2Size, b.plane, b.part)
 		s.showRecon(c, b.plane, b.part, size, recon, stride)
 	})
@@ -476,7 +476,7 @@ func (s *searcher[P]) encodeIntraSmallChroma(m *mode[P], g *geometry, depth int,
 		}
 		coded := uint8(toInt(count != 0) << depth)
 		fill(flags, coded)
-		cost := transformCost{distortion: s.rates.scaleChroma(plane, sse(to, toStride, b.source, b.stride, size, size))}
+		cost := transformCost{distortion: s.rates.scaleChroma(plane, fastest[P]().sse(to, toStride, b.source, b.stride, size, size))}
 		fill(omissions, uint8(toInt(skip)))
 		if count != 0 {
 			e.load(&states.root)
@@ -733,7 +733,7 @@ func (s *searcher[P]) checkIntraInInter(m *mode[P], g *geometry) {
 	}
 	try := func(mode int, best *result) {
 		s.predictLuma(mode, s.trial[:], size, size)
-		d := sa8d(source, stride, s.trial[:], size, size, size) << shift
+		d := fastest[P]().sa8d(source, stride, s.trial[:], size, size, size) << shift
 		if cost := s.rates.sadCost(uint32(d), bits[mode]); cost < best.cost {
 			*best = result{cost, mode, d}
 		}
@@ -866,7 +866,7 @@ func (s *searcher[P]) lumaCandidates(m *mode[P], g *geometry, part, depth, size 
 	best := uint64(maxCost)
 	for mode := range costs {
 		s.predictLuma(mode, s.trial[:], size, size)
-		costs[mode] = s.rates.sadCost(uint32(sa8d(source, m.source.size, s.trial[:], size, size, size)), bits[mode])
+		costs[mode] = s.rates.sadCost(uint32(fastest[P]().sa8d(source, m.source.size, s.trial[:], size, size, size)), bits[mode])
 		best = min(best, costs[mode])
 	}
 	// Use the modes with a cost near the best one, and the most probable mode.
@@ -907,7 +907,7 @@ func (s *searcher[P]) guessChromaMode(m *mode[P], g *geometry) {
 			source, prediction, stride := m.source.planes[plane], m.prediction.planes[plane], m.source.strides[plane]
 			s.prepareChroma(c, 0, &near, plane)
 			s.predictChroma(angle, prediction, stride, size, c.format == chroma444)
-			cost += uint64(sa8d(source, stride, prediction, stride, size, size) << shift)
+			cost += uint64(fastest[P]().sa8d(source, stride, prediction, stride, size, size) << shift)
 		}
 		if cost < best {
 			best, bestMode = cost, mode

@@ -135,7 +135,7 @@ func storeBlock[P sample](dst *picture[P], x, y int, src *block[P]) {
 func subtractBlocks[P sample](dst *block[int16], source, prediction *block[P]) {
 	for i := range dst.count {
 		w, h := dst.area(i, dst.size, dst.size)
-		subtract(dst.planes[i], dst.strides[i], source.planes[i], source.strides[i], prediction.planes[i], prediction.strides[i], w, h)
+		fastest[P]().subtract(dst.planes[i], dst.strides[i], source.planes[i], source.strides[i], prediction.planes[i], prediction.strides[i], w, h)
 	}
 }
 
@@ -148,7 +148,7 @@ func subtractBlocks[P sample](dst *block[int16], source, prediction *block[P]) {
 func addBlocks[P sample](dst, prediction *block[P], residual *block[int16], limit int) {
 	for i := range dst.count {
 		w, h := dst.area(i, dst.size, dst.size)
-		addResidual(dst.planes[i], dst.strides[i], prediction.planes[i], prediction.strides[i],
+		fastest[P]().addResidual(dst.planes[i], dst.strides[i], prediction.planes[i], prediction.strides[i],
 			residual.planes[i], residual.strides[i], w, h, limit)
 	}
 }

@@ -251,7 +251,7 @@ func (l *lookahead[P]) estimateBlock(w *lookaheadWorker[P], j *costJob[P], x, y 
 			for i, mv := range [2]vector{mv0, mv1} {
 				copyLow(pair[i][:], lowResCUSize, &j.refs[i].planes, px, py, mv)
 			}
-			mean(between[:], lowResCUSize, pair[0][:], lowResCUSize, pair[1][:], lowResCUSize, lowResCUSize, lowResCUSize)
+			fastest[P]().mean(between[:], lowResCUSize, pair[0][:], lowResCUSize, pair[1][:], lowResCUSize, lowResCUSize, lowResCUSize)
 			if cost := m.difference(between[:], lowResCUSize, true); cost < best {
 				best, lists = cost, 3
 			}
@@ -413,7 +413,7 @@ func (w *lookaheadWorker[P]) weightCost(f, ref *frame[P], with *weight, depth in
 	for y := 0; y < a.height; y += lowResCUSize {
 		for x := 0; x < a.width; x += lowResCUSize {
 			at := a.at(x, y)
-			difference := satd(b.pix[at:], a.stride, a.pix[at:], a.stride, lowResCUSize, lowResCUSize)
+			difference := fastest[P]().satd(b.pix[at:], a.stride, a.pix[at:], a.stride, lowResCUSize, lowResCUSize)
 			cost += uint32(min(difference, int(f.low.intraCosts[block])))
 			block++
 		}
@@ -446,7 +446,7 @@ func (l *lookahead[P]) estimateIntra(f *frame[P]) {
 			smoothEdge(edges[1][:], edges[0][:], size)
 			try := func(mode int, smooth bool) int {
 				predictIntra(prediction[:], size, edges[toInt(smooth)][:], size, mode, true, limit)
-				return satd(source[:], size, prediction[:], size, size, size)
+				return fastest[P]().satd(source[:], size, prediction[:], size, size, size)
 			}
 			cost, mode := try(modeDC, false), modeDC
 			if c := try(modePlanar, true); c < cost {

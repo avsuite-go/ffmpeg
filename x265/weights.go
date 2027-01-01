@@ -204,7 +204,7 @@ func copyLow[P sample](dst []P, stride int, planes *[4]plane[P], x, y int, mv ve
 		copyBlock(dst, stride, at(mv), from, lowResCUSize, lowResCUSize)
 		return
 	}
-	mean(dst, stride, at(mv), from, at(vector{mv.x + mv.x&1, mv.y + mv.y&1}), from, lowResCUSize, lowResCUSize)
+	fastest[P]().mean(dst, stride, at(mv), from, at(vector{mv.x + mv.x&1, mv.y + mv.y&1}), from, lowResCUSize, lowResCUSize)
 }
 
 // moveChroma makes a prediction of a color plane from the vectors for the picture of half the size.
@@ -262,7 +262,7 @@ func (w *weightFinder[P]) cost(in *weightInput[P], with *weight) (cost uint32) {
 	for y := 0; y < in.height; y += size {
 		for x := 0; x < in.width; x += size {
 			at := y*in.stride + x
-			difference := satd(ref[at:], in.stride, in.source[at:], in.stride, size, size)
+			difference := fastest[P]().satd(ref[at:], in.stride, in.source[at:], in.stride, size, size)
 			if in.luma {
 				difference = min(difference, int(w.frame.low.intraCosts[block]))
 				block++
