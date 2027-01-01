@@ -25,7 +25,6 @@ import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/audiodec"
-	"github.com/avsuite-go/ffmpeg/internal/dsd"
 )
 
 func init() {
@@ -37,13 +36,13 @@ func init() {
 	} {
 		audiodec.Register(audiodec.Codec{
 			Name: f.name, LongName: "DSD (Direct Stream Digital), " + f.order,
-			New: func(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder, error) {
+			Options: []string{audiodec.SampleFormatOption},
+			New: func(stream *avcodec.Parameters, o *avutil.Options) (avcodec.Decoder, error) {
 				if stream.Layout.Channels <= 0 {
 					return nil, audiodec.ErrChannels
 				}
-				d := &decoder{Base: audiodec.NewBase(stream, avutil.SampleFloatPlanar), format: f}
-				d.converters = make([]dsd.Converter, d.Channels())
-				return d, nil
+				w := audiodec.NewBitWriter(o, avutil.SampleFloatPlanar)
+				return &decoder{Base: audiodec.NewBase(stream, w.Format), format: f, writer: w}, nil
 			},
 		})
 	}
@@ -61,8 +60,8 @@ type format struct {
 type decoder struct {
 	audiodec.Base
 	format
-	converters []dsd.Converter
-	channel    []byte // The bytes of one channel.
+	writer  *audiodec.BitWriter
+	channel []byte // The bytes of one channel.
 }
 
 // Decode makes a frame from one packet.
@@ -80,7 +79,8 @@ func (d *decoder) decodePacket(data []byte) (used int, err error) {
 	if samples == 0 {
 		return 0, audiodec.ErrPacket
 	}
-	for ch, dst := range audiodec.Planes[float32](d.NewFrame(samples)) {
+	f := d.NewFrame(samples)
+	for ch := range channels {
 		d.channel = d.channel[:0]
 		if d.isPlanar {
 			d.channel = append(d.channel, data[ch*samples:][:samples]...)
@@ -94,7 +94,7 @@ func (d *decoder) decodePacket(data []byte) (used int, err error) {
 				d.channel[i] = bits.Reverse8(b)
 			}
 		}
-		d.converters[ch].Convert(dst, d.channel)
+		d.writer.Write(f, ch, d.channel)
 	}
 	return samples * channels, nil
 }

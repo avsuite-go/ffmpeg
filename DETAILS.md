@@ -41,7 +41,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `make parity` | Check the parity ledger and show the report |
 | `make speed` | Write the [speed dashboard](speed/README.md) again from its results. [speed/DETAILS.md](speed/DETAILS.md) tells you how to measure |
 
-`make test-reference` builds the C version on the first run. This took 4 minutes on 4 processor cores. It needs a C compiler, `nasm`, and the zlib and bzip2 development files. The script makes three small corrections in the C source. They make the results on ARM the same as those on x86 for incorrect or very small video. The comments in `scripts/build-reference.sh` explain them.
+`make test-reference` builds the C version on the first run. This took 4 minutes on 4 processor cores. It needs a C compiler, `nasm`, `cmake`, `git`, `objcopy`, and the zlib and bzip2 development files. The script makes three small corrections in the C source. They make the results on ARM the same as those on x86 for incorrect or very small video. The comments in `scripts/build-reference.sh` explain them.
 
 ## Packages
 
@@ -65,7 +65,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/mlp` | The decoders and the encoders for MLP and Dolby TrueHD, the parser, and the bitstream filter `truehd_core`. The files of the encoder have the steps in their names: the analysis of the samples (`encoderanalysis.go`), the selection of the codes (`encodercoding.go`) and the syntax (`encoderwriter.go`) |
 | `avcodec/tak`, `avcodec/als`, `avcodec/ralf` | The decoders for the lossless formats TAK, MPEG-4 ALS and RealAudio Lossless, and the parser for TAK. `tak.ParseInfo` reads the properties of a stream for a demuxer |
 | `avcodec/lossless` | The decoders for rare lossless formats: A-pac, Bonk, OSQ, RKA, Shorten and WavArc |
-| `avcodec/dsd` | The decoders for DSD, the format of the Super Audio CD, and for its lossless compression, DST |
+| `avcodec/dsd` | The decoders for DSD, the format of the Super Audio CD, and for its lossless compression, DST. The encoder `dsd_msbf` writes the bits of DSD audio again |
 | `avcodec/wma` | The decoders for Windows Media Audio 1 and 2, WMA Pro and WMA Lossless, the decoders for the Xbox formats XMA 1 and XMA 2, the parser for XMA, and the encoders for Windows Media Audio 1 and 2. WMA Pro, WMA Lossless and XMA have the same types for packets (`packets`) and for the division of a frame into tiles (`tiling`) |
 | `avcodec/atrac`, `avcodec/atrac9` | The decoders for ATRAC1, ATRAC3, ATRAC3+ and ATRAC9, the codecs of the MiniDisc and of the PlayStation |
 | `avcodec/cook`, `avcodec/musepack`, `avcodec/qdesign`, `avcodec/twinvq`, `avcodec/on2avc`, `avcodec/imc`, `avcodec/nellymoser` | The decoders for music codecs with transforms: Cook (RealAudio), Musepack 7 and 8, QDesign Music 1 and 2, TwinVQ and MetaSound, On2 AVC, the Intel codecs IMC and IAC, and Nellymoser. `nellymoser` also has the encoder. `musepack` and `qdesign` use the synthesis filter of `mpegaudio` |
@@ -143,9 +143,10 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/tiff` | TIFF pictures with all types of compression that FFmpeg supports without LZMA, and DNG pictures from camera sensors. As in FFmpeg, usual TIFF files with tiles or with JPEG data give an empty picture. Unlike FFmpeg, the decoder keeps no tags from the file before, and it decodes Deflate data with 12 bits. The tests make random files and compare them with FFmpeg. [The picture encoders](#the-picture-encoders) describes the encoder |
 | `avcodec/exr` | OpenEXR pictures with all types of compression, with tiles, layers and more than one part. A cosine transform (DWA) has the colors of FFmpeg on x86. Unlike FFmpeg, the decoder accepts PIZ blocks that need very large tables. The tests make random files and compare them with FFmpeg. |
 | `internal/fax` | Decompresses the formats of facsimile machines (ITU-T T.4 and T.6), which TIFF files contain |
-| `avcodec/webp` | The decoders for WebP pictures and animations. The pictures with loss are frames of VP8, which `avcodec/vp8` decodes. The tests make random pictures without loss and random animations, and compare them with FFmpeg |
-| `avcodec/jpeg2000` | JPEG 2000 pictures, also with the fast code blocks of part 15 of the standard (HTJ2K). All goroutines decode the code blocks of a picture at the same time. The tests make pictures with random data in the code blocks and compare them with FFmpeg. [The picture encoders](#the-picture-encoders) describes the encoder |
+| `avcodec/webp` | The decoders for WebP pictures and animations, and the encoders `libwebp` and `libwebp_anim`. The pictures with loss are frames of VP8, which `avcodec/vp8` decodes. The tests make random pictures without loss and random animations, and compare them with FFmpeg |
+| `avcodec/jpeg2000` | JPEG 2000 pictures, also with the fast code blocks of part 15 of the standard (HTJ2K). All goroutines decode the code blocks of a picture at the same time. The tests make pictures with random data in the code blocks and compare them with FFmpeg. [The picture encoders](#the-picture-encoders) describes the encoders |
 | `avcodec/jpegls` | The prediction and the codes of JPEG-LS, and the encoder. `avcodec/mjpeg` reads the pictures |
+| `avcodec/jpegxl` | The decoders and the encoders for JPEG XL pictures and animations: `libjxl` and `libjxl_anim` |
 | `avcodec/pixeldiff` | Comparisons of pixels, with which an encoder selects a prediction or a transform |
 | `avcodec/msrle` | The decoders for Microsoft RLE and Autodesk RLE, and the encoder for Microsoft RLE. BMP pictures also use it |
 | `avcodec/cinepak`, `avcodec/msvideo1` | The decoders and the encoders for Cinepak and Microsoft Video 1 |
@@ -244,6 +245,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avfilter/visual` | The filters that show sound, measurements or the condition of the graph as pictures, such as `showwaves` and `drawgraph` |
 | `avfilter/draw` | Rectangles, lines, masks and text in all pixel formats |
 | `avfilter/text` | The filter that draws text with a font: `drawtext`. [Text on pictures](#text-on-pictures) describes it |
+| `avfilter/icc` | The filters for ICC color profiles: `iccgen` makes a profile from the colors of a video, and `iccdetect` finds the colors from a profile |
 | `avfilter/subtitles` | The filters that draw subtitles on a video: `subtitles` and `ass`. [Subtitles on pictures](#subtitles-on-pictures) describes them |
 | `internal/subtitle` | The connection between the subtitle renderer [`ass`](https://github.com/avsuite-go/imagelibs/tree/main/ass), the fonts and the shaper |
 | `internal/typeface` | An open font: the glyphs from [`freetype`](https://github.com/avsuite-go/imagelibs/tree/main/freetype), and their positions from [`harfbuzz`](https://github.com/avsuite-go/imagelibs/tree/main/harfbuzz) |
@@ -304,6 +306,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `gpu/nvidia/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `gpu/nvidia` |
 | `gpu/vulkan/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the module `gpu/vulkan` |
 | `internal/codectest` | Functions that encode and decode in the tests of the audio codecs, and comparisons with lists of results from FFmpeg |
+| `internal/colorprofile` | Makes ICC color profiles, and finds the color primaries and the transfer function of a profile. The filters and the JPEG XL codecs use it |
 | `internal/picturetest` | Functions that compare the decoders of pictures with FFmpeg. The pictures are in a ZIP archive |
 | `internal/filtertest` | Functions that compare a filter graph with FFmpeg |
 | `internal/testmedia` | Sounds and files for tests |
@@ -676,6 +679,9 @@ In these formats, each packet contains one picture. The package `avcodec/picture
 | `cfhd` | A wavelet transform with three steps separates the low and the high frequencies. The option `quality` selects the quantizers of the high frequencies |
 | `tiff` | The encoder divides the picture into strips and compresses each one. The option `compression_algo` selects PackBits, LZW, Deflate or no compression |
 | `jpeg2000` | A wavelet transform makes blocks of 16x16 coefficients, and an arithmetic coder writes their bits, the highest ones first. With `-q:v`, the encoder omits the last bits if they do not decrease the error sufficiently. With `-layer_rates`, it finds the bits that make the largest decrease of the error for each size. `-pred 1` has no loss |
+| `libopenjpeg` | The Go port of OpenJPEG. It has the profiles for digital cinema, and layers with a given quality (`-fixed_quality 1`) or compression |
+| `libwebp`, `libwebp_anim` | The Go port of libwebp. `-lossless 1` has no loss. `-quality` and `-preset` select the quality, and `-compression_level` the speed. `libwebp_anim` writes one file with all pictures. Each picture contains only the area that changes |
+| `libjxl`, `libjxl_anim` | An encoder for JPEG XL in Go. `-distance` selects the loss: 0 is no loss and 1 is a loss that is almost not visible. `-effort` selects the speed. `libjxl_anim` writes an animation. To write it to one file, use `-f image2pipe` |
 | `exr` | The option `compression` selects no compression, runs of equal bytes (`rle`) or Deflate for each row (`zip1`) or for 16 rows (`zip16`). `-format half` writes numbers with 16 bits |
 | `sgi`, `targa`, `sunrast` | These encoders write equal pixels only one time. `-rle 0` writes all pixels |
 | `huffyuv`, `ffvhuff` | The encoder predicts each sample from the samples near it, and writes the differences with Huffman codes. `-pred median` usually makes the smallest files. `-context 1` calculates new codes for each picture |
@@ -709,6 +715,9 @@ Some results are different from FFmpeg:
 - If the width of a CineForm video is less than 48 (YUV) or 32 (RGB), the port gives an error. Decoders cannot read such files.
 - A very large CineForm coefficient becomes zero in FFmpeg. The port writes the largest possible coefficient.
 - JPEG 2000 coefficients of noise can need more bits than FFmpeg permits. The port then increases the number of guard bits in the header.
+- The output of `libwebp`, `libwebp_anim` and `libopenjpeg` is equal to that of FFmpeg. The output of `libjxl` is not, because the encoder uses different methods. Files with loss can have a lower quality at the same size. In tests with calculated pictures, the difference was 1 dB to 4 dB. Files without loss give the same pictures.
+- With loss, `libjxl` gives an error for `-modular 1` and `-xyb 0`.
+- With 16-bit pictures that have 8 bits or less in each sample, `libjxl` in FFmpeg reads the samples incorrectly. The port reads them correctly.
 - The `pgmyuv` encoder accepts only an even width and an even height. With 16 bits, FFmpeg also accepts an odd size, but then the file is not complete.
 - If `exr` or `phm` writes numbers with 16 bits, FFmpeg on ARM rounds them to the nearest number. On x86, it removes the last bits. The port gives the x86 result on all processors.
 - The frames of a DV video with 720 rows contain the numbers of their channels. In FFmpeg these numbers are correct only with `-threads 1`. The port always writes the correct numbers.
@@ -717,6 +726,17 @@ Some results are different from FFmpeg:
 - With `huffyuv` and `ffvhuff`, the option `non_deterministic` has no effect. The output of the port does not depend on the threads.
 - The `magicyuv` encoder permits a maximum of 256 slices for all planes.
 - With `-layer_rates`, JPEG 2000 files have a small loss, also with `-pred 1`. This is the same in FFmpeg.
+
+The last encoders use Go modules from [avsuite-go/imagelibs](https://github.com/avsuite-go/imagelibs). This table shows their time in milliseconds for 5 noisy pictures of 1280x720, on 4 processor cores (2.1 GHz). The C version has vector code for x86.
+
+| Encoder | C, 1 thread | Go, 1 thread | C, 4 threads | Go, 4 threads |
+| --- | --- | --- | --- | --- |
+| `libwebp` | 849 | 949 | 863 | 411 |
+| `libwebp -lossless 1` | 1883 | 2590 | 1895 | 1061 |
+| `libwebp -compression_level 0` | 135 | 262 | 139 | 126 |
+| `libopenjpeg` | 1771 | 2737 | 749 | 1057 |
+| `libjxl` | 1611 | 816 | 680 | 636 |
+| `libjxl -effort 3` | 181 | 531 | 154 | 443 |
 
 To add an encoder, put its checksums in a list for `codectest.CheckVideoEncoders`. This function also compares the packets with those of FFmpeg. If the encoder has no loss, put its formats in a list for `codectest.CheckLossless`, which decodes the packets.
 
@@ -2346,7 +2366,8 @@ These parts have a different behaviour:
 - FFmpeg does not calculate the windows for USAC frames of 768 samples, and thus its output has gaps. This program calculates them.
 - If the samples are much too loud (for example 6 times the full scale), the AC-3 encoders limit some mantissas. FFmpeg writes numbers with too many bits, which damage the data before them.
 - If the data of a DTS Express stream ends too early, FFmpeg reads some bits after the end. The port reads zeros.
-- The decoders for DSD, and for DSD in WavPack files, always give PCM samples. FFmpeg also has a sample format for DSD, which a program can select.
+- The `libjxl` decoder does not add dither. FFmpeg adds it if the file has loss, or if it has fewer than 8 bits in each sample. The difference is at most 1 in samples with 8 bits.
+- For a JPEG XL file with a full ICC profile, the decoder compares the profile with the known color primaries and transfer functions. For a profile with a gamma of 2.2, the frames of the port have these values, and the frames of FFmpeg have only the profile.
 - The decoders for Siren, MSN Siren, Dolby E, HCA, TAK and MPEG-4 ALS do not have the checks that FFmpeg does with the option `-err_detect`.
 - If the data of a sound frame is damaged or ends too early, some decoders of FFmpeg use memory that has no defined contents, or the bytes of an earlier frame. The port uses zeros. This applies to the decoders for EVRC, ATRAC3, MISC4 and Interplay ACM, to channels that are not in a packet of Cook or ATRAC3+, and to RKA. For damaged files of Shorten and QDesign Music 2 the samples can also be different.
 - If a Speex packet with stereo sound has more than one frame, FFmpeg writes the frames one above the other. The port writes each frame at its correct position.
@@ -2478,6 +2499,8 @@ These parts have a different behaviour:
 - The filter `corr` gives the same result as FFmpeg with one filter thread. With more threads, FFmpeg adds the sums in a different order, and the last digits can change.
 - The filter `zoompan` gives the same result as the C code of FFmpeg (`-cpuflags 0`). The x86 assembly code of the scaler rounds some values differently.
 - The source `smptehdbars` marks its frames as BT.709, which is correct for its colors. FFmpeg marks them as BT.470 BG, because it compares the wrong name.
+- If only the primaries or only the transfer function of a video changes, `iccgen` in FFmpeg keeps the old profile. The port makes a new one.
+- The filter `iccgen` accepts all names of transfer functions that other options accept. FFmpeg has a shorter list.
 - The filters `sendcmd` and `asendcmd` can change the options of the most-used filters, but not of all filters that FFmpeg permits. For example, they cannot change the options of `adelay`, `afftdn`, `gblur` and `surround`, or the size of the output of `crop` and `scale`. The field `Commands` of a filter shows the options that can change.
 - In FFmpeg, commands for the options `threshold`, `attack`, `release` and `knee` of `agate` and `sidechaingate` have no effect. In the port, they change the filter.
 - If `tmix` or `mix` gets a second command in FFmpeg, it uses only the first number of the option `weights`. The port uses all numbers.
@@ -2584,6 +2607,8 @@ To look for bad input that causes a failure, run a fuzz test. For example: `go t
 
 This build does not contain x264, because x264 changes the usual codec of some formats. `scripts/build-x264-reference.sh` makes a different, small build for the tests of the module `x264`.
 
+This build contains libwebp, OpenJPEG and Little CMS. `scripts/build-picture-libraries.sh` builds them. It does not contain libjxl, because the files of the port are not equal to those of libjxl. To compare the pictures of JPEG XL, use a build with `--enable-libjxl`.
+
 This build does not contain LAME. Thus the comparison test for `libmp3lame` is skipped. To run it, build LAME 3.100 with `CFLAGS="-O2 -ffp-contract=off"`, and add `--enable-libmp3lame` to the configuration of FFmpeg. The checksums in the tests of `avcodec/lame` come from such a build.
 
 ## Parity ledger
@@ -2614,6 +2639,7 @@ To move to a new FFmpeg release, build that release and run `go run ./tools/cmd/
 - **Required check:** The job `CI passed` gives one result for each pull request. It passes when the other jobs pass, or when no package is affected and thus no test is necessary. Use only this check in the branch rule for `main`.
 - **Fused operations:** On arm64, Go can join a multiplication and an addition to one operation that rounds only one time. The result can then have a different last bit. CI runs `tools/cmd/fused`, which finds these operations. To prevent one, use an explicit conversion for the product, such as `float64(a*b) + c`.
 - **AVX-512 instructions:** A method of `simd/archsimd` can need AVX-512 although its vectors have only 256 bits. A processor that has only AVX2 stops the program at such an instruction. CI runs `tools/cmd/avx2`, which finds these instructions in AVX2 code. It also finds functions that do not call `kernel.FinishVectors`.
+- **Imports of packages with vectors:** The compiler can inline the methods of the vectors only if the package imports `simd/archsimd`. CI always runs the test `TestImports` in `internal/reftest`, which finds the packages without this import.
 - **Plugins:** If a package that uses cgo with the build tag `ffplugins` is affected, CI also tests it with this tag on Linux and macOS.
 - **Main branch:** CI builds and tests all modules on amd64 and arm64, at both levels. It also builds them for Windows and macOS.
 - **Caches:** CI keeps the Go build output and the C versions of FFmpeg, SoX and x264. It builds a C version again only when its script `scripts/build-*reference.sh` changes.

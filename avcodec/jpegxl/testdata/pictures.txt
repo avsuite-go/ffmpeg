@@ -1,0 +1,9 @@
+jpegxl/colors.jxl rgb24 42x30 1 0893d709 0
+jpegxl/gray.jxl gray 42x30 1 aa0aa632 0
+jpegxl/grayf32.jxl grayf32le 42x30 1 fbae4ee7 0
+jpegxl/rgb24.jxl rgb24 42x30 1 577762ba 0
+jpegxl/rgb48.jxl rgb48le 42x30 1 20bee8e9 0
+jpegxl/rgba.jxl rgba 42x30 1 80f24345 0
+jpegxl/ya16.jxl ya16le 42x30 1 fafd0897 0
+jpegxl/ya8.jxl ya8 42x30 1 c34f9122 0
+jpegxl_anim/rgba.jxl rgba 42x30 4 a469758b 0

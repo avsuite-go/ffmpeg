@@ -45,6 +45,7 @@ func init() {
 	fromInteger[int64](avutil.SampleS64)
 	fromFloat[float32](avutil.SampleFloat)
 	fromFloat[float64](avutil.SampleDouble)
+	conversions[formatPair{avutil.SampleDSD, avutil.SampleDSD}] = conversions[formatPair{avutil.SampleU8, avutil.SampleU8}]
 }
 
 // integer lists the types of integer samples.

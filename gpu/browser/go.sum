@@ -4,6 +4,14 @@ github.com/avsuite-go/imagelibs/freetype v0.0.0-20261231122245-7657f8ecefec h1:m
 github.com/avsuite-go/imagelibs/freetype v0.0.0-20261231122245-7657f8ecefec/go.mod h1:+9ecorAwcuZq+Yj/UXYH2uJEFUbyG13DFLhnq64RbXo=
 github.com/avsuite-go/imagelibs/harfbuzz v0.0.0-20261231122245-7657f8ecefec h1:knuKDjZkHAq7/kWbphOf1+FAE5qgzSoPCDJVdVWQ99s=
 github.com/avsuite-go/imagelibs/harfbuzz v0.0.0-20261231122245-7657f8ecefec/go.mod h1:qP57B8eMXgUcIAC+fW6S+c89aJrpM2QVgNzBo+qHPE4=
+github.com/avsuite-go/imagelibs/jxl v0.0.0-20261231174241-8c5ee782c6fa h1:cW7sU6avFebMdm7Ps2Gp8d+QGpYzMpEO2j5ucbrrpyw=
+github.com/avsuite-go/imagelibs/jxl v0.0.0-20261231174241-8c5ee782c6fa/go.mod h1:CdPqz1iZfwLZzFMczpFLIZJO6k8QfhgPeHmjmqFqy8Y=
+github.com/avsuite-go/imagelibs/lcms v0.0.0-20261231134845-738a677eae7b h1:OCHbsJ2tbXMwudCPA/iiCrZxudFkmM0lA14zHPc6KNE=
+github.com/avsuite-go/imagelibs/lcms v0.0.0-20261231134845-738a677eae7b/go.mod h1:te69+d/kwWmwqVxmX++o86In5JY7goqwz5m6LMJ60Ik=
+github.com/avsuite-go/imagelibs/openjpeg v0.0.0-20261231134845-738a677eae7b h1:YOFhAeZL1n0gYdQkiUs7zdk/u0AsJ2Fkg5zr361AMnU=
+github.com/avsuite-go/imagelibs/openjpeg v0.0.0-20261231134845-738a677eae7b/go.mod h1:7woXHJuCU982nJcpnjNLPEys/ajAzeYp9AbynEgEI7Q=
+github.com/avsuite-go/imagelibs/webp v0.0.0-20261231174241-8c5ee782c6fa h1:wDz+t/SDUxApQyfYgvs0tXu+hOSMSwK1+/7SKqNhddM=
+github.com/avsuite-go/imagelibs/webp v0.0.0-20261231174241-8c5ee782c6fa/go.mod h1:VxJWZp1lwxSQk1bJpCvEytfsZkkxenF1knQQiIK911o=
 github.com/avsuite-go/kernels/base v0.0.0-20261227120216-6857dbf13264 h1:SkmMXNHJDWyGdH6E/VgITQvWZb7ybwbax1/R+rw4hZc=
 github.com/avsuite-go/kernels/base v0.0.0-20261227120216-6857dbf13264/go.mod h1:GUQsAyMk6SrxIDCVIRuUPuOzYmv8D/+X+WSfk8PQn6g=
 github.com/avsuite-go/kernels/dav1d v0.0.0-20261227120216-6857dbf13264 h1:BUpCtgY/ynt0IY8Wv/+AZLQEBg5f1QbVp3XeFS/ptrE=
@@ -12,6 +20,8 @@ github.com/avsuite-go/kernels/ffmpeg v0.0.0-20261231142618-b02b27ea3b8d h1:1D68Y
 github.com/avsuite-go/kernels/ffmpeg v0.0.0-20261231142618-b02b27ea3b8d/go.mod h1:2pUdi2SCtLzsPZ5lcBa7yybJluEX2G+USuclh8iCnHM=
 github.com/dunglas/httpsfv v1.1.1 h1:HoSs101zIE9I23DlqlmljJ/OIi7ILwrH347pXhRZdxI=
 github.com/dunglas/httpsfv v1.1.1/go.mod h1:zID2mqw9mFsnt7YC3vYQ9/cjq30q41W+1AnDwH8TiMg=
+github.com/kolesa-team/go-webp/v2 v2.1.0 h1:M71KVXJdXwdqOTKftZCrHaoRkolsmF7a4xiizKSgZVI=
+github.com/kolesa-team/go-webp/v2 v2.1.0/go.mod h1:ic//QYX5sxANN3UNVuAZ/Ki/lws9rExCxpvQxTXBRcA=
 github.com/pion/dtls/v3 v3.1.16 h1:xZgZsNO24nM3wNGHvmKCt/6J6nwy6KORjFY0YlQGDdA=
 github.com/pion/dtls/v3 v3.1.16/go.mod h1:iKFQNYrjsN2TiA2YKKMqB9MOZaFpjFULBI/A4sW0eyc=
 github.com/pion/logging v0.2.4 h1:tTew+7cmQ+Mc1pTBLKH2puKsOvhm32dROumOZ655zB8=

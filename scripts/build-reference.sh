@@ -31,6 +31,7 @@ curl --fail --silent --show-error --location --retry 3 --output "$work/ffmpeg.ta
 echo "$SHA256  $work/ffmpeg.tar.xz" | sha256sum --check
 tar --extract --file "$work/ffmpeg.tar.xz" --directory "$work"
 "$scripts/build-text-libraries.sh" "$work/text"
+"$scripts/build-picture-libraries.sh" "$work/pictures"
 cd "$work/ffmpeg-$VERSION"
 
 # replace changes a text in a source file, and stops if the file does not contain the text.
@@ -57,10 +58,11 @@ replace libavcodec/diracdec.c "mcscratch+32" "mcscratch + MAX_BLOCKSIZE * p->str
 
 # --disable-autodetect keeps the component list the same on each machine.
 # This list is the "builtin" column of the parity ledger.
-# The libraries for text are static, and are necessary for the filters drawtext, subtitles and ass.
-PKG_CONFIG_PATH="$work/text/lib/pkgconfig" \
+# The libraries for text are static, and are necessary for the filters drawtext, subtitles and ass. Those for pictures are also static.
+PKG_CONFIG_PATH="$work/text/lib/pkgconfig:$work/pictures/lib/pkgconfig" \
 ./configure --prefix="$output" --enable-gpl --disable-autodetect --enable-zlib --enable-bzlib \
     --pkg-config-flags=--static --enable-libfreetype --enable-libharfbuzz --enable-libfribidi --enable-libass \
+    --enable-libwebp --enable-libopenjpeg --enable-lcms2 \
     --disable-doc --disable-ffplay --disable-debug
 make -j"$(nproc)"
 make install-progs

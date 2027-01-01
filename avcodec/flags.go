@@ -93,8 +93,15 @@ const QualityScale = 118
 //
 // Parameters:
 //   - o: the options of the encoder.
-func ReadQuality(o *avutil.Options) int {
-	quality := o.Int("global_quality", 0, math.MinInt32, math.MaxInt32)
+func ReadQuality(o *avutil.Options) int { return ReadQualityFrom(o, 0) }
+
+// ReadQualityFrom is [ReadQuality] for an encoder with a different default quality.
+//
+// Parameters:
+//   - o: the options of the encoder.
+//   - value: the result if the user gives none of the options.
+func ReadQualityFrom(o *avutil.Options, value int) int {
+	quality := o.Int("global_quality", value, math.MinInt32, math.MaxInt32)
 	if q := o.Float("q", -1, -1, math.MaxFloat32); q >= 0 {
 		quality = int(QualityScale * q)
 	}

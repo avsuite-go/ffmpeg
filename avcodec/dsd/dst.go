@@ -40,21 +40,20 @@ var (
 )
 
 func init() {
-	audiodec.Register(audiodec.Codec{Name: "dst", LongName: "DST (Digital Stream Transfer)", New: newDST})
+	audiodec.Register(audiodec.Codec{Name: "dst", LongName: "DST (Digital Stream Transfer)", Options: []string{audiodec.SampleFormatOption}, New: newDST})
 }
 
 // dst decodes Direct Stream Transfer, the lossless compression of the Super Audio CD. A filter predicts each bit of a channel from
 // the last bits. An arithmetic code contains the errors of the prediction. The output is PCM, as for the other DSD codecs.
 type dst struct {
 	audiodec.Base
-	converters    []dsd.Converter
+	writer        *audiodec.BitWriter
 	samples       int // The number of samples in a frame. A sample is a byte with 8 bits of DSD.
 	filters       dstSets
 	probabilities dstSets
 	tables        [dstChannels]dstFilter
 	channels      []dstChannel
 	bytes         []byte // The bits of all channels, one channel after the other.
-	pcm           []float32
 }
 
 // dstSets contains the filters or the tables of probabilities. Some channels can use the same set.
@@ -81,7 +80,8 @@ type dstChannel struct {
 //
 // Parameters:
 //   - stream: the format of the stream.
-func newDST(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder, error) {
+//   - o: the options.
+func newDST(stream *avcodec.Parameters, o *avutil.Options) (avcodec.Decoder, error) {
 	channels, rate := stream.Layout.Channels, stream.SampleRate
 	if channels < 1 {
 		return nil, audiodec.ErrChannels
@@ -93,9 +93,9 @@ func newDST(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder, err
 	if channels > dstChannels || bitCount%8 != 0 {
 		return nil, avutil.ErrUnsupported
 	}
-	d := &dst{Base: audiodec.NewBase(stream, avutil.SampleFloat), samples: bitCount / 8}
-	d.converters, d.channels = make([]dsd.Converter, channels), make([]dstChannel, channels)
-	d.bytes, d.pcm = make([]byte, d.samples*channels), make([]float32, d.samples)
+	w := audiodec.NewBitWriter(o, avutil.SampleFloat)
+	d := &dst{Base: audiodec.NewBase(stream, w.Format), writer: w, samples: bitCount / 8}
+	d.channels, d.bytes = make([]dstChannel, channels), make([]byte, d.samples*channels)
 	for i := range d.channels {
 		d.channels[i].out = d.bytes[i*d.samples:][:d.samples]
 	}
@@ -125,12 +125,9 @@ func (d *dst) packet(data []byte) error {
 	} else {
 		d.uncompressed(data[1:])
 	}
-	out := avutil.View[float32](d.NewFrame(d.samples).Data[0])
+	f := d.NewFrame(d.samples)
 	for i := range d.channels {
-		d.converters[i].Convert(d.pcm, d.channels[i].out)
-		for j, v := range d.pcm {
-			out[j*len(d.channels)+i] = v
-		}
+		d.writer.Write(f, i, d.channels[i].out)
 	}
 	return nil
 }

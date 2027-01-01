@@ -281,8 +281,8 @@ decoder,libfdk_aac,wrappers,no,todo,,libavcodec/libfdk-aacdec.c,libfdk_aac
 decoder,libgsm,wrappers,no,todo,,libavcodec/libgsmdec.c,libgsm
 decoder,libgsm_ms,wrappers,no,todo,,libavcodec/libgsmdec.c,libgsm
 decoder,libilbc,wrappers,no,todo,,libavcodec/libilbc.c,libilbc
-decoder,libjxl,wrappers,no,todo,,libavcodec/libjxldec.c libavcodec/libjxl.c,libjxl libjxl_threads
-decoder,libjxl_anim,wrappers,no,todo,,,libjxl libjxl_threads
+decoder,libjxl,wrappers,no,done,avcodec/jpegxl,libavcodec/libjxldec.c libavcodec/libjxl.c,libjxl libjxl_threads
+decoder,libjxl_anim,wrappers,no,done,avcodec/jpegxl,,libjxl libjxl_threads
 decoder,liblc3,wrappers,no,todo,,libavcodec/liblc3dec.c,liblc3
 decoder,libmpeghdec,wrappers,no,todo,,libavcodec/libmpeghdec.c libavcodec/mpegaudiotabs.c,libmpeghdec
 decoder,libopencore_amrnb,wrappers,no,todo,,libavcodec/libopencore-amr.c,libopencore_amrnb
@@ -663,7 +663,7 @@ encoder,dca,core,yes,done,avcodec/dca,libavcodec/dcaenc.c libavcodec/dcadata.c l
 encoder,dfpwm,core,yes,done,avcodec/simpleaudio,libavcodec/dfpwmenc.c,
 encoder,dnxhd,core,yes,done,avcodec/dnxhd,libavcodec/dnxhdenc.c libavcodec/dnxhddata.c,blockdsp fdctdsp idctdsp mpegvideoenc pixblockdsp videodsp
 encoder,dpx,core,yes,done,avcodec/dpx,libavcodec/dpxenc.c,
-encoder,dsd_msbf,core,yes,todo,,libavcodec/dsdenc.c,
+encoder,dsd_msbf,core,yes,done,avcodec/dsd,libavcodec/dsdenc.c,
 encoder,dvbsub,core,yes,done,avcodec/bitmapsub,libavcodec/dvbsubenc.c,
 encoder,dvdsub,core,yes,done,avcodec/bitmapsub,libavcodec/dvdsubenc.c libavcodec/dvdsub.c,
 encoder,dvvideo,core,yes,done,avcodec/dv,libavcodec/dvenc.c libavcodec/dv.c libavcodec/dvdata.c,dvprofile fdctdsp me_cmp pixblockdsp
@@ -722,15 +722,15 @@ encoder,libfdk_xhe_aac,wrappers,no,todo,,libavcodec/libfdk-xhe-aacenc.c,libfdk_x
 encoder,libgsm,wrappers,no,todo,,libavcodec/libgsmenc.c,libgsm
 encoder,libgsm_ms,wrappers,no,todo,,libavcodec/libgsmenc.c,libgsm
 encoder,libilbc,wrappers,no,todo,,libavcodec/libilbc.c,libilbc
-encoder,libjxl,wrappers,no,todo,,libavcodec/libjxlenc.c libavcodec/libjxl.c,libjxl libjxl_threads
-encoder,libjxl_anim,wrappers,no,todo,,,libjxl libjxl_threads
+encoder,libjxl,wrappers,no,done,avcodec/jpegxl,libavcodec/libjxlenc.c libavcodec/libjxl.c,libjxl libjxl_threads
+encoder,libjxl_anim,wrappers,no,done,avcodec/jpegxl,,libjxl libjxl_threads
 encoder,libkvazaar,wrappers,no,todo,,libavcodec/libkvazaar.c,libkvazaar
 encoder,liblc3,wrappers,no,todo,,libavcodec/liblc3enc.c,liblc3 audio_frame_queue
 encoder,libmp3lame,wrappers,no,done,avcodec/lame,libavcodec/libmp3lame.c,libmp3lame audio_frame_queue mpegaudioheader
 encoder,liboapv,wrappers,no,todo,,libavcodec/liboapvenc.c,liboapv
 encoder,libopencore_amrnb,wrappers,no,todo,,libavcodec/libopencore-amr.c,libopencore_amrnb audio_frame_queue
 encoder,libopenh264,wrappers,no,todo,,libavcodec/libopenh264enc.c libavcodec/libopenh264.c,libopenh264
-encoder,libopenjpeg,wrappers,no,todo,,libavcodec/libopenjpegenc.c,libopenjpeg
+encoder,libopenjpeg,wrappers,no,done,avcodec/jpeg2000,libavcodec/libopenjpegenc.c,libopenjpeg
 encoder,libopus,wrappers,no,todo,,libavcodec/libopusenc.c libavcodec/libopus.c libavcodec/vorbis_data.c,libopus audio_frame_queue
 encoder,librav1e,wrappers,no,todo,,libavcodec/librav1e.c,librav1e
 encoder,libshine,wrappers,no,todo,,libavcodec/libshine.c,libshine audio_frame_queue mpegaudioheader
@@ -744,8 +744,8 @@ encoder,libvorbis,wrappers,no,todo,,libavcodec/libvorbisenc.c libavcodec/vorbis_
 encoder,libvpx_vp8,wrappers,no,todo,,libavcodec/libvpxenc.c,libvpx
 encoder,libvpx_vp9,wrappers,no,todo,,libavcodec/libvpxenc.c,libvpx
 encoder,libvvenc,wrappers,no,todo,,libavcodec/libvvenc.c,libvvenc
-encoder,libwebp,wrappers,no,todo,,libavcodec/libwebpenc_common.c libavcodec/libwebpenc.c,libwebp
-encoder,libwebp_anim,wrappers,no,todo,,libavcodec/libwebpenc_common.c libavcodec/libwebpenc_animencoder.c,libwebp
+encoder,libwebp,wrappers,no,done,avcodec/webp,libavcodec/libwebpenc_common.c libavcodec/libwebpenc.c,libwebp
+encoder,libwebp_anim,wrappers,no,done,avcodec/webp,libavcodec/libwebpenc_common.c libavcodec/libwebpenc_animencoder.c,libwebp
 encoder,libx262,wrappers,no,todo,,libavcodec/libx264.c,libx262
 encoder,libx264,x264,no,done,x264/libx264,libavcodec/libx264.c,libx264 atsc_a53 golomb
 encoder,libx264rgb,x264,no,done,x264/libx264,,libx264 libx264_encoder
@@ -1871,8 +1871,8 @@ filter,hwmap,core,yes,in_progress,avfilter/flow,libavfilter/vf_hwmap.c,
 filter,hwupload,core,yes,in_progress,avfilter/flow,libavfilter/vf_hwupload.c,
 filter,hwupload_cuda,gpu,no,done,gpu/nvidia/cudafilter,libavfilter/vf_hwupload_cuda.c,ffnvcodec
 filter,hysteresis,core,yes,done,avfilter/picture,libavfilter/vf_hysteresis.c libavfilter/framesync.c,
-filter,iccdetect,wrappers,no,todo,,libavfilter/vf_iccdetect.c libavfilter/fflcms2.c,lcms2
-filter,iccgen,wrappers,no,todo,,libavfilter/vf_iccgen.c libavfilter/fflcms2.c,lcms2
+filter,iccdetect,wrappers,no,done,avfilter/icc,libavfilter/vf_iccdetect.c libavfilter/fflcms2.c,lcms2
+filter,iccgen,wrappers,no,done,avfilter/icc,libavfilter/vf_iccgen.c libavfilter/fflcms2.c,lcms2
 filter,identity,core,yes,done,avfilter/picture,libavfilter/vf_identity.c libavfilter/framesync.c,scene_sad
 filter,idet,core,yes,done,avfilter/picture,libavfilter/vf_idet.c libavfilter/vf_idetdsp.c,
 filter,il,core,yes,done,avfilter/picture,libavfilter/vf_il.c,
