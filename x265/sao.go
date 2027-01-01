@@ -27,7 +27,7 @@ const (
 	saoEdge135  // The offset depends on the pixels above left and below right.
 	saoEdge45   // The offset depends on the pixels above right and below left.
 	saoBand     // The offset depends on the value of the pixel.
-	saoTypes    = iota
+	saoTypes    = iota - 1
 	saoClasses  = 32 // The number of ranges of pixel values.
 	saoBandBits = 5
 )
