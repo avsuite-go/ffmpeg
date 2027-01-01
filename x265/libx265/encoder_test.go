@@ -71,12 +71,12 @@ var checksums = []struct{ options, want string }{
 	{"", "7f7d109208817b2ea2a227ef51ab4037"},
 	{"-preset ultrafast", "5b82cf39683056fa44b219a6c913ba20"},
 	{"-preset slower -frames:v 8", "fe93674c1ebdb86403987c98015cb975"},
-	{"tune grain -crf 20", "d41d8cd98f00b204e9800998ecf8427e"},
+	{"-tune grain -crf 20", "316c43f97d098eba110a4fc84ba9b1bf"},
 	{"-b:v 300k -threads 2", "25335fb34e4cd3b8ba86bd5b1db3a4c2"},
 	{"-pix_fmt yuv422p10le", "8dcfd01ec4890b9c990d1760b9e48fd4"},
 	{"-pix_fmt yuv444p12le -qp 24", "7131f917988bc7b71cf2d4cbaf3af4a8"},
-	{"profile:v main-intra -x265-params no-wpp=1:slices=2", "d41d8cd98f00b204e9800998ecf8427e"},
-	{"-x265-params lossless=1 -frames:v 10", "d41d8cd98f00b204e9800998ecf8427e"},
+	{"-profile:v main-intra -x265-params slices=2", "7b57e29128ce7ae421043f5753d34c4c"},
+	{"-x265-params lossless=1 -frames:v 10", "ae4560ed467dea1e1d30b5ce73d018e9"},
 	{"-maxrate 400k -bufsize 400k -x265-params no-wpp=1", "0b7a8e307c00538413f4307806d25530"},
 }
 
