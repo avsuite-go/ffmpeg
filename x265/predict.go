@@ -357,7 +357,7 @@ func (r *predictor[P]) loadEdge(from *plane[P], origin int, n *intraNeighbors) {
 func (r *predictor[P]) prepareLuma(c *cuData, part int, n *intraNeighbors, mode int) {
 	at := r.recon.at(0, c.x+int(zscanToX[part]), c.y+int(zscanToY[part]))
 	r.loadEdge(&r.recon.planes[0], at, n)
-	if mode >= 0 && int(intraFilterFlags[mode])&n.size == 0 || mode < 0 && n.size == 4 {
+	if mode >= 0 && int(intraFilterFlags[mode])&n.size == 0 || mode < 0 && (n.size == 4 || n.size == maxCUSize) {
 		return
 	}
 	r.smooth(n.size, c.slice.sps.strongIntra)

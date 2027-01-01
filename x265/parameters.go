@@ -274,6 +274,7 @@ type Parameters struct {
 	cuDepth    int // The number of times that the encoder can divide a coding tree unit.
 	unitDepth  int // The number of times that a coding tree unit can be divided to units of 4x4 pixels.
 	partitions int // The number of units of 4x4 pixels in a coding tree unit.
+	costs      *costTables
 }
 
 // Default returns the settings of the preset "medium".

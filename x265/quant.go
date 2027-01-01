@@ -45,15 +45,16 @@ type quantStep struct {
 // Parameters:
 //   - qp: The quantizer, with the offset for pixels that have more than 8 bits.
 //   - depth: The number of bits of a pixel.
-func (s *quantStep) set(qp, depth int) {
+//   - costs: The costs of a bit.
+func (s *quantStep) set(qp, depth int, costs *costTables) {
 	if s.qp == qp && s.lambda != 0 {
 		return
 	}
-	table, index := (depth-8)/2, qp-6*(depth-8)
+	index := max(qp-6*(depth-8), 0)
 	*s = quantStep{
 		qp: qp, rem: qp % 6, per: qp / 6,
-		lambda2: int64(float64(lambda2Tables[table][index]*256) + 0.5),
-		lambda:  int64(float64(lambdaTables[table][index]*256) + 0.5),
+		lambda2: int64(float64(costs.lambda2[index]*256) + 0.5),
+		lambda:  int64(float64(costs.lambda[index]*256) + 0.5),
 	}
 }
 
@@ -104,12 +105,12 @@ func (q *quantizer[P]) setQP(c *cuData, qp int) {
 		q.current = &q.noise[c.data.encoder]
 	}
 	depth := q.params.BitDepth
-	q.steps[0].set(qp+6*(depth-8), depth)
+	q.steps[0].set(qp+6*(depth-8), depth, q.params.costs)
 	if c.format == chroma400 {
 		return
 	}
 	for i := range 2 {
-		q.steps[i+1].set(chromaQP(qp+c.slice.pps.chromaOffset[i]+c.slice.chromaOffset[i], c.format, depth)+6*(depth-8), depth)
+		q.steps[i+1].set(chromaQP(qp+c.slice.pps.chromaOffset[i]+c.slice.chromaOffset[i], c.format, depth)+6*(depth-8), depth, q.params.costs)
 	}
 }
 

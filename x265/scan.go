@@ -17,10 +17,7 @@
 
 package x265
 
-import (
-	"math"
-	"math/bits"
-)
+import "math/bits"
 
 // The encoder keeps the data of the units of 4x4 pixels in the order of the coding tree. These tables change the number of a unit
 // in this order to the number in the order of the rows, with 16 units in each row.
@@ -39,9 +36,6 @@ var (
 	scanGroupOrders [scanTypes][4][]uint16
 )
 
-// lambdaTables has the cost of a bit in units of the SAD or the SATD, for each quantizer. The index is half of the bits above 8.
-var lambdaTables [3][maxQPMax + 1]float64
-
 func init() {
 	for z := range maxPartitions {
 		var x, y int
@@ -59,13 +53,6 @@ func init() {
 		}
 	}
 	makeScans()
-	for i := range lambdaTables {
-		for qp := range lambdaTables[i] {
-			// The original tables have four digits after the point.
-			lambda := math.Exp2(float64(qp)/6-2) * float64(int(1)<<(2*i))
-			lambdaTables[i][qp] = math.Round(float64(lambda*1e4)) / 1e4
-		}
-	}
 }
 
 // makeScans makes the orders of the coefficients. In a block that is larger than one group, the groups have an order of their own.
