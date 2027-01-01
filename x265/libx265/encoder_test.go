@@ -68,7 +68,16 @@ func plain(options string) string {
 // checksums has the results of the C version of FFmpeg and x265 for some options. A result is the MD5 value of the list with the
 // times, the sizes and the checksums of all packets.
 var checksums = []struct{ options, want string }{
-	{"", ""},
+	{"", "7f7d109208817b2ea2a227ef51ab4037"},
+	{"-preset ultrafast", "5b82cf39683056fa44b219a6c913ba20"},
+	{"-preset slower -frames:v 8", "fe93674c1ebdb86403987c98015cb975"},
+	{"tune grain -crf 20", "d41d8cd98f00b204e9800998ecf8427e"},
+	{"-b:v 300k -threads 2", "25335fb34e4cd3b8ba86bd5b1db3a4c2"},
+	{"-pix_fmt yuv422p10le", "8dcfd01ec4890b9c990d1760b9e48fd4"},
+	{"-pix_fmt yuv444p12le -qp 24", "7131f917988bc7b71cf2d4cbaf3af4a8"},
+	{"profile:v main-intra -x265-params no-wpp=1:slices=2", "d41d8cd98f00b204e9800998ecf8427e"},
+	{"-x265-params lossless=1 -frames:v 10", "d41d8cd98f00b204e9800998ecf8427e"},
+	{"-maxrate 400k -bufsize 400k -x265-params no-wpp=1", "0b7a8e307c00538413f4307806d25530"},
 }
 
 // TestChecksums compares the packets with the results of the C version. It does not need the C program.
@@ -234,7 +243,8 @@ func TestPassesAgainstFFmpeg(t *testing.T) {
 	} {
 		t.Run(options, func(t *testing.T) {
 			t.Parallel()
-			args := source + " -c:v libx265 -threads 1 -b:v 300k " + plain(options) + " -bitexact -f framemd5"
+			// The statistics contain the level of the messages. The port always uses the level for warnings.
+			args := "-v warning " + source + " -c:v libx265 -threads 1 -b:v 300k " + plain(options) + " -bitexact -f framemd5"
 			compare(t, false, args+" -pass 1 out1", args+" -pass 3 out2", args+" -pass 2 out3")
 		})
 	}
