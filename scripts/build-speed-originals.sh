@@ -44,6 +44,7 @@ build_ffmpeg() {
         make -j"$(nproc)" install-lib-static)
     # The measurements need only pictures with 8 bits.
     get_commit "$work/x265" https://bitbucket.org/multicoreware/x265_git.git "$X265_COMMIT"
+    git -C "$work/x265" tag 4.2 # Without a version, x265 does not install the file for pkg-config.
     cmake -S "$work/x265/source" -B "$work/x265/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$work/libraries" \
         -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DENABLE_LIBNUMA=OFF -DENABLE_SHARED=OFF -DENABLE_CLI=OFF
     cmake --build "$work/x265/build" --parallel "$(nproc)"
