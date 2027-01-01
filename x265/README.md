@@ -8,7 +8,7 @@ This module is a port of [x265](https://www.x265.org), the H.265 video encoder, 
 
 The encoder has all presets, tunes and profiles, and pictures with 8, 10 and 12 bits. The tests compare its output with x265, byte for byte. A small number of special functions are not available. [DETAILS.md](DETAILS.md#differences-from-x265) has the list.
 
-@SPEED@
+The port is as fast as x265 without its assembly code. The usual builds of x265 have this code and are approximately three times as fast.
 
 ## Try it
 

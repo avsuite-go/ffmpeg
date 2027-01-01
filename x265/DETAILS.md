@@ -59,7 +59,15 @@ The number of pictures that the encoder works on at the same time changes the ou
 
 ## Speed
 
-@TABLE@
+The table shows the time in seconds to encode 24 frames of 640x360 pixels with one thread, on a 2.3 GHz Intel Xeon. The values for `veryfast` and `medium` are the median of three runs. The values for `slower` are from one run.
+
+| Preset | x265 with assembly code | x265 without assembly code | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: | ---: |
+| `veryfast` | 0.44 | 1.20 | 1.22 | 3.95 |
+| `medium` | 0.64 | 1.73 | 1.83 | 5.55 |
+| `slower` | 7.82 | 24.1 | 19.4 | 88.1 |
+
+In the vector version, no function needs a large part of the time. For `medium`, the largest parts are the entropy coder with approximately 13%, and the lookahead with approximately 12%.
 
 ## Comparison with the C version
 
