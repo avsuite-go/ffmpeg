@@ -99,8 +99,8 @@ jobs:
           convert() {
             local programs=$1-${{ matrix.platform }}
             "$programs/ffmpeg" -v error -f lavfi -i testsrc2=duration=1:size=320x240 -f lavfi -i sine=duration=1 \
-              -c:v "$2" -c:a aac "$1.mp4"
-            "$programs/ffprobe" -v error -count_frames -select_streams v -show_entries stream=nb_read_frames -of csv=p=0 "$1.mp4" |
+              -c:v "$2" -c:a aac "$2.mp4"
+            "$programs/ffprobe" -v error -count_frames -select_streams v -show_entries stream=nb_read_frames -of csv=p=0 "$2.mp4" |
               tr -d '\r' | tee frames.txt
             test "$(cat frames.txt)" = 25
           }
