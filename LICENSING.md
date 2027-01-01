@@ -10,6 +10,7 @@ ffmpeg-go is a direct port of FFmpeg, so it has the same licences. Some decoders
 | `sox` module | GPL 2 or later | [sox/LICENSE](sox/LICENSE) |
 | `sox/dolby` module | GPL 2 only | [sox/dolby/LICENSE](sox/dolby/LICENSE) |
 | `x264` module | GPL 2 or later | [x264/LICENSE](x264/LICENSE) |
+| `x265` module | GPL 2 or later | [x265/LICENSE](x265/LICENSE) |
 | `atmos` module | Apache 2.0 | [atmos/LICENSE](atmos/LICENSE), [atmos/NOTICE](atmos/NOTICE) |
 
 Some files have a different, compatible licence, such as the zlib licence. The top of each such file gives its licence. The AV1 decoder is a port of dav1d and has the BSD 2-clause licence, [avcodec/dav1d/COPYING](avcodec/dav1d/COPYING). The programs for NVIDIA graphics cards in `gpu/nvidia/cudafilter/kernels` have the MIT licence. The file `gpu/vulkan/internal/vk/api.go` comes from the registry of Vulkan, which has the Apache 2.0 licence or the MIT licence. This project uses the MIT licence for it.
@@ -25,7 +26,7 @@ The picture encoders and the filters for color profiles use four other modules o
 ## If you distribute a program
 
 - **With the core module only:** you can keep your own source code closed. But Go puts all code in one program file, so you must let your users link your program again with a changed copy of this library. For example, supply your object files or your source code. Refer to section 6 of the LGPL.
-- **With the `gpl`, `sox`, `sox/dolby` or `x264` module:** your full program must follow the GPL.
+- **With the `gpl`, `sox`, `sox/dolby`, `x264` or `x265` module:** your full program must follow the GPL.
 - **With text or subtitles on pictures (`avfilter/text` and `avfilter/subtitles`, which all commands have):** the documentation of your program must contain the sentence about FreeType above. The FreeType Project License is compatible with version 3 of the GPL, but not with version 2. Thus a program that also has a GPL module must follow version 3, and you cannot use these packages together with `sox/dolby`.
 - **With the `gpl3` module:** your full program must follow version 3 of the GPL. No other module imports it.
 - **With the `atmos` module:** Apache 2.0 is compatible with version 3 of the LGPL and of the GPL, but not with version 2. Thus your program must follow version 3: the LGPL with the core module, and the GPL if the program also has a GPL module. Give your users a copy of the files LICENSE and NOTICE of the module. You cannot use this module together with `sox/dolby`.

@@ -30,7 +30,7 @@ You can use the project now, but it is not complete. More than two thirds of the
 
 ## Try it
 
-Download the [nightly release](https://github.com/avsuite-go/ffmpeg/releases/tag/nightly) for Linux, Windows or macOS, and unpack it. It has the newest version that passed all tests. The files with `gpl` in their names can also write H.264 video.
+Download the [nightly release](https://github.com/avsuite-go/ffmpeg/releases/tag/nightly) for Linux, Windows or macOS, and unpack it. It has the newest version that passed all tests. The files with `gpl` in their names can also write H.264 and H.265 video.
 
 Or install [Go](https://go.dev/dl) 1.27 or later, and then install the commands:
 
@@ -56,6 +56,7 @@ ffprobe -show_streams out.mp4
 | Part | Use |
 | --- | --- |
 | [x264](x264/README.md) | Writes H.264 video, which almost all devices can play |
+| [x265](x265/README.md) | Writes H.265 (HEVC) video, which makes smaller files than H.264 |
 | [NVIDIA](gpu/nvidia/README.md) | Reads, scales and writes video with an NVIDIA graphics card |
 | [Vulkan](gpu/vulkan/README.md) | Reads, changes and writes video with a graphics card of any maker |
 | [Browser](gpu/browser/README.md) | Reads, writes and resizes video in a web page, with the hardware of the computer |
@@ -65,7 +66,7 @@ ffprobe -show_streams out.mp4
 
 ## Licence
 
-The licence is the same as FFmpeg's: LGPL 2.1 or later. The parts x264, SoX and Dolby AC-4 use the GPL, and the part Dolby Atmos uses the Apache licence. [LICENSING.md](LICENSING.md) tells you what this means for your product.
+The licence is the same as FFmpeg's: LGPL 2.1 or later. The parts x264, x265, SoX and Dolby AC-4 use the GPL, and the part Dolby Atmos uses the Apache licence. [LICENSING.md](LICENSING.md) tells you what this means for your product.
 
 The [brand repository](https://github.com/avsuite-go/brand) has the logo. The gopher is based on the Go gopher by [Renee French](https://reneefrench.blogspot.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
