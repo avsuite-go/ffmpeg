@@ -275,6 +275,7 @@ type Parameters struct {
 	unitDepth  int // The number of times that a coding tree unit can be divided to units of 4x4 pixels.
 	partitions int // The number of units of 4x4 pixels in a coding tree unit.
 	costs      *costTables
+	conformance window // The pixels that the encoder adds to the picture, because the size must be a multiple of a block.
 }
 
 // Default returns the settings of the preset "medium".

@@ -86,11 +86,11 @@ func newLookahead[P sample](p *Parameters, threads int) *lookahead[P] {
 		l.treeStrength = 6 * (1 - p.Rate.Compress)
 	}
 	if p.LookaheadSlices != 0 && threads == 0 {
-		p.log(LogWarning, "No pools found; disabling lookahead-slices\n")
+		p.log(LogWarning, "No pools found; disabling lookahead-slices")
 		p.LookaheadSlices = 0
 	}
 	if p.LookaheadSlices != 0 && p.Height < 720 {
-		p.log(LogWarning, "Source height < 720p; disabling lookahead-slices\n")
+		p.log(LogWarning, "Source height < 720p; disabling lookahead-slices")
 		p.LookaheadSlices = 0
 	}
 	if p.LookaheadSlices > 1 {
@@ -100,7 +100,7 @@ func newLookahead[P sample](p *Parameters, threads int) *lookahead[P] {
 	}
 	if limit := p.Lookahead - p.BFrames - 2; p.GOPLookahead != 0 && p.GOPLookahead > limit {
 		p.GOPLookahead = max(0, limit)
-		p.log(LogWarning, "Gop-lookahead cannot be greater than (rc-lookahead - length of the mini-gop); Clipping gop-lookahead to %d\n",
+		p.log(LogWarning, "Gop-lookahead cannot be greater than (rc-lookahead - length of the mini-gop); Clipping gop-lookahead to %d",
 			p.GOPLookahead)
 	}
 	l.workers = make([]*lookaheadWorker[P], max(threads, 1))
@@ -349,10 +349,10 @@ func (l *lookahead[P]) selectTypes(list []*frame[P]) int {
 		}
 		if low.kind == typeBRef && !p.BPyramid && references == 0 {
 			low.kind = typeB
-			p.log(LogWarning, "B-ref at frame %d incompatible with B-pyramid\n", order)
+			p.log(LogWarning, "B-ref at frame %d incompatible with B-pyramid", order)
 		} else if low.kind == typeBRef && p.BPyramid && references != 0 && p.References <= references+3 {
 			low.kind = typeB
-			p.log(LogWarning, "B-ref at frame %d incompatible with B-pyramid and %d reference frames\n", low.kind, p.References)
+			p.log(LogWarning, "B-ref at frame %d incompatible with B-pyramid and %d reference frames", low.kind, p.References)
 		}
 		distance := order - l.lastKeyframe
 		if (!p.IntraRefresh || order == 0) && distance >= p.KeyframeMax && (!l.extend || distance >= p.KeyframeMax+p.GOPLookahead) {
@@ -360,7 +360,7 @@ func (l *lookahead[P]) selectTypes(list []*frame[P]) int {
 				low.kind = l.keyframeType()
 			}
 			if low.kind != typeIDR && !(p.OpenGOP && low.kind == typeI) {
-				p.log(LogWarning, "specified frame type (%d) at %d is not compatible with keyframe interval\n", low.kind, order)
+				p.log(LogWarning, "specified frame type (%d) at %d is not compatible with keyframe interval", low.kind, order)
 				low.kind = l.keyframeType()
 			}
 		}
@@ -391,7 +391,7 @@ func (l *lookahead[P]) selectTypes(list []*frame[P]) int {
 		}
 		if i == p.BFrames || i+1 >= len(list) {
 			if isTypeB(low.kind) {
-				p.log(LogWarning, "specified frame type is not compatible with max B-frames\n")
+				p.log(LogWarning, "specified frame type is not compatible with max B-frames")
 			}
 			if low.kind == typeAuto || isTypeB(low.kind) {
 				low.kind = typeP
@@ -883,7 +883,7 @@ func (l *lookahead[P]) isSceneCut(frames []*frame[P], before, at int, real bool)
 	cut := float64(inter) >= (1-bias)*float64(intra)
 	if cut && real {
 		blocks := f.low.intraBlocks[at-before]
-		p.log(LogDebug, "scene cut at %d Icost:%d Pcost:%d ratio:%.4f bias:%.4f gop:%d (imb:%d pmb:%d)\n",
+		p.log(LogDebug, "scene cut at %d Icost:%d Pcost:%d ratio:%.4f bias:%.4f gop:%d (imb:%d pmb:%d)",
 			f.order, int32(intra), int32(inter), 1-float64(inter)/float64(intra), bias, distance, blocks, l.scored-blocks)
 	}
 	return cut
