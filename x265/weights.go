@@ -30,7 +30,7 @@ type weightFinder[P sample] struct {
 	params   *Parameters
 	moved    []P // The reference after the compensation of the motion.
 	weighted []P // The reference with a weight.
-	between  [16 * (16 + 3)]int16
+	memory   interpolationMemory
 	frame    *frame[P]
 }
 
@@ -232,14 +232,14 @@ func (w *weightFinder[P]) moveChroma(ref *frame[P], plane int, vectors []vector,
 			mv = vector{mv.x >> pic.shiftX, mv.y >> pic.shiftY}.clipped(vector{int32(-x-8) * 4, int32(-y-8) * 4},
 				vector{int32(width-x-1+8) * 4, int32(height-y-1+8) * 4})
 			at += int(mv.y>>2)*from.stride + int(mv.x>>2)
-			var across, down []int16
+			var across, down *interpolationFilter
 			if mv.x&7 != 0 {
-				across = chromaFilters[mv.x&7][:]
+				across = &chromaFilters[mv.x&7]
 			}
 			if mv.y&7 != 0 {
-				down = chromaFilters[mv.y&7][:]
+				down = &chromaFilters[mv.y&7]
 			}
-			interpolate(to, from.stride, from.pix, at, from.stride, across, down, blockW, blockH, w.params.BitDepth, w.between[:])
+			interpolate(to, from.stride, from.pix, at, from.stride, across, down, blockW, blockH, w.params.BitDepth, &w.memory)
 		}
 	}
 }

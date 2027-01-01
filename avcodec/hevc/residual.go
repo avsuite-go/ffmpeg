@@ -20,7 +20,11 @@
 
 package hevc
 
-import "math/bits"
+import (
+	"math/bits"
+
+	"github.com/avsuite-go/ffmpeg/internal/hevcdct"
+)
 
 // transformUnit has the data of the current transform block.
 type transformUnit struct {
@@ -741,7 +745,7 @@ func (t *tree) invertBlock(b *block, lastX, lastY int, coefficients *[32 * 32]in
 		}
 		scaleSkipped(list, 15-t.depth-int(b.bits))
 	case t.intra && b.plane == 0 && size == 4:
-		invertSine(list, uint(20-t.depth))
+		hevcdct.InvertSine(list, uint(20-t.depth))
 	case lastX == 0 && lastY == 0:
 		shift := uint(14 - t.depth)
 		v := (int32(list[0])+1)>>1 + 1<<(shift-1)
@@ -749,7 +753,7 @@ func (t *tree) invertBlock(b *block, lastX, lastY int, coefficients *[32 * 32]in
 	default:
 		// The stream has the blocks with 4x4 coefficients along the diagonals, thus all coefficients are in a triangle.
 		reach := 4 * (lastX>>2 + lastY>>2 + 1)
-		transformKernels.Best(coefficients, b.bits, reach, uint(20-t.depth), &t.memory)
+		hevcdct.Inverse.Best(coefficients, b.bits, reach, uint(20-t.depth), &t.memory)
 	}
 	if b.isSummed {
 		sumDifferences(list, size, b.sumsRows)

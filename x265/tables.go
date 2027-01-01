@@ -74,23 +74,24 @@ var chroma422Angles = [36]uint8{
 }
 
 // lumaFilters has the coefficients of the interpolation filters for the brightness. The index is the position in quarters of a pixel.
-var lumaFilters = [4][8]int16{
+var lumaFilters = [4]interpolationFilter{
 	{0, 0, 0, 64, 0, 0, 0, 0},
 	{-1, 4, -10, 58, 17, -5, 1, 0},
 	{-1, 4, -11, 40, 40, -11, 4, -1},
 	{0, 1, -5, 17, 58, -10, 4, -1},
 }
 
-// chromaFilters has the coefficients of the interpolation filters for the color. The index is the position in eighths of a pixel.
-var chromaFilters = [8][4]int16{
-	{0, 64, 0, 0},
-	{-2, 58, 10, -2},
-	{-4, 54, 16, -2},
-	{-6, 46, 28, -4},
-	{-4, 36, 36, -4},
-	{-4, 28, 46, -6},
-	{-2, 16, 54, -4},
-	{-2, 10, 58, -2},
+// chromaFilters has the coefficients of the interpolation filters for the color. The index is the position in eighths of a pixel. These
+// filters use four pixels.
+var chromaFilters = [8]interpolationFilter{
+	{0, 0, 0, 64, 0, 0, 0, 0},
+	{0, 0, -2, 58, 10, -2, 0, 0},
+	{0, 0, -4, 54, 16, -2, 0, 0},
+	{0, 0, -6, 46, 28, -4, 0, 0},
+	{0, 0, -4, 36, 36, -4, 0, 0},
+	{0, 0, -4, 28, 46, -6, 0, 0},
+	{0, 0, -2, 16, 54, -4, 0, 0},
+	{0, 0, -2, 10, 58, -2, 0, 0},
 }
 
 // transform32 has the left half of the matrix of the transform of 32x32 values. The other half is symmetrical, and the smaller matrices are parts of this one.

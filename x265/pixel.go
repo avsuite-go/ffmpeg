@@ -319,46 +319,8 @@ func mean[P sample](dst []P, strideD int, a []P, strideA int, b []P, strideB, wi
 	}
 }
 
-// meanOfPrecise makes the mean of two predictions that have more bits than a pixel.
-//
-// Parameters:
-//   - dst, strideD: The output and the distance between its rows.
-//   - a, strideA: The first prediction and the distance between its rows.
-//   - b, strideB: The second prediction and the distance between its rows.
-//   - width, height: The size of the blocks.
-//   - depth: The number of bits of a pixel.
-func meanOfPrecise[P sample](dst []P, strideD int, a []int16, strideA int, b []int16, strideB, width, height, depth int) {
-	shift := interpolationPrecision + 1 - depth
-	offset := 1<<(shift-1) + 2*interpolationOffset
-	limit := 1<<depth - 1
-	for y := range height {
-		rowD := dst[y*strideD:][:width]
-		rowA, rowB := a[y*strideA:][:width], b[y*strideB:][:width]
-		for x := range rowD {
-			rowD[x] = P(clip3(0, limit, (int(rowA[x])+int(rowB[x])+offset)>>uint(shift)))
-		}
-	}
-}
-
 // weighting has the values for a weighted prediction.
 type weighting struct{ scale, round, shift, offset int }
-
-// weighPrecise makes a weighted prediction from a prediction that has more bits than a pixel.
-//
-// Parameters:
-//   - dst, strideD: The output and the distance between its rows.
-//   - src, strideS: The prediction and the distance between its rows.
-//   - width, height: The size of the block.
-//   - w: The factors.
-//   - limit: The largest value of a pixel.
-func weighPrecise[P sample](dst []P, strideD int, src []int16, strideS, width, height int, w weighting, limit int) {
-	for y := range height {
-		rowD, rowS := dst[y*strideD:][:width], src[y*strideS:][:width]
-		for x := range rowD {
-			rowD[x] = P(clip3(0, limit, (w.scale*(int(rowS[x])+interpolationOffset)+w.round)>>uint(w.shift)+w.offset))
-		}
-	}
-}
 
 // weighPixels makes a weighted copy of pixels.
 //

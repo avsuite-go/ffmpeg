@@ -17,6 +17,8 @@
 
 package x265
 
+import "github.com/avsuite-go/ffmpeg/internal/hevcdct"
+
 // sineMatrix is the transform for the smallest predictions from the same picture.
 var sineMatrix = [4][4]int32{{29, 55, 74, 84}, {74, 74, 0, -74}, {84, -29, -74, 55}, {55, -84, 74, -29}}
 
@@ -60,41 +62,6 @@ func forwardPass(dst, src []int16, size int, shift uint) {
 	}
 }
 
-// inversePass makes the inverse transform of each column and writes the result into the rows.
-//
-// Parameters:
-//   - dst, src: The output and the input, without a space between the rows.
-//   - size: The size of the block, from 4 to 32.
-//   - shift: The number of bits to remove from the result.
-func inversePass(dst, src []int16, size int, shift uint) {
-	round := int32(1) << (shift - 1)
-	var values, odd [maxTUSize]int32
-	for line := range size {
-		values[0] = 64 * int32(src[line])
-		for n, step := 2, size/2; n <= size; n, step = n*2, step/2 {
-			half := n / 2
-			clear(odd[:half])
-			for k := 1; k < n; k += 2 {
-				c := int32(src[k*step*size+line])
-				if c == 0 {
-					continue
-				}
-				for i, v := range transform32[k*maxTUSize/n][:half] {
-					odd[i] += int32(v) * c
-				}
-			}
-			for i := range half {
-				even := values[i]
-				values[i], values[n-1-i] = even+odd[i], even-odd[i]
-			}
-		}
-		row := dst[line*size:][:size]
-		for i := range row {
-			row[i] = toInt16((values[i] + round) >> shift)
-		}
-	}
-}
-
 // forwardTransform makes the coefficients of a block.
 //
 // Parameters:
@@ -110,6 +77,12 @@ func forwardTransform(dst, src []int16, stride, size, depth int) {
 	forwardPass(dst, middle[:], size, uint(logarithm+6))
 }
 
+// inverseMemory has the temporary values of an inverse transform.
+type inverseMemory struct {
+	block [maxTUSize * maxTUSize]int16
+	other hevcdct.Memory
+}
+
 // inverseTransform makes the differences from the coefficients of a block.
 //
 // Parameters:
@@ -117,11 +90,36 @@ func forwardTransform(dst, src []int16, stride, size, depth int) {
 //   - src: The coefficients, without a space between the rows.
 //   - size: The size of the block, from 4 to 32.
 //   - depth: The number of bits of a pixel.
-func inverseTransform(dst []int16, stride int, src []int16, size, depth int) {
-	var block, middle [maxTUSize * maxTUSize]int16
-	inversePass(middle[:size*size], src, size, 7)
-	inversePass(block[:size*size], middle[:], size, uint(12-(depth-8)))
-	copyBlock(dst, stride, block[:], size, size, size)
+//   - sine: True for the sine transform, which is only for blocks of 4x4 differences.
+//   - memory: The temporary values.
+func inverseTransform(dst []int16, stride int, src []int16, size, depth int, sine bool, memory *inverseMemory) {
+	block := memory.block[:copy(memory.block[:], src[:size*size])]
+	if shift := uint(20 - depth); sine {
+		hevcdct.InvertSine(block, shift)
+	} else {
+		hevcdct.Inverse.Best(&memory.block, uint(log2(size)), usedDiagonal(block, size), shift, &memory.other)
+	}
+	copyBlock(dst, stride, block, size, size, size)
+}
+
+// usedDiagonal returns the limit for the positions of the coefficients that are not 0, as the inverse transform needs it. A group of
+// 4x4 coefficients at the columns x and the rows y is before the limit if x+y is less than the limit.
+//
+// Parameters:
+//   - block: The coefficients, without a space between the rows.
+//   - size: The size of the block.
+func usedDiagonal(block []int16, size int) int {
+	limit := 4
+	for y := range size {
+		row := block[y*size:][:size]
+		for x := size - 4; x >= 0 && x+y&^3 >= limit; x -= 4 {
+			if group := row[x:][:4]; group[0]|group[1]|group[2]|group[3] != 0 {
+				limit = x + y&^3 + 4
+				break
+			}
+		}
+	}
+	return limit
 }
 
 // forwardSine makes the coefficients of a block of 4x4 differences with the sine transform.
@@ -146,30 +144,6 @@ func forwardSine(dst, src []int16, stride, depth int) {
 	}
 	pass(&middle, &block, uint(1+depth-8))
 	pass((*[16]int16)(dst), &middle, 8)
-}
-
-// inverseSine makes the differences from the coefficients of the sine transform.
-//
-// Parameters:
-//   - dst, stride: The output and the distance between its rows.
-//   - src: The coefficients, without a space between the rows.
-//   - depth: The number of bits of a pixel.
-func inverseSine(dst []int16, stride int, src []int16, depth int) {
-	var block, middle [16]int16
-	pass := func(dst, src *[16]int16, shift uint) {
-		for line := range 4 {
-			for i := range 4 {
-				sum := int32(1) << (shift - 1)
-				for k := range 4 {
-					sum += sineMatrix[k][i] * int32(src[k*4+line])
-				}
-				dst[line*4+i] = toInt16(sum >> shift)
-			}
-		}
-	}
-	pass(&middle, (*[16]int16)(src), 7)
-	pass(&block, &middle, uint(12-(depth-8)))
-	copyBlock(dst, stride, block[:], 4, 4, 4)
 }
 
 // lowPassTransform makes only the coefficients of the low frequencies, from a block of half the size. It is faster and not accurate.

@@ -70,6 +70,7 @@ type quantizer[P sample] struct {
 	residual  [maxTUSize * maxTUSize]int16 // The coefficients before the quantizer.
 	source    [maxTUSize * maxTUSize]int16 // The coefficients of the source.
 	pixels    [maxTUSize * maxTUSize]int16
+	memory    inverseMemory
 	deltas    [maxTUSize * maxTUSize]int32
 	levels    levelMap
 	uncoded   [maxTUSize * maxTUSize]int64 // The cost of each coefficient if the stream does not have it.
@@ -244,15 +245,13 @@ func (q *quantizer[P]) inverse(c *cuData, residual []int16, stride int, levels [
 		shiftDown(residual, stride, coefficients, size, size, uint(shift))
 	case skip:
 		shiftUp(residual, stride, coefficients, size, size, uint(-shift))
-	case sine:
-		inverseSine(residual, stride, coefficients, depth)
-	case count == 1 && levels[0] != 0:
+	case count == 1 && levels[0] != 0 && !sine:
 		// All values of the residual are the same.
 		last := uint(12 - (depth - 8) - 3)
 		v := (((int(coefficients[0])+1)>>1)*8 + 1<<(last-1)) >> last
 		fillBlock(residual, stride, size, size, int16(v))
 	default:
-		inverseTransform(residual, stride, coefficients, size, depth)
+		inverseTransform(residual, stride, coefficients, size, depth, sine, &q.memory)
 	}
 }
 

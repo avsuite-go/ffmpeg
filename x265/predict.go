@@ -17,14 +17,15 @@
 
 package x265
 
+import "github.com/avsuite-go/kernels/ffmpeg/h26x"
+
 // predictor makes the predictions of the coding units.
 type predictor[P sample] struct {
 	depth      int
 	limit      int                                 // The largest value of a pixel.
 	recon      *picture[P]                         // The decoded pixels of the current picture.
 	references *[2][maxReferences + 1]reference[P] // The pictures for the predictions.
-	precise    [2]*block[int16]                    // The predictions with more bits than a pixel.
-	between    [maxCUSize * (maxCUSize + 8)]int16  // The values between two passes of a filter.
+	memory     interpolationMemory                 // The predictions with more bits than a pixel.
 	edge       [2][maxEdge]P                       // The samples at the edge of a block, and the same samples after a filter.
 	line       [5 * maxCUSize]P
 }
@@ -35,9 +36,6 @@ type predictor[P sample] struct {
 //   - p: The settings.
 func (r *predictor[P]) initialize(p *Parameters) {
 	r.depth, r.limit = p.BitDepth, 1<<p.BitDepth-1
-	for i := range r.precise {
-		r.precise[i] = newBlock[int16](p.MaxCUSize, p.ColorSpace)
-	}
 }
 
 // region is the position and the size of a prediction unit.
@@ -82,21 +80,19 @@ func (r *predictor[P]) predictInter(c *cuData, u region, dst *block[P], luma, ch
 		used[list], from[list] = &s.weights[list][ref], r.references[list][ref].recon
 	}
 	if from[0] != nil && from[1] != nil {
-		for list := range 2 {
-			for i := first; i < last; i++ {
-				r.compensatePrecise(list, i, from[list], u, mv[list])
-			}
-		}
 		weighted = weighted && (used[0][0].present || used[1][0].present)
 		for i := first; i < last; i++ {
-			a, b := r.precise[0], r.precise[1]
-			w, h := dst.area(i, u.width, u.height)
-			to, pa, pb := dst.from(i, u.part), a.from(i, u.part), b.from(i, u.part)
-			if weighted {
-				weighBoth(to, dst.strides[i], pa, pb, a.strides[i], w, h, &used[0][i], &used[1][i], r.depth)
-			} else {
-				meanOfPrecise(to, dst.strides[i], pa, a.strides[i], pb, b.strides[i], w, h, r.depth)
+			for list := range 2 {
+				r.compensatePrecise(list, i, from[list], u, mv[list])
 			}
+			var sum *h26x.Weights
+			if weighted {
+				wa, wb := &used[0][i], &used[1][i]
+				shift := wa.log2Denominator + interpolationPrecision - r.depth + 1
+				round := (1 + (wa.offset+wb.offset)<<(r.depth-8)) << (shift - 1)
+				sum = &h26x.Weights{First: int32(wa.scale), Second: int32(wb.scale), Offset: int32(round), Shift: uint(shift)}
+			}
+			r.finish(dst, i, u, sum)
 		}
 		return
 	}
@@ -109,36 +105,26 @@ func (r *predictor[P]) predictInter(c *cuData, u region, dst *block[P], luma, ch
 		r.compensatePrecise(0, i, from[list], u, mv[list])
 		weight := &used[list][i]
 		shift := weight.log2Denominator + interpolationPrecision - r.depth
-		round := 0
-		if shift > 0 {
-			round = 1 << (shift - 1)
-		}
-		w, h := dst.area(i, u.width, u.height)
-		weighPrecise(dst.from(i, u.part), dst.strides[i], r.precise[0].from(i, u.part), r.precise[0].strides[i],
-			w, h, weighting{weight.scale, round, shift, weight.offset << (r.depth - 8)}, r.limit)
+		offset := 1<<(shift-1) + weight.offset<<(r.depth-8+shift)
+		r.finish(dst, i, u, &h26x.Weights{First: int32(weight.scale), Offset: int32(offset), Shift: uint(shift)})
 	}
 }
 
-// weighBoth makes a weighted prediction from two predictions.
+// finish makes the pixels of a prediction from the two precise predictions.
 //
 // Parameters:
-//   - dst, strideD: The output and the distance between its rows.
-//   - a, b: The two predictions.
-//   - stride: The distance between the rows of the predictions.
-//   - width, height: The size of the block.
-//   - wa, wb: The weights.
-//   - depth: The number of bits of a pixel.
-func weighBoth[P sample](dst []P, strideD int, a, b []int16, stride, width, height int, wa, wb *weight, depth int) {
-	shift := uint(wa.log2Denominator + interpolationPrecision - depth + 1)
-	round := 1<<(shift-1) + ((wa.offset+wb.offset)<<(depth-8))<<(shift-1)
-	limit := 1<<depth - 1
-	for y := range height {
-		rowD, rowA, rowB := dst[y*strideD:][:width], a[y*stride:][:width], b[y*stride:][:width]
-		for x := range rowD {
-			v := wa.scale*(int(rowA[x])+interpolationOffset) + wb.scale*(int(rowB[x])+interpolationOffset)
-			rowD[x] = P(clip3(0, limit, (v+round)>>shift))
-		}
+//   - dst: The output.
+//   - i: The number of the plane.
+//   - u: The prediction unit.
+//   - sum: The factors for the two predictions, or nil for the mean.
+func (r *predictor[P]) finish(dst *block[P], i int, u region, sum *h26x.Weights) {
+	w, h := dst.area(i, u.width, u.height)
+	to, a, b := h26x.Block[P]{Pix: dst.from(i, u.part), Stride: dst.strides[i]}, r.memory.block(0), r.memory.block(1)
+	if sum == nil {
+		h26x.Best[P]().Average(to, a, b, w, h, uint(interpolationPrecision+1-r.depth), int32(r.limit))
+		return
 	}
+	h26x.Best[P]().MixWeighted(to, a, b, w, h, *sum, int32(r.limit))
 }
 
 // motionFilters selects the filters for a vector.
@@ -149,22 +135,22 @@ func weighBoth[P sample](dst []P, strideD int, a, b []int16, stride, width, heig
 //   - mv: The vector.
 //
 // The function returns the filters, or nil for a full position, and the vector in full pixels.
-func motionFilters(plane, shiftX, shiftY int, mv vector) (across, down []int16, x, y int) {
+func motionFilters(plane, shiftX, shiftY int, mv vector) (across, down *interpolationFilter, x, y int) {
 	if plane == 0 {
 		if f := mv.x & 3; f != 0 {
-			across = lumaFilters[f][:]
+			across = &lumaFilters[f]
 		}
 		if f := mv.y & 3; f != 0 {
-			down = lumaFilters[f][:]
+			down = &lumaFilters[f]
 		}
 		return across, down, int(mv.x >> 2), int(mv.y >> 2)
 	}
 	mx, my := mv.x<<(1-shiftX), mv.y<<(1-shiftY)
 	if f := mx & 7; f != 0 {
-		across = chromaFilters[f][:]
+		across = &chromaFilters[f]
 	}
 	if f := my & 7; f != 0 {
-		down = chromaFilters[f][:]
+		down = &chromaFilters[f]
 	}
 	return across, down, int(mx >> 3), int(my >> 3)
 }
@@ -182,57 +168,22 @@ func (r *predictor[P]) compensate(dst *block[P], i int, src *picture[P], u regio
 	w, h := dst.area(i, u.width, u.height)
 	from := &src.planes[i]
 	interpolate(dst.from(i, u.part), dst.strides[i], from.pix, src.at(i, u.x, u.y)+y*from.stride+x, from.stride,
-		across, down, w, h, r.depth, r.between[:])
-}
-
-// interpolate makes a block at a position between the pixels.
-//
-// Parameters:
-//   - dst, strideD: The output and the distance between its rows.
-//   - src, at, strideS: The input, the position of its first pixel and the distance between its rows.
-//   - across, down: The filters, or nil.
-//   - w, h: The size of the block.
-//   - depth: The number of bits of a pixel.
-//   - between: A buffer for the values between the two passes.
-func interpolate[P sample](dst []P, strideD int, src []P, at, strideS int, across, down []int16, w, h, depth int, between []int16) {
-	switch {
-	case across == nil && down == nil:
-		copyBlock(dst, strideD, src[at:], strideS, w, h)
-	case down == nil:
-		filterPixels(dst, strideD, src, at, strideS, 1, across, w, h, depth)
-	case across == nil:
-		filterPixels(dst, strideD, src, at, strideS, strideS, down, w, h, depth)
-	default:
-		before := len(down)/2 - 1
-		filterToPrecise(between, w, src, at-before*strideS, strideS, 1, across, w, h+len(down)-1, depth)
-		filterFromPrecise(dst, strideD, between, before*w, w, down, w, h, depth)
-	}
+		across, down, w, h, r.depth, &r.memory)
 }
 
 // compensatePrecise makes a prediction from one picture with more bits than a pixel.
 //
 // Parameters:
-//   - list: The number of the buffer for the output.
+//   - list: The number of the output in the memory.
 //   - i, src, u, mv: Refer to compensate.
 func (r *predictor[P]) compensatePrecise(list, i int, src *picture[P], u region, mv vector) {
 	across, down, x, y := motionFilters(i, src.shiftX, src.shiftY, mv)
-	b := r.precise[list]
-	w, h := b.area(i, u.width, u.height)
 	from := &src.planes[i]
-	at := src.at(i, u.x, u.y) + y*from.stride + x
-	dst, stride := b.from(i, u.part), b.strides[i]
-	switch {
-	case across == nil && down == nil:
-		toPrecise(dst, stride, from.pix[at:], from.stride, w, h, r.depth)
-	case down == nil:
-		filterToPrecise(dst, stride, from.pix, at, from.stride, 1, across, w, h, r.depth)
-	case across == nil:
-		filterToPrecise(dst, stride, from.pix, at, from.stride, from.stride, down, w, h, r.depth)
-	default:
-		before := len(down)/2 - 1
-		filterToPrecise(r.between[:], w, from.pix, at-before*from.stride, from.stride, 1, across, w, h+len(down)-1, r.depth)
-		filterPrecise(dst, stride, r.between[:], before*w, w, down, w, h)
+	w, h := u.width, u.height
+	if i != 0 {
+		w, h = w>>src.shiftX, h>>src.shiftY
 	}
+	predictPrecise(list, from.pix, src.at(i, u.x, u.y)+y*from.stride+x, from.stride, across, down, w, h, r.depth, &r.memory)
 }
 
 // intraNeighbors tells which samples at the edge of a block are available.

@@ -111,7 +111,7 @@ type motionSearch[P sample] struct {
 	bestCost  int
 	point     int // The last direction and distance of the star search.
 	distance  int
-	between   [maxCUSize * (maxCUSize + 8)]int16
+	memory    interpolationMemory
 	pixels    [maxCUSize * maxCUSize]P
 }
 
@@ -674,7 +674,7 @@ func (m *motionSearch[P]) compare(mv vector, hadamard bool) int {
 	if across == nil && down == nil {
 		cost = m.difference(p.pix[at:], p.stride, hadamard)
 	} else {
-		interpolate(m.pixels[:], m.width, p.pix, at, p.stride, across, down, m.width, m.height, m.depth, m.between[:])
+		interpolate(m.pixels[:], m.width, p.pix, at, p.stride, across, down, m.width, m.height, m.depth, &m.memory)
 		cost = m.difference(m.pixels[:], m.width, hadamard)
 	}
 	if !m.chroma {
@@ -690,7 +690,7 @@ func (m *motionSearch[P]) compare(mv vector, hadamard bool) int {
 			cost += satd(source, m.source.strides[i], p.pix[at:], p.stride, w, h)
 			continue
 		}
-		interpolate(m.pixels[:], w, p.pix, at, p.stride, across, down, w, h, m.depth, m.between[:])
+		interpolate(m.pixels[:], w, p.pix, at, p.stride, across, down, w, h, m.depth, &m.memory)
 		cost += satd(source, m.source.strides[i], m.pixels[:], w, w, h)
 	}
 	return cost

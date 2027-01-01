@@ -37,7 +37,6 @@ func init() {
 	hasAVX2 := vec.HasAVX2()
 	byteKernels.Add(vec.NameAVX2, byteVectors, hasAVX2)
 	wordKernels.Add(vec.NameAVX2, wordVectors, hasAVX2)
-	transformKernels.Add(vec.NameAVX2, invertTransformAVX2, hasAVX2)
 }
 
 // byteVectors has the vector functions for samples of 8 bits.

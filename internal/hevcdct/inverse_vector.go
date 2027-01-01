@@ -20,7 +20,7 @@
 
 //go:build goexperiment.simd && (amd64 || arm64 || wasm)
 
-package hevc
+package hevcdct
 
 import (
 	"github.com/avsuite-go/kernels/base/vec"
@@ -32,22 +32,24 @@ import (
 var pairFactors [4][8][16]int32
 
 func init() {
+	Inverse.Add(vec.NameAVX2, invertTransformAVX2, vec.HasAVX2())
+	Flip.Add(vec.NameAVX2, flipAVX2, vec.HasAVX2())
 	for level := range pairFactors {
 		step := 8 >> level
 		for p := range 2 << level / 2 {
 			for i := range 2 << level {
-				a, b := transformMatrix[(4*p+1)*step][i], transformMatrix[(4*p+3)*step][i]
+				a, b := Matrix[(4*p+1)*step][i], Matrix[(4*p+3)*step][i]
 				pairFactors[level][p][i] = pixelvec.JoinFactors(int16(a), int16(b))
 			}
 		}
 	}
 }
 
-// invertTransformAVX2 is a [transformFunc] with vectors.
+// invertTransformAVX2 is a [Func] with vectors.
 //
 // Parameters:
-//   - block, bits, reach, shift, memory: refer to [transformFunc].
-func invertTransformAVX2(block *[32 * 32]int16, bits uint, reach int, shift uint, memory *transformMemory) {
+//   - block, bits, reach, shift, memory: refer to [Func].
+func invertTransformAVX2(block *[32 * 32]int16, bits uint, reach int, shift uint, memory *Memory) {
 	if bits == 2 {
 		invertSmall(block, shift)
 		return
@@ -101,7 +103,7 @@ func invertSmall(block *[32 * 32]int16, shift uint) {
 //   - count: the number of rows that can have a coefficient.
 //   - shift: the number of low bits that are not necessary.
 //   - memory: temporary memory.
-func invertColumns(block *[32 * 32]int16, x int, bits uint, count int, shift uint, memory *transformMemory) {
+func invertColumns(block *[32 * 32]int16, x int, bits uint, count int, shift uint, memory *Memory) {
 	size := 1 << bits
 	// join puts the coefficients of two rows in turn.
 	join := func(first, second int) (low, high vec.Int16x16) {
@@ -160,13 +162,17 @@ func invertColumns(block *[32 * 32]int16, x int, bits uint, count int, shift uin
 	}
 }
 
-// flip makes the columns of a block the rows of the output.
+// flipAVX2 is a [FlipFunc] with vectors.
 //
-// Parameters:
-//   - dst: the output.
-//   - src: the block.
-//   - size: the size of the block. It is 8, 16 or 32.
-//   - columns: the number of columns that are necessary.
+// Parameters: refer to FlipFunc.
+func flipAVX2(dst, src *[32 * 32]int16, size, columns int) {
+	flip(dst, src, size, columns)
+	vec.ClearUpperHalves()
+}
+
+// flip is flipAVX2 without the instruction that clears the vectors.
+//
+// Parameters: refer to [FlipFunc].
 func flip(dst, src *[32 * 32]int16, size, columns int) {
 	for x := 0; x < columns; x += 8 {
 		for y := 0; y < size; y += 16 {

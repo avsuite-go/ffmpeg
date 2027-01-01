@@ -142,32 +142,6 @@ func TestKernels(t *testing.T) {
 	testKernels(t, wordKernels.All(), []uint{9, 10, 12})
 }
 
-// TestTransforms compares the vector code of the transforms with the plain code.
-func TestTransforms(t *testing.T) {
-	for name, invert := range transformKernels.All() {
-		random := rand.New(rand.NewPCG(1, 2))
-		memory := new(transformMemory)
-		for i := range 20000 {
-			bits, shift := uint(2+random.IntN(4)), uint(20-[]int{8, 9, 10, 12}[random.IntN(4)])
-			size, largest := 1<<bits, []int{40, 1000, 1 << 15}[i%3]
-			lastX, lastY := random.IntN(size)/4, random.IntN(size)/4
-			var got [32 * 32]int16
-			for y := range size {
-				for x := range size {
-					if x/4+y/4 <= lastX+lastY {
-						got[y*size+x] = int16(random.IntN(2*largest) - largest)
-					}
-				}
-			}
-			want := got
-			invert(&got, bits, 4*(lastX+lastY+1), shift, memory)
-			if invertTransform(&want, bits, 4*(lastX+lastY+1), shift, nil); got != want {
-				t.Fatalf("%s: the transform of size %d is different", name, size)
-			}
-		}
-	}
-}
-
 // benchmarkKernels measures the speed of all versions for a type of samples.
 //
 // Parameters:
@@ -212,29 +186,4 @@ func benchmarkKernels[P sample](b *testing.B, all func(func(string, kernels[P]) 
 func BenchmarkKernels(b *testing.B) {
 	b.Run("8 bits", func(b *testing.B) { benchmarkKernels(b, byteKernels.All(), 8) })
 	b.Run("10 bits", func(b *testing.B) { benchmarkKernels(b, wordKernels.All(), 10) })
-}
-
-// BenchmarkTransforms measures the speed of all versions of the transforms.
-func BenchmarkTransforms(b *testing.B) {
-	memory := new(transformMemory)
-	for name, invert := range transformKernels.All() {
-		for bits, what := range []string{2: "4x4", 3: "8x8", 4: "16x16", 5: "32x32"} {
-			if what == "" {
-				continue
-			}
-			for _, reach := range slices.Compact([]int{4, 1 << bits}) {
-				kind := "/part/"
-				if reach == 1<<bits {
-					kind = "/full/"
-				}
-				b.Run(what+kind+name, func(b *testing.B) {
-					var block [32 * 32]int16
-					for b.Loop() {
-						block[0], block[1] = 100, 20
-						invert(&block, uint(bits), reach, 12, memory)
-					}
-				})
-			}
-		}
-	}
 }

@@ -17,129 +17,58 @@
 
 package x265
 
-// convolve applies a filter to one row of values.
-//
-// Parameters:
-//   - sums: The output. It has one element for each value of the row.
-//   - src, at: The input and the position of the first value that the first coefficient uses.
-//   - step: The distance between two values that the filter uses.
-//   - filter: The coefficients.
-//   - offset: The value to add to each sum.
-func convolve[T sample | ~int16](sums []int32, src []T, at, step int, filter []int16, offset int32) {
-	fill(sums, offset)
-	for tap, c := range filter {
-		if c == 0 {
-			continue
-		}
-		row := src[at+tap*step:][:len(sums)]
-		for x, v := range row {
-			sums[x] += int32(c) * int32(v)
-		}
-	}
+import "github.com/avsuite-go/kernels/ffmpeg/h26x"
+
+// The package h26x has the functions for the interpolation, because the decoder for HEVC makes the same predictions. Its precise
+// values are 8192 larger than the values in the original encoder, but the predictions are the same.
+
+// interpolationFilter has the coefficients of a filter. The coefficient with the index 3 is for the pixel at the position of the output.
+type interpolationFilter = [8]int8
+
+// preciseStride is the distance between two rows of a precise prediction.
+const preciseStride = maxCUSize
+
+// preciseValues is a prediction that has more bits than a pixel.
+type preciseValues [maxCUSize * preciseStride]int16
+
+// interpolationMemory has the temporary values of an interpolation.
+type interpolationMemory struct {
+	predictions [2]preciseValues
+	rows        [(maxCUSize + h26x.MarginBefore + h26x.MarginAfter) * preciseStride]int16 // The output of the horizontal filter.
 }
 
-// filterPixels makes a prediction between two pixels.
+// predict makes a precise prediction.
 //
 // Parameters:
-//   - dst, strideD: The output and the distance between its rows.
+//   - list: The number of the prediction, 0 or 1.
 //   - src, at, strideS: The picture, the position of the block and the distance between the rows.
-//   - step: The distance between two pixels that the filter uses. It is 1 for a horizontal filter.
-//   - filter: The coefficients.
+//   - across, down: The horizontal and the vertical filter, or nil.
 //   - width, height: The size of the block.
 //   - depth: The number of bits of a pixel.
-func filterPixels[P sample](dst []P, strideD int, src []P, at, strideS, step int, filter []int16, width, height, depth int) {
-	var buffer [maxCUSize]int32
-	sums := buffer[:width]
-	limit := int32(1)<<depth - 1
-	at -= (len(filter)/2 - 1) * step
-	for y := range height {
-		convolve(sums, src, at+y*strideS, step, filter, 1<<(filterPrecision-1))
-		row := dst[y*strideD:][:width]
-		for x := range row {
-			row[x] = P(clip3(0, limit, sums[x]>>filterPrecision))
-		}
-	}
+//   - memory: The output and the temporary values.
+func predictPrecise[P sample](list int, src []P, at, strideS int, across, down *interpolationFilter, width, height, depth int, memory *interpolationMemory) {
+	first := at - h26x.MarginBefore*strideS - h26x.MarginBefore
+	h26x.Best[P]().Interpolate(memory.block(list), h26x.Block[P]{Pix: src[first:], Stride: strideS}, width, height, across, down, uint(depth), memory.rows[:])
 }
 
-// filterToPrecise makes a prediction between two pixels, with more bits than a pixel.
+// block returns a prediction as a block for the package h26x.
+//
+// Parameters:
+//   - list: The number of the prediction.
+func (m *interpolationMemory) block(list int) h26x.Block[int16] {
+	return h26x.Block[int16]{Pix: m.predictions[list][:], Stride: preciseStride}
+}
+
+// interpolate makes a block at a position between the pixels.
 //
 // Parameters:
 //   - dst, strideD: The output and the distance between its rows.
-//   - src, at, strideS: The picture, the position of the block and the distance between the rows.
-//   - step: The distance between two pixels that the filter uses. It is 1 for a horizontal filter.
-//   - filter: The coefficients.
-//   - width, height: The size of the block.
-//   - depth: The number of bits of a pixel.
-func filterToPrecise[P sample](dst []int16, strideD int, src []P, at, strideS, step int, filter []int16, width, height, depth int) {
-	var buffer [maxCUSize]int32
-	sums := buffer[:width]
-	shift := uint(filterPrecision - (interpolationPrecision - depth))
-	at -= (len(filter)/2 - 1) * step
-	for y := range height {
-		convolve(sums, src, at+y*strideS, step, filter, -interpolationOffset<<shift)
-		row := dst[y*strideD:][:width]
-		for x := range row {
-			row[x] = int16(sums[x] >> shift)
-		}
+//   - src, at, strideS, across, down, width, height, depth, memory: Refer to predictPrecise.
+func interpolate[P sample](dst []P, strideD int, src []P, at, strideS int, across, down *interpolationFilter, width, height, depth int, memory *interpolationMemory) {
+	if across == nil && down == nil {
+		copyBlock(dst, strideD, src[at:], strideS, width, height)
+		return
 	}
-}
-
-// filterFromPrecise makes pixels with a vertical filter from the output of filterToPrecise.
-//
-// Parameters:
-//   - dst, strideD: The output and the distance between its rows.
-//   - src, at, strideS: The input, the position of the block and the distance between the rows.
-//   - filter: The coefficients.
-//   - width, height: The size of the block.
-//   - depth: The number of bits of a pixel.
-func filterFromPrecise[P sample](dst []P, strideD int, src []int16, at, strideS int, filter []int16, width, height, depth int) {
-	var buffer [maxCUSize]int32
-	sums := buffer[:width]
-	shift := uint(filterPrecision + interpolationPrecision - depth)
-	limit := int32(1)<<depth - 1
-	at -= (len(filter)/2 - 1) * strideS
-	for y := range height {
-		convolve(sums, src, at+y*strideS, strideS, filter, 1<<(shift-1)+interpolationOffset<<filterPrecision)
-		row := dst[y*strideD:][:width]
-		for x := range row {
-			row[x] = P(clip3(0, limit, sums[x]>>shift))
-		}
-	}
-}
-
-// filterPrecise applies a vertical filter to the output of filterToPrecise and keeps the precision.
-//
-// Parameters:
-//   - dst, strideD: The output and the distance between its rows.
-//   - src, at, strideS: The input, the position of the block and the distance between the rows.
-//   - filter: The coefficients.
-//   - width, height: The size of the block.
-func filterPrecise(dst []int16, strideD int, src []int16, at, strideS int, filter []int16, width, height int) {
-	var buffer [maxCUSize]int32
-	sums := buffer[:width]
-	at -= (len(filter)/2 - 1) * strideS
-	for y := range height {
-		convolve(sums, src, at+y*strideS, strideS, filter, 0)
-		row := dst[y*strideD:][:width]
-		for x := range row {
-			row[x] = int16(sums[x] >> filterPrecision)
-		}
-	}
-}
-
-// toPrecise copies pixels and gives them the precision of the output of filterToPrecise.
-//
-// Parameters:
-//   - dst, strideD: The output and the distance between its rows.
-//   - src, strideS: The block and the distance between its rows.
-//   - width, height: The size of the block.
-//   - depth: The number of bits of a pixel.
-func toPrecise[P sample](dst []int16, strideD int, src []P, strideS, width, height, depth int) {
-	shift := uint(interpolationPrecision - depth)
-	for y := range height {
-		rowD, rowS := dst[y*strideD:][:width], src[y*strideS:][:width]
-		for x := range rowD {
-			rowD[x] = int16(int32(rowS[x])<<shift - interpolationOffset)
-		}
-	}
+	predictPrecise(0, src, at, strideS, across, down, width, height, depth, memory)
+	h26x.Best[P]().Round(h26x.Block[P]{Pix: dst, Stride: strideD}, memory.block(0), width, height, uint(interpolationPrecision-depth), 1<<depth-1)
 }
