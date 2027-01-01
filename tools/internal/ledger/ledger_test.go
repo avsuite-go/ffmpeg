@@ -43,12 +43,12 @@ func writeFiles(t *testing.T, files map[string]string) string {
 func TestImport(t *testing.T) {
 	source := writeFiles(t, map[string]string{
 		"config_components.h": "#define CONFIG_WAV_DEMUXER 1\n#define CONFIG_EQ_FILTER 0\n#define CONFIG_H264_QSV_DECODER 0\n" +
-			"#define CONFIG_HTTPS_PROTOCOL 0\n#define CONFIG_LIBMP3LAME_ENCODER 0\n#define CONFIG_LIBX264_ENCODER 0\n" +
+			"#define CONFIG_HTTPS_PROTOCOL 0\n#define CONFIG_LIBMP3LAME_ENCODER 0\n#define CONFIG_LIBX264_ENCODER 0\n#define CONFIG_LIBX265_ENCODER 0\n" +
 			"#define CONFIG_H264_NVDEC_HWACCEL 0\n#define CONFIG_AAC_DECODER 1\n",
-		"configure": "EXTERNAL_LIBRARY_LIST=\"\n    gnutls\n    libmp3lame\n\"\nEXTERNAL_LIBRARY_GPL_LIST=\"\n    libx264\n\"\n" +
+		"configure": "EXTERNAL_LIBRARY_LIST=\"\n    gnutls\n    libmp3lame\n\"\nEXTERNAL_LIBRARY_GPL_LIST=\"\n    libx264\n    libx265\n\"\n" +
 			"HWACCEL_LIBRARY_LIST=\"\n    libmfx\n\"\neq_filter_deps=\"gpl\"\nqsvdec_deps=\"libmfx\"\nh264_qsv_decoder_select=\"qsvdec\"\n" +
 			"https_protocol_select=\"tls_protocol\"\ntls_protocol_deps_any=\"gnutls\"\nlibmp3lame_encoder_deps=\"libmp3lame\"\n" +
-			"libx264_encoder_deps=\"libx264\"\n",
+			"libx264_encoder_deps=\"libx264\"\nlibx265_encoder_deps=\"libx265\"\n",
 		"libavcodec/Makefile":     "include $(SRC_PATH)/libavcodec/aac/Makefile\n",
 		"libavcodec/aac/Makefile": "OBJS-$(CONFIG_AAC_DECODER) += aac/aacdec.o \\\n    generated.o\n",
 		"libavcodec/aac/aacdec.c": "",
@@ -63,7 +63,7 @@ func TestImport(t *testing.T) {
 	}
 
 	want := map[string]Module{
-		"decoder/aac": Core, "decoder/h264_qsv": GPU, "encoder/libmp3lame": Wrapper, "encoder/libx264": X264,
+		"decoder/aac": Core, "decoder/h264_qsv": GPU, "encoder/libmp3lame": Wrapper, "encoder/libx264": X264, "encoder/libx265": X265,
 		"demuxer/wav": Core, "filter/eq": GPL, "protocol/https": Core, "hwaccel/h264_nvdec": GPU,
 	}
 	if len(components) != len(want) {

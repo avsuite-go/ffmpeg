@@ -106,6 +106,7 @@ jobs:
           }
           convert ffmpeg-go mpeg4
           convert ffmpeg-go-gpl libx264
+          convert ffmpeg-go-gpl libx265
 
   publish:
     name: Publish
@@ -131,7 +132,7 @@ jobs:
             | Files | Contents | Licence |
             | --- | --- | --- |
             | `ffmpeg-go-…` | The standard edition | LGPL 2.1 or later |
-            | `ffmpeg-go-gpl-…` | Also writes H.264 video with x264, and reads some more formats | GPL 2 or later |
+            | `ffmpeg-go-gpl-…` | Also writes H.264 video with x264 and H.265 video with x265, and reads some more formats | GPL 2 or later |
 
             In the names, `darwin` is macOS, `arm64` is for ARM processors such as Apple M1, and `amd64` is for Intel and AMD processors.
 

@@ -42,6 +42,7 @@ const (
 	Core    Module = "core"
 	GPL     Module = "gpl"
 	X264    Module = "x264"
+	X265    Module = "x265"
 	GPU     Module = "gpu"
 	Wrapper Module = "wrappers"
 )
@@ -52,7 +53,7 @@ var Kinds = []string{
 }
 
 // Modules lists the modules in the order that reports use.
-var Modules = []Module{Core, GPL, X264, GPU, Wrapper}
+var Modules = []Module{Core, GPL, X264, X265, GPU, Wrapper}
 
 // header is the first row of the CSV file.
 var header = []string{"kind", "name", "module", "builtin", "status", "go_package", "upstream_files", "upstream_deps"}

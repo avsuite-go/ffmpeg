@@ -58,7 +58,7 @@ func (l *unitList) add(kind int, payload []byte, layer int) {
 	out = append(out, byte(kind)<<1, byte(layer))
 	// Three bytes with the values 0, 0 and a value from 0 to 3 must not occur. The encoder puts the byte 3 between them.
 	for i, b := range payload {
-		if n := len(out); i > 2 && out[n-2] == 0 && out[n-3] == 0 && out[n-1] <= 3 && kind != nalUnspecified {
+		if n := len(out); i > 2 && out[n-2] == 0 && out[n-3] == 0 && out[n-1] <= 3 {
 			last := out[n-1]
 			out[n-1] = 3
 			out = append(out, last)

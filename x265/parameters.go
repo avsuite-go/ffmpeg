@@ -312,6 +312,11 @@ var presetNames = []string{"ultrafast", "superfast", "veryfast", "faster", "fast
 // PresetNames returns the names of the presets, from the fastest to the slowest.
 func PresetNames() []string { return append([]string(nil), presetNames...) }
 
+// TuneNames returns the names of the types of content.
+func TuneNames() []string {
+	return []string{"psnr", "ssim", "grain", "zerolatency", "fastdecode", "animation"}
+}
+
 // Preset returns the settings for a name of a preset and a name of a tune.
 //
 // Parameters:

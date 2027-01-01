@@ -7,6 +7,7 @@ require (
 	github.com/avsuite-go/ffmpeg/gpu/nvidia v0.0.0
 	github.com/avsuite-go/ffmpeg/gpu/vulkan v0.0.0
 	github.com/avsuite-go/ffmpeg/x264 v0.0.0
+	github.com/avsuite-go/ffmpeg/x265 v0.0.0
 	github.com/avsuite-go/kernels/base v0.0.0-20261227120216-6857dbf13264
 	github.com/avsuite-go/kernels/ffmpeg v0.0.0-20261231142618-b02b27ea3b8d
 )
@@ -39,4 +40,5 @@ replace (
 	github.com/avsuite-go/ffmpeg/gpu/nvidia => ../gpu/nvidia
 	github.com/avsuite-go/ffmpeg/gpu/vulkan => ../gpu/vulkan
 	github.com/avsuite-go/ffmpeg/x264 => ../x264
+	github.com/avsuite-go/ffmpeg/x265 => ../x265
 )
