@@ -433,6 +433,14 @@ func shrinkPicture[P sample](dst *[4][]P, at, strideD int, src []P, strideS, wid
 // similaritySums has the sums of a block of 4x4 pixels for the measurement of the similarity.
 type similaritySums struct{ a, b, squares, products int32 }
 
+// add returns the sums of two blocks.
+//
+// Parameters:
+//   - o: The sums of the other block.
+func (s similaritySums) add(o similaritySums) similaritySums {
+	return similaritySums{s.a + o.a, s.b + o.b, s.squares + o.squares, s.products + o.products}
+}
+
 // sumSimilarity makes the sums of two blocks of 4x4 pixels.
 //
 // Parameters:

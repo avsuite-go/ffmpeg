@@ -539,7 +539,7 @@ func (f *frameInfo) offsetAt(c *cuData, g *geometry, tree bool) (float64, bool) 
 		if tree {
 			offsets = layer.tree
 		}
-		return offsets[top/layer.height*layer.columns+left/layer.width], true
+		return offsets[top/layer.size*layer.columns+left/layer.size], true
 	}
 	offsets, unit := low.aqOffsets, 16
 	if tree {

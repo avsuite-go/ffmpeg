@@ -265,12 +265,7 @@ func (r *reference[P]) start(recon *picture[P], weights *[3]weight, p *Parameter
 			r.copies[i].pix = make([]P, len(from.pix))
 		}
 		r.planes[i] = &r.copies[i]
-		shift := w.log2Denominator
-		round := 0
-		if shift > 0 {
-			round = 1 << (shift - 1)
-		}
-		r.weights[i] = weighting{w.scale, round, shift, w.offset << (p.BitDepth - 8)}
+		r.weights[i] = w.factors(p.BitDepth)
 	}
 }
 
@@ -318,11 +313,8 @@ func (r *reference[P]) applyWeight(finished, rows, rowsInSlice, slice int, p *Pa
 		if i != 0 {
 			y, h = y>>r.recon.shiftY, h>>r.recon.shiftY
 		}
-		w := r.weights[i]
-		correction := interpolationPrecision - p.BitDepth
-		w.round, w.shift = w.round<<correction, w.shift+correction
 		at := from.at(0, y)
-		weighPixels(to.pix[at:], from.pix[at:], to.stride, to.width, h, w, p.BitDepth)
+		weighPixels(to.pix[at:], from.pix[at:], to.stride, to.width, h, r.weights[i], p.BitDepth)
 		to.extendRows(y, y+h)
 		if first == 0 {
 			to.extendTop()

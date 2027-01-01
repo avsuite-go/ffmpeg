@@ -17,64 +17,55 @@
 
 package x265
 
-import "sync/atomic"
+import (
+	"sync"
+	"sync/atomic"
+)
 
 const maxDistance = maxBFrames + 2 // The number of distances between two frames in the lookahead, with the distance 0.
 
 // lowResolution has the data that the lookahead calculates for a frame from a picture of half the size.
 type lowResolution struct {
-	kind           int // The type that the lookahead selected.
-	requested      int // The type that the caller asked for.
-	width, height  int // The size of the picture, as a multiple of 8.
-	columns, rows  int // The number of blocks of 8x8 pixels.
-	stride         int
-	origin         int
-	leadingB       int // The number of B frames before this frame.
-	sceneCut       bool
-	keyframe       bool
-	lastB          bool // The frame is the last B frame of a group.
-	fadeEnd        bool
-	costRatio      float64
-	costs          [maxDistance][maxDistance]int64 // The cost of the frame for the distances to the two references.
-	costsAdaptive  [maxDistance][maxDistance]int64 // The same costs with the adaptive quantizer.
-	rowCosts       [maxDistance][maxDistance][]int32
-	intraBlocks    [maxDistance]int // The number of blocks with a prediction from the same picture.
-	intraCosts     []int32
-	intraModes     []uint8
-	cost           int64
-	rateCosts      []uint16 // The costs of the blocks for the rate control.
-	blockCosts     [maxDistance][maxDistance][]uint16
-	vectorCosts    [2][maxDistance][]int32
-	vectors        [2][maxDistance][]vector
-	searched       [2][maxDistance]bool // True if the vectors for a distance are ready.
-	plannedType    [maxLookahead + 1]int
-	plannedCost    [maxLookahead + 1]int64
-	indexB         int
-	aqOffsets      []float64 // The change of the quantizer for each block, from the adaptive quantizer.
-	treeOffsets    []float64 // The change of the quantizer for each block, also with the data from later frames.
-	motionOffsets  []float64
-	inverseScales  []int32 // The factor of the quantizer for each block.
-	halfScales     []int32 // The factors for groups of 8x8 pixels.
-	variances      []uint32
-	edgeInclined   []int32
-	squares        [3]uint64 // The sum of the squares less the square of the sum, for each plane.
-	sums           [3]uint64
-	variance       float64
-	propagated     []uint16 // The value of each block for later frames.
-	weightedDeltas [maxDistance]float64
-	layers         [maxCUDepths]adaptationLayer
-	layerCount     int
-}
-
-// adaptationLayer has the changes of the quantizer for one size of the coding units.
-type adaptationLayer struct {
-	width, height int // The size of a part.
-	columns, rows int
-	smallest      bool
-	activity      []float64
-	offsets       []float64
-	tree          []float64
-	treeSmall     []float64
+	kind          int // The type that the lookahead selected.
+	requested     int // The type that the caller asked for.
+	width, height int // The size of the picture, as a multiple of 8.
+	columns, rows int // The number of blocks of 8x8 pixels.
+	stride        int
+	origin        int
+	leadingB      int // The number of B frames before this frame.
+	sceneCut      bool
+	keyframe      bool
+	lastB         bool // The frame is the last B frame of a group.
+	fadeEnd       bool
+	costs         [maxDistance][maxDistance]int64 // The cost of the frame for the distances to the two references.
+	costsAdaptive [maxDistance][maxDistance]int64 // The same costs with the adaptive quantizer.
+	rowCosts      [maxDistance][maxDistance][]int32
+	intraBlocks   [maxDistance]int // The number of blocks with a prediction from the same picture.
+	intraCosts    []int32
+	intraModes    []uint8
+	cost          int64
+	rateCosts     []uint16 // The costs of the blocks for the rate control.
+	blockCosts    [maxDistance][maxDistance][]uint16
+	vectorCosts   [2][maxDistance][]int32
+	vectors       [2][maxDistance][]vector
+	searched      [2][maxDistance]bool // True if the vectors for a distance are ready.
+	plannedType   [maxLookahead + 1]int
+	plannedCost   [maxLookahead + 1]int64
+	indexB        int
+	aqOffsets     []float64 // The change of the quantizer for each block, from the adaptive quantizer.
+	treeOffsets   []float64 // The change of the quantizer for each block, also with the data from later frames.
+	motionOffsets []float64
+	inverseScales []int32 // The factor of the quantizer for each block.
+	halfScales    []int32 // The factors for groups of 8x8 pixels.
+	edgeInclined  []int32
+	squares       [3]uint64 // The sum of the squares less the square of the sum, for each plane.
+	sums          [3]uint64
+	variance      float64
+	propagated    []uint16 // The value of each block for later frames.
+	layers        [maxCUDepths]adaptationLayer
+	layerCount    int
+	smallest      *adaptationLayer // The layer with the smallest blocks.
+	treeSmall     []float64        // The values of the tree for blocks of 8x8 pixels.
 }
 
 // frameInfo has the data of a frame that does not depend on the type of the pixels.
@@ -124,6 +115,7 @@ type frame[P sample] struct {
 	planes         [4]plane[P] // The picture of half the size, and the pictures at half positions between its pixels.
 	weighted       []plane[P]  // The buffers for pictures of half the size with weights.
 	edges          plane[P]    // The edges in the picture, if an option uses them.
+	extendOnce     sync.Mutex
 	chromaExtended bool
 	references     [2][maxReferences + 1]*frame[P] // The reference pictures of the frame.
 	users          atomic.Int32                    // The number of frame encoders that use the frame, and 1 more until the output.
@@ -136,6 +128,9 @@ type frame[P sample] struct {
 func newFrame[P sample](p *Parameters) *frame[P] {
 	f := &frame[P]{source: newPicture[P](p)}
 	f.params = p
+	if p.RecursionSkip == recursionSkipEdge {
+		f.edges = newPlane[P](p.Width, p.Height, 0, p.Height, 0, 0)
+	}
 	f.allocateLow()
 	return f
 }
@@ -166,8 +161,8 @@ func (f *frame[P]) allocateLow() {
 	if p.AQMotion {
 		l.motionOffsets = make([]float64, fine)
 	}
-	if p.Fades {
-		l.variances = make([]uint32, fine)
+	if p.Rate.HEVCAQ {
+		l.allocateLayers(p)
 	}
 	l.propagated, l.intraCosts, l.intraModes = make([]uint16, blocks), make([]int32, blocks), make([]uint8, blocks)
 	count := p.BFrames + 2
@@ -191,7 +186,6 @@ func (f *frame[P]) startLow() {
 			l.costs[i][j], l.costsAdaptive[i][j] = -1, -1
 		}
 	}
-	l.weightedDeltas = [maxDistance]float64{}
 	count := p.BFrames + 2
 	for i := range count {
 		for j := range count {
