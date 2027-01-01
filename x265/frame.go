@@ -121,6 +121,7 @@ type frame[P sample] struct {
 	recon           *picture[P] // The decoded picture, or nil before the encoder starts.
 	planes          [4]plane[P] // The picture of half the size, and the pictures at half positions between its pixels.
 	weighted        []plane[P]  // The buffers for pictures of half the size with weights.
+	edges           plane[P]    // The edges in the picture, if an option uses them.
 	chromaExtended  bool
 	countReferences int // The number of frame encoders that use the frame.
 }
