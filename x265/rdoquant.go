@@ -134,7 +134,7 @@ func (q *quantizer[P]) optimize(c *cuData, levels []int16, log2Size, plane, part
 	}
 	factors := q.lists.inverse[log2Size-2][list][step.rem]
 	order, costs, m := c.orderOf(part, log2Size, luma), &q.coder.costs, &q.levels
-	m.find(order.scan, levels, count)
+	m.find(&order, levels, count)
 	lastGroup := m.last >> log2CoefficientGroup
 	scan4, log2Side := scanOrders[order.kind][0], log2Size-2
 

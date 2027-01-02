@@ -17,6 +17,11 @@
 
 package x265
 
+import (
+	"math"
+	"unsafe"
+)
+
 // sourceStride is the distance between two rows of a block that the encoder copied from the source.
 const sourceStride = maxCUSize
 
@@ -38,17 +43,25 @@ func sad[P sample](a []P, strideA int, b []P, strideB, width, height int) int {
 	return sum
 }
 
-// sadMany returns the sums of the absolute differences of a source block and up to four blocks of a picture.
+// compareManyFunc compares a source block with up to four blocks of a picture.
 //
 // Parameters:
 //   - source: The source block. The distance between its rows is sourceStride.
 //   - ref, stride: The picture and the distance between its rows.
-//   - at: The position of each block in the picture.
+//   - at, count: The position of each block in the picture, and the number of positions.
 //   - width, height: The size of the blocks.
 //   - costs: The output. It has one element for each position.
-func sadMany[P sample](source, ref []P, stride int, at []int, width, height int, costs *[4]int) {
-	for i, position := range at {
-		costs[i] = fastest[P]().sad(source, sourceStride, ref[position:], stride, width, height)
+type compareManyFunc[P sample] func(source, ref []P, stride int, at *[4]int, count, width, height int, costs *[4]int)
+
+// compareMany makes a function for more than one position from a function for one position.
+//
+// Parameters:
+//   - compare: The function for one position.
+func compareMany[P sample](compare compareFunc[P]) compareManyFunc[P] {
+	return func(source, ref []P, stride int, at *[4]int, count, width, height int, costs *[4]int) {
+		for i, position := range at[:count] {
+			costs[i] = compare(source, sourceStride, ref[position:], stride, width, height)
+		}
 	}
 }
 
@@ -219,7 +232,14 @@ func variance[P sample](pix []P, stride, size int) (sum, squares uint32) {
 //   - dst, strideD: The output and the distance between its rows.
 //   - src, strideS: The input and the distance between its rows.
 //   - width, height: The size of the block.
-func copyBlock[T any](dst []T, strideD int, src []T, strideS, width, height int) {
+func copyBlock[T integer](dst []T, strideD int, src []T, strideS, width, height int) {
+	if width > 0 && height > 0 {
+		_, _ = dst[(height-1)*strideD+width-1], src[(height-1)*strideS+width-1]
+		size := int(unsafe.Sizeof(T(0)))
+		if moveRows(unsafe.Pointer(&dst[0]), strideD*size, unsafe.Pointer(&src[0]), strideS*size, width*size, height) {
+			return
+		}
+	}
 	for y := range height {
 		copy(dst[y*strideD:][:width], src[y*strideS:][:width])
 	}
@@ -232,6 +252,10 @@ func copyBlock[T any](dst []T, strideD int, src []T, strideS, width, height int)
 //   - src, strideS: The input and the distance between its rows.
 //   - width, height: The size of the block.
 func convertBlock[D, S integer](dst []D, strideD int, src []S, strideS, width, height int) {
+	if same, ok := any(src).([]D); ok {
+		copyBlock(dst, strideD, same, strideS, width, height)
+		return
+	}
 	for y := range height {
 		rowD, rowS := dst[y*strideD:][:width], src[y*strideS:][:width]
 		for x := range rowD {
@@ -246,7 +270,16 @@ func convertBlock[D, S integer](dst []D, strideD int, src []S, strideS, width, h
 //   - dst, stride: The output and the distance between its rows.
 //   - width, height: The size of the block.
 //   - v: The value.
-func fillBlock[T any](dst []T, stride, width, height int, v T) {
+func fillBlock[T integer](dst []T, stride, width, height int, v T) {
+	if width > 0 && height > 0 {
+		_ = dst[(height-1)*stride+width-1]
+		size := int(unsafe.Sizeof(v))
+		// The product puts the value in all parts of the pattern.
+		pattern := uint64(v) & (1<<(8*size) - 1) * (math.MaxUint64 / (1<<(8*size) - 1))
+		if fillRows(unsafe.Pointer(&dst[0]), stride*size, width*size, height, pattern) {
+			return
+		}
+	}
 	for y := range height {
 		fill(dst[y*stride:][:width], v)
 	}

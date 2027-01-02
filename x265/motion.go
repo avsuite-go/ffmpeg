@@ -113,6 +113,8 @@ type motionSearch[P sample] struct {
 	distance  int
 	memory    interpolationMemory
 	pixels    [maxCUSize * maxCUSize]P
+
+	places, results [4]int // The parameters of the function sadMany.
 }
 
 // initialize allocates the buffers.
@@ -232,12 +234,12 @@ func (m *motionSearch[P]) fullCost(mv vector) int {
 //   - offsets: The vectors.
 func (m *motionSearch[P]) fullCosts(origin vector, offsets []vector) (costs [4]int) {
 	p := m.planes[0]
-	var at [4]int
 	base := m.at + int(origin.y)*p.stride + int(origin.x)
 	for i, o := range offsets {
-		at[i] = base + int(o.y)*p.stride + int(o.x)
+		m.places[i] = base + int(o.y)*p.stride + int(o.x)
 	}
-	sadMany(m.source.planes[0], p.pix, p.stride, at[:len(offsets)], m.width, m.height, &costs)
+	fastest[P]().sadMany(m.source.planes[0], p.pix, p.stride, &m.places, len(offsets), m.width, m.height, &m.results)
+	costs = m.results
 	for i, o := range offsets {
 		costs[i] += m.vectorCost(origin.add(o).toQuarter())
 	}
@@ -674,7 +676,7 @@ func (m *motionSearch[P]) compare(mv vector, hadamard bool) int {
 	if across == nil && down == nil {
 		cost = m.difference(p.pix[at:], p.stride, hadamard)
 	} else {
-		interpolate(m.pixels[:], m.width, p.pix, at, p.stride, across, down, m.width, m.height, m.depth, &m.memory)
+		fastest[P]().interpolate(m.pixels[:], m.width, p.pix, at, p.stride, across, down, m.width, m.height, m.depth, &m.memory)
 		cost = m.difference(m.pixels[:], m.width, hadamard)
 	}
 	if !m.chroma {
@@ -690,7 +692,7 @@ func (m *motionSearch[P]) compare(mv vector, hadamard bool) int {
 			cost += fastest[P]().satd(source, m.source.strides[i], p.pix[at:], p.stride, w, h)
 			continue
 		}
-		interpolate(m.pixels[:], w, p.pix, at, p.stride, across, down, w, h, m.depth, &m.memory)
+		fastest[P]().interpolate(m.pixels[:], w, p.pix, at, p.stride, across, down, w, h, m.depth, &m.memory)
 		cost += fastest[P]().satd(source, m.source.strides[i], m.pixels[:], w, w, h)
 	}
 	return cost

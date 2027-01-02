@@ -29,17 +29,18 @@ import (
 
 func init() {
 	bytes, words := vectorKernels[uint8](), vectorKernels[uint16]()
-	bytes.sad, bytes.planar = sadBytesAVX2, planarBytesAVX2
+	bytes.sad, bytes.sadMany, bytes.planar = sadBytesAVX2, compareMany(sadBytesAVX2), planarBytesAVX2
 	byteKernels.Add(vec.NameAVX2, bytes, vec.HasAVX2())
 	wordKernels.Add(vec.NameAVX2, words, vec.HasAVX2())
+	addAssembly() // This is last, because the assembly code is the fastest.
 }
 
 // vectorKernels returns the vector functions that are the same for all pixels.
 func vectorKernels[P sample]() kernels[P] {
 	return kernels[P]{
-		sad: sadWordsAVX2[P], satd: satdAVX2[P], sa8d: sa8dAVX2[P], sse: sseAVX2[P], psychoCost: psychoCostAVX2[P],
-		mean: meanAVX2[P], subtract: subtractAVX2[P], addResidual: addResidualAVX2[P], countEdges: countEdgesAVX2[P],
-		planar: predictPlanar[P], slant: slantAVX2[P],
+		sad: sadWordsAVX2[P], satd: satdAVX2[P], sa8d: sa8dAVX2[P], sse: sseAVX2[P], psychoCost: psychoCostAVX2[P], sadMany: compareMany(sadWordsAVX2[P]),
+		mean: meanAVX2[P], subtract: subtractAVX2[P], addResidual: addResidualAVX2[P], weigh: weighPixels[P], countEdges: countEdgesAVX2[P],
+		planar: predictPlanar[P], slant: slantAVX2[P], turn: turnSquare[P], interpolate: interpolate[P], precise: predictPrecise[P],
 	}
 }
 
@@ -134,20 +135,6 @@ func (v view[T]) storePart(at, width int, s vec.Int16x16) {
 	default:
 		*(*uint64)(v.pointer(at)) = s.GetLo().AsUint64x2().GetElem(0)
 	}
-}
-
-// partWidth returns the number of columns in the next step of a row. Blocks have a multiple of four columns.
-//
-// Parameters:
-//   - left: The number of columns that remain.
-func partWidth(left int) int {
-	switch {
-	case left >= 16:
-		return 16
-	case left >= 8:
-		return 8
-	}
-	return 4
 }
 
 // isVectorSize tells if the vector code can process a block. The width must be a multiple of four.

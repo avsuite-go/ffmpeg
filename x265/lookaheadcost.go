@@ -35,6 +35,11 @@ type lookaheadWorker[P sample] struct {
 	search   motionSearch[P]
 	weighted [4]plane[P] // A reference with a weight, or empty planes before the first use.
 	edges    edgeFinder[P]
+	intra    intraMemory[P]
+
+	// These are the predictions of a block: two from other pictures, and their mean.
+	pair    [2][lowResCUSize * lowResCUSize]P
+	between [lowResCUSize * lowResCUSize]P
 }
 
 // parallel does some jobs. Each worker does one job at a time.
@@ -245,8 +250,7 @@ func (l *lookahead[P]) estimateBlock(w *lookaheadWorker[P], j *costJob[P], x, y 
 		}
 	}
 	if both {
-		var pair [2][lowResCUSize * lowResCUSize]P
-		var between [lowResCUSize * lowResCUSize]P
+		pair, between := &w.pair, &w.between
 		examine := func(mv0, mv1 vector) {
 			for i, mv := range [2]vector{mv0, mv1} {
 				copyLow(pair[i][:], lowResCUSize, &j.refs[i].planes, px, py, mv)
@@ -393,7 +397,7 @@ func (w *lookaheadWorker[P]) applyWeight(ref *frame[P], i int, with *weight, dep
 		*to = *from
 		to.pix = make([]P, len(from.pix))
 	}
-	weighPixels(to.pix, from.pix, from.stride, from.stride, len(from.pix)/from.stride, with.factors(depth), depth)
+	fastest[P]().weigh(to.pix, from.pix, from.stride, from.stride, len(from.pix)/from.stride, with.factors(depth), depth)
 }
 
 // weightCost returns the difference between a frame and a reference in the lookahead.
@@ -424,14 +428,15 @@ func (w *lookaheadWorker[P]) weightCost(f, ref *frame[P], with *weight, depth in
 // estimateIntra calculates the cost of a frame without a reference.
 //
 // Parameters:
+//   - w: The worker.
 //   - f: The frame.
-func (l *lookahead[P]) estimateIntra(f *frame[P]) {
+func (l *lookahead[P]) estimateIntra(w *lookaheadWorker[P], f *frame[P]) {
 	const size = lowResCUSize
 	p, low, from := l.params, &f.low, &f.planes[0]
 	penalty := 5*int(p.costs.lambda[lookaheadQP+6*(p.BitDepth-8)]) + lowResPenalty
 	limit := 1<<p.BitDepth - 1
 	var source, prediction [size * size]P
-	var edges [2][4*size + 1]P // The samples near the block, and the same samples after a small filter.
+	var edges [2][4*size + 2]P // The samples near the block, and the same samples after a small filter.
 	var sums costSums
 	for y := range l.rows {
 		row := 0
@@ -445,7 +450,7 @@ func (l *lookahead[P]) estimateIntra(f *frame[P]) {
 			}
 			smoothEdge(edges[1][:], edges[0][:], size)
 			try := func(mode int, smooth bool) int {
-				predictIntra(prediction[:], size, edges[toInt(smooth)][:], size, mode, true, limit)
+				predictIntra(prediction[:], size, edges[toInt(smooth)][:], size, mode, true, limit, &w.intra)
 				return fastest[P]().satd(source[:], size, prediction[:], size, size, size)
 			}
 			cost, mode := try(modeDC, false), modeDC

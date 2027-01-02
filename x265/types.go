@@ -304,7 +304,11 @@ func log2(size int) int { return bits.Len32(uint32(size)|1) - 1 }
 //   - s: The slice.
 //   - v: The value for each element.
 func fill[T any](s []T, v T) {
-	for i := range s {
-		s[i] = v
+	first := s[:min(len(s), 16)]
+	for i := range first {
+		first[i] = v
+	}
+	for done := len(first); done < len(s); done *= 2 {
+		copy(s[done:], s[:done])
 	}
 }

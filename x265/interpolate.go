@@ -37,7 +37,7 @@ type interpolationMemory struct {
 	rows        [(maxCUSize + h26x.MarginBefore + h26x.MarginAfter) * preciseStride]int16 // The output of the horizontal filter.
 }
 
-// predict makes a precise prediction.
+// predictPrecise makes a precise prediction.
 //
 // Parameters:
 //   - list: The number of the prediction, 0 or 1.

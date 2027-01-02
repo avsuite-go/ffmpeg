@@ -27,8 +27,10 @@ import (
 // These are the dimensions of the pictures in the tests of this file.
 const (
 	testStride = 96
-	testRows   = maxCUSize + 4
+	testRows   = maxCUSize + 9
 	testOrigin = 2*testStride + 4
+
+	interpolationOrigin = 4*testStride + 4 // The filters need some rows before the block.
 )
 
 // kernelInput has the data for a call of a kernel.
@@ -36,6 +38,7 @@ type kernelInput[P sample] struct {
 	a, b     []P
 	residual []int16
 	depth    int
+	memory   interpolationMemory
 }
 
 // newKernelInput makes random data.
@@ -46,7 +49,7 @@ type kernelInput[P sample] struct {
 //   - extreme: True for only the smallest and the largest pixels.
 func newKernelInput[P sample](random *rand.Rand, depth int, extreme bool) *kernelInput[P] {
 	const count = testStride * testRows
-	in := &kernelInput[P]{make([]P, count), make([]P, count), make([]int16, count), depth}
+	in := &kernelInput[P]{a: make([]P, count), b: make([]P, count), residual: make([]int16, count), depth: depth}
 	limit := 1<<depth - 1
 	for i := range count {
 		x, y := random.IntN(limit+1), random.IntN(limit+1)
@@ -59,6 +62,17 @@ func newKernelInput[P sample](random *rand.Rand, depth int, extreme bool) *kerne
 		}
 	}
 	return in
+}
+
+// factorOf returns the largest factor of a filter, or 0.
+//
+// Parameters:
+//   - f: The filter, or nil.
+func factorOf(f *interpolationFilter) int8 {
+	if f == nil {
+		return 0
+	}
+	return slices.Max(f[:])
 }
 
 // kernelOutput has all results of a call.
@@ -106,13 +120,43 @@ func kernelCases[P sample](sizes [][2]int) (cases []kernelCase[P]) {
 		add("mean", w, h, func(k *kernels[P], in *kernelInput[P], out *kernelOutput[P]) {
 			k.mean(out.pixels, w, in.a[testOrigin:], testStride, in.b, testStride, w, h)
 		})
+		for _, with := range []weight{{scale: 50, log2Denominator: 6, offset: 20}, {scale: 127, log2Denominator: 6, offset: -60}, {scale: 2, offset: -9}} {
+			add(fmt.Sprintf("weigh(%d)", with.scale), w, h, func(k *kernels[P], in *kernelInput[P], out *kernelOutput[P]) {
+				k.weigh(out.pixels, in.a, w, w-w/32, h, with.factors(in.depth), in.depth) // The last columns can be a part of a vector.
+			})
+		}
 		add("subtract", w, h, func(k *kernels[P], in *kernelInput[P], out *kernelOutput[P]) {
 			k.subtract(out.words, w, in.a[testOrigin:], testStride, in.b, testStride, w, h)
 		})
 		add("addResidual", w, h, func(k *kernels[P], in *kernelInput[P], out *kernelOutput[P]) {
 			k.addResidual(out.pixels, w, in.a[testOrigin:], testStride, in.residual, testStride, w, h, 1<<in.depth-1)
 		})
+		add("sadMany", w, h, func(k *kernels[P], in *kernelInput[P], out *kernelOutput[P]) {
+			places, costs := [4]int{testOrigin, 3, testStride + 1, 0}, [4]int{}
+			k.sadMany(in.a, in.b, testStride, &places, 3, w, h, &costs)
+			for i, v := range costs {
+				out.pixels[2*i], out.pixels[2*i+1] = P(v&0xFF), P(v>>8&0xFF)
+				out.number += v << (4 * i)
+			}
+		})
+		for _, filters := range [][2]*interpolationFilter{
+			{&lumaFilters[1], nil}, {&lumaFilters[2], nil}, {nil, &lumaFilters[2]}, {nil, &lumaFilters[3]}, {&lumaFilters[3], &lumaFilters[1]},
+			{&chromaFilters[1], nil}, {nil, &chromaFilters[4]}, {&chromaFilters[3], &chromaFilters[7]}, {nil, nil},
+		} {
+			across, down := filters[0], filters[1]
+			name := fmt.Sprintf("%d %d ", factorOf(across), factorOf(down))
+			add("interpolate "+name, w, h, func(k *kernels[P], in *kernelInput[P], out *kernelOutput[P]) {
+				k.interpolate(out.pixels, w, in.a, interpolationOrigin, testStride, across, down, w, h, in.depth, &in.memory)
+			})
+			add("precise "+name, w, h, func(k *kernels[P], in *kernelInput[P], out *kernelOutput[P]) {
+				k.precise(1, in.a, interpolationOrigin, testStride, across, down, w, h, in.depth, &in.memory)
+				copyBlock(out.words, w, in.memory.predictions[1][:], preciseStride, w, h)
+			})
+		}
 		if w == h && bits.OnesCount(uint(w)) == 1 && w <= maxTUSize {
+			add("turn", w, h, func(k *kernels[P], in *kernelInput[P], out *kernelOutput[P]) {
+				k.turn(out.pixels, w, in.a, testStride, w)
+			})
 			add("planar", w, h, func(k *kernels[P], in *kernelInput[P], out *kernelOutput[P]) { k.planar(out.pixels, w, in.a, w) })
 			for _, angle := range []int{-32, -21, -2, 5, 26} {
 				add(fmt.Sprint("slant ", angle), w, h, func(k *kernels[P], in *kernelInput[P], out *kernelOutput[P]) {
@@ -167,10 +211,51 @@ func TestKernels(t *testing.T) {
 	t.Run("words", func(t *testing.T) { testKernels(t, wordKernels.All(), 8, 10, 12) })
 }
 
+// TestBlocks compares the copies and the fills of blocks, which can use assembly, with plain code.
+func TestBlocks(t *testing.T) {
+	const stride = 150
+	for _, width := range []int{2, 4, 6, 8, 12, 16, 24, 32, 48, 64, 128} {
+		testBlock[uint8](t, width, stride)
+		testBlock[uint16](t, width, stride)
+		testBlock[int16](t, width, stride)
+	}
+}
+
+// testBlock compares the operations for one width and one type with plain code.
+//
+// Parameters:
+//   - t: The test.
+//   - width, stride: The number of columns, and the distance between the rows.
+func testBlock[T integer](t *testing.T, width, stride int) {
+	const height = 5
+	src := make([]T, stride*height)
+	for i := range src {
+		src[i] = T(i*37 + 5)
+	}
+	copied, filled, want := make([]T, stride*height), make([]T, stride*height), make([]T, stride*height)
+	value := ^T(37)
+	copyBlock(copied[1:], stride, src[3:], stride, width, height)
+	fillBlock(filled[1:], stride, width, height, value)
+	for y := range height {
+		copy(want[y*stride+1:][:width], src[y*stride+3:])
+	}
+	if !slices.Equal(copied, want) {
+		t.Errorf("%T, %d columns: the copy is different", value, width)
+	}
+	for i := range want {
+		if want[i] = 0; (i+stride-1)%stride < width && i > 0 {
+			want[i] = value
+		}
+	}
+	if !slices.Equal(filled, want) {
+		t.Errorf("%T, %d columns: the filled block is different", value, width)
+	}
+}
+
 // TestCoefficientKernels compares the versions of the functions for coefficients.
 func TestCoefficientKernels(t *testing.T) {
 	random := rand.New(rand.NewPCG(1, 2))
-	plain := coefficientKernels{forwardTransform, quantize, quantizeSizes, dequantize}
+	plain := plainCoefficientKernels()
 	var memory transformMemory
 	for name, k := range levelKernels.All() {
 		for i := range 400 {
@@ -180,7 +265,10 @@ func TestCoefficientKernels(t *testing.T) {
 			src, factors := make([]int16, 40*size), make([]int32, count)
 			for j := range src {
 				src[j] = int16(random.IntN(2*limit+1) - limit)
-				if i < 20 {
+				switch {
+				case i%5 == 0:
+					src[j] >>= 4 // The fast transforms have other code for small values.
+				case i < 20:
 					src[j] = int16(random.IntN(2)*2*limit - limit)
 				}
 			}
@@ -190,6 +278,7 @@ func TestCoefficientKernels(t *testing.T) {
 			bits, add, shift, scale := uint(14+random.IntN(9)), int32(random.IntN(1<<13)), uint(1+random.IntN(8)), int32(40+random.IntN(3000))
 			type result struct {
 				levels, sizes, coefficients, restored []int16
+				sines                                 [16]int16
 				deltas                                []int32
 				counts                                [2]int
 			}
@@ -199,6 +288,7 @@ func TestCoefficientKernels(t *testing.T) {
 				r.levels, r.sizes, r.coefficients = make([]int16, count), make([]int16, count), make([]int16, count)
 				r.restored, r.deltas = make([]int16, count), make([]int32, count)
 				version.transform(r.coefficients, src, 40, size, depth, &memory)
+				version.sine(r.sines[:], src, 40, depth)
 				r.counts[0] = version.quantize(r.levels, r.deltas, r.coefficients, factors, bits, add)
 				r.counts[1] = version.quantizeSizes(r.sizes, r.coefficients, factors, bits, add)
 				version.dequantize(r.restored, r.levels, scale, shift)
@@ -208,6 +298,7 @@ func TestCoefficientKernels(t *testing.T) {
 				what string
 				same bool
 			}{
+				{"sine", got.sines == want.sines},
 				{"transform", slices.Equal(got.coefficients, want.coefficients)},
 				{"quantize", slices.Equal(got.levels, want.levels) && slices.Equal(got.deltas, want.deltas) && got.counts[0] == want.counts[0]},
 				{"quantizeSizes", slices.Equal(got.sizes, want.sizes) && got.counts[1] == want.counts[1]},
@@ -217,6 +308,36 @@ func TestCoefficientKernels(t *testing.T) {
 					t.Fatalf("%s: the result of %s with size %d and %d bits is different", name, c.what, size, depth)
 				}
 			}
+		}
+	}
+}
+
+// TestLevelMap compares the fast search for coefficients with the plain code.
+func TestLevelMap(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 2))
+	for i := range 2000 {
+		log2Size, kind := 2+i&3, scanDiagonal
+		if log2Size < 4 {
+			kind = i >> 2 % scanTypes
+		}
+		order := coefficientOrder{scan: scanOrders[kind][log2Size-2], kind: kind}
+		levels := make([]int16, 1<<(2*log2Size))
+		for range 1 + random.IntN(len(levels)) {
+			levels[order.scan[random.IntN(1+random.IntN(len(levels)))]] = int16(random.IntN(1 << 16))
+		}
+		levels[random.IntN(len(levels))] = -256 // At least one is not zero, and its low byte is zero.
+		count := 0
+		for _, v := range levels {
+			count += toInt(v != 0)
+		}
+		if got := countNonZero(levels); got != count {
+			t.Fatalf("%d coefficients are not zero, want %d", got, count)
+		}
+		var got, want levelMap
+		got.find(&order, levels, count)
+		want.findPlain(order.scan, levels, count)
+		if got != want {
+			t.Fatalf("size %d, order %d: the map is %v, want %v", 1<<log2Size, kind, got, want)
 		}
 	}
 }
@@ -262,6 +383,7 @@ func BenchmarkCoefficientKernels(b *testing.B) {
 				call func()
 			}{
 				{"transform", func() { k.transform(out, src, size, size, 8, &memory) }},
+				{"sine", func() { k.sine(out, src, size, 8) }},
 				{"quantize", func() { k.quantize(out, deltas, src[:n], factors, 20, 1<<18) }},
 				{"dequantize", func() { k.dequantize(out, src[:n], 72, 4) }},
 			} {

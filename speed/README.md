@@ -18,7 +18,7 @@ This is the mean speed of the port in each group, compared with the original.
 | Work | One core | Four cores | Graphics card |
 | --- | --- | --- | --- |
 | Read video | 🟠 1.6× slower | 🟠 1.5× slower | – |
-| Write video | 🔴 2.2× slower | 🔴 2.3× slower | – |
+| Write video | 🟠 1.9× slower | 🔴 2.0× slower | – |
 | Change video | 🟠 1.6× slower | 🔴 2.0× slower | – |
 | Sound | 🟠 1.6× slower | 🟠 1.6× slower | – |
 | Pictures | 🟢 1.3× faster | 🟢 1.5× faster | – |
@@ -27,7 +27,7 @@ This is the mean speed of the port in each group, compared with the original.
 
 ## One core
 
-Each program can use only one processor core. Measured on 2026-12-27 to 2027-01-01: Intel Xeon virtual machine with AVX-512, 4 cores, Linux.
+Each program can use only one processor core. Measured on 2026-12-27 to 2027-01-02: Intel Xeon virtual machine with AVX-512, 4 cores, Linux.
 
 ### Read video
 
@@ -46,8 +46,8 @@ Each program can use only one processor core. Measured on 2026-12-27 to 2027-01-
 | --- | ---: | ---: | --- | ---: | ---: | --- |
 | H.264 (`libx264`, preset `medium`) | 6.2 | 2.5 | 🔴 2.5× slower | 7.71 s | 19.31 s | 🔴 2.5× more |
 | H.264 (`libx264`, preset `veryfast`) | 16 | 7.1 | 🔴 2.3× slower | 7.27 s | 16.77 s | 🔴 2.3× more |
-| HEVC (`libx265`, preset `medium`) | 4.2 | 1.3 | 🔴 3.1× slower | 5.78 s | 18.00 s | 🔴 3.1× more |
-| HEVC (`libx265`, preset `veryfast`) | 7.2 | 2.4 | 🔴 3.0× slower | 3.33 s | 9.99 s | 🔴 3.0× more |
+| HEVC (`libx265`, preset `medium`) | 3.7 | 2.0 | 🟠 1.8× slower | 6.44 s | 11.71 s | 🟠 1.8× more |
+| HEVC (`libx265`, preset `veryfast`) | 5.7 | 3.3 | 🟠 1.7× slower | 4.23 s | 7.30 s | 🟠 1.7× more |
 | MPEG-4 | 67 | 35 | 🟠 1.9× slower | 1.79 s | 3.38 s | 🟠 1.9× more |
 | MPEG-2 | 74 | 40 | 🟠 1.8× slower | 1.63 s | 2.98 s | 🟠 1.8× more |
 | Motion JPEG | 113 | 73 | 🟠 1.5× slower | 1.07 s | 1.64 s | 🟠 1.5× more |
@@ -91,7 +91,7 @@ Each program can use only one processor core. Measured on 2026-12-27 to 2027-01-
 
 ## Four cores
 
-Each program can use all four processor cores. Measured on 2026-12-27 to 2027-01-01: Intel Xeon virtual machine with AVX-512, 4 cores, Linux.
+Each program can use all four processor cores. Measured on 2026-12-27 to 2027-01-02: Intel Xeon virtual machine with AVX-512, 4 cores, Linux.
 
 ### Read video
 
@@ -110,8 +110,8 @@ Each program can use all four processor cores. Measured on 2026-12-27 to 2027-01
 | --- | ---: | ---: | --- | ---: | ---: | --- |
 | H.264 (`libx264`, preset `medium`) | 16 | 8.4 | 🔴 2.0× slower | 8.37 s | 18.12 s | 🔴 2.2× more |
 | H.264 (`libx264`, preset `veryfast`) | 57 | 28 | 🔴 2.0× slower | 7.20 s | 15.86 s | 🔴 2.2× more |
-| HEVC (`libx265`, preset `medium`) | 16 | 5.1 | 🔴 3.1× slower | 5.77 s | 17.84 s | 🔴 3.1× more |
-| HEVC (`libx265`, preset `veryfast`) | 25 | 8.7 | 🔴 2.9× slower | 3.37 s | 9.98 s | 🔴 3.0× more |
+| HEVC (`libx265`, preset `medium`) | 11 | 6.2 | 🟠 1.8× slower | 8.20 s | 14.94 s | 🟠 1.8× more |
+| HEVC (`libx265`, preset `veryfast`) | 19 | 11 | 🟠 1.8× slower | 4.63 s | 8.34 s | 🟠 1.8× more |
 | MPEG-4 | 171 | 90 | 🟠 1.9× slower | 1.79 s | 3.42 s | 🟠 1.9× more |
 | MPEG-2 | 178 | 97 | 🟠 1.8× slower | 1.67 s | 3.05 s | 🟠 1.8× more |
 | Motion JPEG | 369 | 147 | 🔴 2.5× slower | 1.11 s | 1.75 s | 🟠 1.6× more |

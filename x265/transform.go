@@ -310,6 +310,9 @@ func copyCount(dst, src []int16, stride, size int) int {
 // Parameters:
 //   - values: The values.
 func countNonZero(values []int16) int {
+	if count, ok := countLevels(values); ok {
+		return count
+	}
 	count := 0
 	for _, v := range values {
 		if v != 0 {

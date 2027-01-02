@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	github.com/avsuite-go/ffmpeg v0.0.0
+	github.com/avsuite-go/ffmpeg/x264 v0.0.0
 	github.com/avsuite-go/kernels/base v0.0.0-20261227120216-6857dbf13264
 	github.com/avsuite-go/kernels/ffmpeg v0.0.0-20261231142618-b02b27ea3b8d
 )
@@ -31,4 +32,7 @@ require (
 	golang.org/x/text v0.45.0 // indirect
 )
 
-replace github.com/avsuite-go/ffmpeg => ../
+replace (
+	github.com/avsuite-go/ffmpeg => ../
+	github.com/avsuite-go/ffmpeg/x264 => ../x264
+)

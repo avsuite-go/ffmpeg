@@ -28,7 +28,9 @@ import (
 )
 
 func init() {
-	levelKernels.Add(vec.NameAVX2, coefficientKernels{forwardAVX2, quantizeAVX2, quantizeSizesAVX2, dequantizeAVX2}, vec.HasAVX2())
+	levels := plainCoefficientKernels()
+	levels.transform, levels.quantize, levels.quantizeSizes, levels.dequantize = forwardAVX2, quantizeAVX2, quantizeSizesAVX2, dequantizeAVX2
+	levelKernels.Add(vec.NameAVX2, levels, vec.HasAVX2())
 }
 
 // forwardAVX2 is [forwardTransform] with vectors.
@@ -141,38 +143,6 @@ func forwardEight(dst, src []int16, stride int, first, second uint) {
 	out.storePart(32, 16, r0.ConcatPermute128Scalars(1, 3, r1).AsInt16x16())
 	out.storePart(48, 16, r2.ConcatPermute128Scalars(1, 3, r3).AsInt16x16())
 	vec.ClearUpperHalves()
-}
-
-// These are the factors for the function DotProductPairs. The index before the last one is the row of the largest matrix.
-var (
-	neighborFactors [maxTUSize][maxTUSize / 4]int32 // The factors of the values 2i and 2i+1, for the differences between opposite rows.
-
-	// oppositeFactors has the factors of the value i and of the opposite value. The first index is 1 for the rows with an odd number
-	// in the matrix for the size of the block. For these, the two factors have different signs.
-	oppositeFactors [2][maxTUSize][maxTUSize / 2]int32
-
-	// eightFactors has the factors of the values 2i and 2i+1 for each row of the matrix for 8x8 values. They fill full vectors, because
-	// the code is much slower if it makes the vectors from single numbers.
-	eightFactors [8][4][16]int16
-)
-
-func init() {
-	for row := range eightFactors {
-		for i := range eightFactors[row] {
-			for j := range eightFactors[row][i] {
-				eightFactors[row][i][j] = int16(transform32[row*maxTUSize/8][2*i+j&1])
-			}
-		}
-	}
-	for row, factors := range transform32 {
-		for i := range neighborFactors[row] {
-			neighborFactors[row][i] = pixelvec.JoinFactors(int16(factors[2*i]), int16(factors[2*i+1]))
-		}
-		for i, v := range factors {
-			oppositeFactors[0][row][i] = pixelvec.JoinFactors(int16(v), int16(v))
-			oppositeFactors[1][row][i] = pixelvec.JoinFactors(int16(v), int16(-v))
-		}
-	}
 }
 
 // writeSums calculates 16 values of one row of the output from pairs of rows.
