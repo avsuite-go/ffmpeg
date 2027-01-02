@@ -71,13 +71,13 @@ On amd64, assembly replaces most of these functions for pixels with 8 bits, and 
 
 The table shows the time in seconds to encode 24 frames of 640x360 pixels with one thread, on a 2.3 GHz Intel Xeon. The values for `veryfast` and `medium` are the median of three runs. The values for `slower` are from one run.
 
-| Preset | x265 with assembly code | x265 without assembly code | Port, vector code | Port, plain Go |
+| Preset | x265 with assembly code | x265 without assembly code | Port, vector code and assembly | Port, plain Go |
 | --- | ---: | ---: | ---: | ---: |
-| `veryfast` | 0.44 | 1.20 | 1.22 | 3.95 |
-| `medium` | 0.64 | 1.73 | 1.83 | 5.55 |
-| `slower` | 7.82 | 24.1 | 19.4 | 88.1 |
+| `veryfast` | 0.52 | 1.54 | 1.02 | 6.96 |
+| `medium` | 0.70 | 2.59 | 1.41 | 8.81 |
+| `slower` | 9.21 | 33.5 | 16.3 | 110 |
 
-In the vector version, no function needs a large part of the time. For `medium`, the largest parts are the entropy coder with approximately 13%, and the lookahead with approximately 12%.
+For 1920x1080 pixels, the assembly makes `medium` approximately 1.8 times faster than the vector code, and `veryfast` approximately 1.9 times faster. No function needs a large part of the time now. For `medium`, the lookahead needs approximately 16%, and the largest single function needs 3%.
 
 ## Comparison with the C version
 
