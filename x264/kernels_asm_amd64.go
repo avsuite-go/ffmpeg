@@ -1,4 +1,4 @@
-// Assembly code for the x264 encoder: the comparison of blocks and their mean
+// The use of the assembly code in the x264 encoder: the comparison of blocks and their mean
 // Copyright (C) 2003-2025 x264 project
 //
 // This file is part of ffmpeg-go.
@@ -19,119 +19,10 @@
 
 package x264
 
-import "github.com/avsuite-go/kernels/base/cpu"
-
-// The parameters of the functions for comparisons are the same as those of [compareFunc], and the number of rows. The functions do not
-// examine the lengths of the lists. The number of rows is a multiple of 4, if the comment does not give a different number.
-
-// sad16Asm returns the sum of the absolute differences for 16 columns.
-//
-//go:noescape
-func sad16Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
-
-// sad8Asm returns the same for 8 columns.
-//
-//go:noescape
-func sad8Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
-
-// sad4Asm returns the same for 4 columns.
-//
-//go:noescape
-func sad4Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
-
-// sadMany16Asm writes the sum of the absolute differences for 16 columns, for each position in a picture. Refer to [compareManyFunc].
-//
-//go:noescape
-func sadMany16Asm(source *uint8, strideS int, pix *uint8, stride, height int, places, results *[mostPlaces]int, count int)
-
-// sadMany8Asm does the same for 8 columns.
-//
-//go:noescape
-func sadMany8Asm(source *uint8, strideS int, pix *uint8, stride, height int, places, results *[mostPlaces]int, count int)
-
-// ssd16Asm returns the sum of the squared differences for 16 columns.
-//
-//go:noescape
-func ssd16Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
-
-// ssd8Asm returns the same for 8 columns.
-//
-//go:noescape
-func ssd8Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
-
-// satd16Asm returns the sum of the absolute differences after the transform of 4x4 pixels, for 16 columns.
-//
-//go:noescape
-func satd16Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
-
-// satd8Asm returns the same for 8 columns and a multiple of 8 rows.
-//
-//go:noescape
-func satd8Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
-
-// satd4Asm returns the same for 4 columns and a multiple of 8 rows.
-//
-//go:noescape
-func satd4Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
-
-// satd8x4Asm returns the same for 8 columns and 4 rows.
-//
-//go:noescape
-func satd8x4Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
-
-// satd4x4Asm returns the same for 4 columns and 4 rows.
-//
-//go:noescape
-func satd4x4Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
-
-// sa8d16Asm returns the sum after the transform of 8x8 pixels, for 16 columns and a multiple of 8 rows. The function does not divide it.
-//
-//go:noescape
-func sa8d16Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
-
-// sa8d8Asm returns the same for 8 columns.
-//
-//go:noescape
-func sa8d8Asm(a *uint8, strideA int, b *uint8, strideB, height int) int
-
-// meanAsm writes the mean of two blocks with 16, 8 or 4 columns. The number of rows can be odd.
-//
-// Parameters: refer to [meanBlocks].
-//
-//go:noescape
-func meanAsm(dst *uint8, strideD int, a *uint8, strideA int, b *uint8, strideB, width, height int)
-
-// The parameters of the functions for a mean value are the same as those of [compareMeanFunc], and the number of rows.
-
-// sadMean16Asm returns the sum of the absolute differences between the source and the mean of two blocks, for 16 columns.
-//
-//go:noescape
-func sadMean16Asm(source, a, b *uint8, stride, height int) int
-
-// sadMean8Asm returns the same for 8 columns.
-//
-//go:noescape
-func sadMean8Asm(source, a, b *uint8, stride, height int) int
-
-// satdMean16Asm returns the same after the transform of 4x4 pixels, for 16 columns.
-//
-//go:noescape
-func satdMean16Asm(source, a, b *uint8, stride, height int) int
-
-// satdMean8Asm returns the same after the transform for 8 columns and a multiple of 8 rows.
-//
-//go:noescape
-func satdMean8Asm(source, a, b *uint8, stride, height int) int
-
-// satdModes4Asm compares the nine predictions of a 4x4 block with the source. Refer to [kernels.satdModes4].
-//
-// Parameters:
-//   - source, p: refer to satdModes4.
-//   - orders: refer to [modeOrders].
-//   - results: gets the result of each mode. The function also writes the three numbers after them.
-//
-//go:noescape
-func satdModes4Asm(source, p *uint8, orders *[9][2][32]uint8, results *[12]uint32)
+import (
+	"github.com/avsuite-go/ffmpeg/x264/pixelasm"
+	"github.com/avsuite-go/kernels/base/cpu"
+)
 
 // modeOrders has the sources of the samples for each mode of a 4x4 block, without [predictDC]. Each row of the block is there two times.
 // The first list is for the mean values of two samples, and the second list is for those of three samples. A value of 128 or more gives
@@ -186,7 +77,7 @@ func newModeOrders() (orders [9][2][32]uint8) {
 func satdModes4(source, p []uint8, costs *[9]int) {
 	_, _ = source[3*sourceStride+3], p[4*outputStride]
 	var results [12]uint32
-	satdModes4Asm(&source[0], &p[0], &modeOrders, &results)
+	pixelasm.SATDModes4(&source[0], &p[0], &modeOrders, &results)
 	for mode := range costs {
 		costs[mode] = int(results[mode])
 	}
@@ -223,7 +114,7 @@ func compareMeanWith(compare func(source, a, b *uint8, stride, height int) int, 
 //   - compare: the assembly.
 //   - width, height: the size of the blocks.
 func compareManyAsm(
-	compare func(source *uint8, strideS int, pix *uint8, stride, height int, places, results *[mostPlaces]int, count int), width, height int,
+	compare func(source *uint8, strideS int, pix *uint8, stride, height int, places, results *int, count int), width, height int,
 ) compareManyFunc[uint8] {
 	return func(source, pix []uint8, stride int, places, results *[mostPlaces]int, count int) {
 		_ = source[(height-1)*sourceStride+width-1]
@@ -231,7 +122,7 @@ func compareManyAsm(
 		for _, at := range places[:count] {
 			_, _ = pix[at], pix[at+last]
 		}
-		compare(&source[0], sourceStride, &pix[0], stride, height, places, results, count)
+		compare(&source[0], sourceStride, &pix[0], stride, height, &places[0], &results[0], count)
 	}
 }
 
@@ -245,22 +136,22 @@ func addAssembly() {
 		}
 		switch width {
 		case 16:
-			k.sad[size], k.ssd[size] = compareWith(sad16Asm, 16, height), compareWith(ssd16Asm, 16, height)
-			k.satd[size], k.sadMany[size] = compareWith(satd16Asm, 16, height), compareManyAsm(sadMany16Asm, 16, height)
-			k.sadMean[size], k.satdMean[size] = compareMeanWith(sadMean16Asm, 16, height), compareMeanWith(satdMean16Asm, 16, height)
+			k.sad[size], k.ssd[size] = compareWith(pixelasm.SAD16, 16, height), compareWith(pixelasm.SSD16, 16, height)
+			k.satd[size], k.sadMany[size] = compareWith(pixelasm.SATD16, 16, height), compareManyAsm(pixelasm.SADMany16, 16, height)
+			k.sadMean[size], k.satdMean[size] = compareMeanWith(pixelasm.SADMean16, 16, height), compareMeanWith(pixelasm.SATDMean16, 16, height)
 		case 8:
-			k.sad[size], k.ssd[size] = compareWith(sad8Asm, 8, height), compareWith(ssd8Asm, 8, height)
-			k.satd[size], k.sadMany[size] = compareWith(satd8Asm, 8, height), compareManyAsm(sadMany8Asm, 8, height)
-			k.sadMean[size] = compareMeanWith(sadMean8Asm, 8, height)
+			k.sad[size], k.ssd[size] = compareWith(pixelasm.SAD8, 8, height), compareWith(pixelasm.SSD8, 8, height)
+			k.satd[size], k.sadMany[size] = compareWith(pixelasm.SATD8, 8, height), compareManyAsm(pixelasm.SADMany8, 8, height)
+			k.sadMean[size] = compareMeanWith(pixelasm.SADMean8, 8, height)
 			if height >= 8 {
-				k.satdMean[size] = compareMeanWith(satdMean8Asm, 8, height)
+				k.satdMean[size] = compareMeanWith(pixelasm.SATDMean8, 8, height)
 			}
 		case 4:
-			k.sad[size], k.satd[size] = compareWith(sad4Asm, 4, height), compareWith(satd4Asm, 4, height)
+			k.sad[size], k.satd[size] = compareWith(pixelasm.SAD4, 4, height), compareWith(pixelasm.SATD4, 4, height)
 		}
 	}
-	k.satd[size8x4], k.satd[size4x4] = compareWith(satd8x4Asm, 8, 4), compareWith(satd4x4Asm, 4, 4)
-	k.useComparisons(compareWith(sa8d16Asm, 16, 16), compareWith(sa8d8Asm, 8, 8))
+	k.satd[size8x4], k.satd[size4x4] = compareWith(pixelasm.SATD8x4, 8, 4), compareWith(pixelasm.SATD4x4, 4, 4)
+	k.useComparisons(compareWith(pixelasm.SA8D16, 16, 16), compareWith(pixelasm.SA8D8, 8, 8))
 
 	k.satdModes4 = satdModes4
 
@@ -271,7 +162,7 @@ func addAssembly() {
 			return
 		}
 		_, _, _ = dst[(height-1)*strideD+width-1], a[(height-1)*strideA+width-1], b[(height-1)*strideB+width-1]
-		meanAsm(&dst[0], strideD, &a[0], strideA, &b[0], strideB, width, height)
+		pixelasm.Mean(&dst[0], strideD, &a[0], strideA, &b[0], strideB, width, height)
 	}
 	byteKernels.AddAssembly(k, cpu.HasAssembly())
 }

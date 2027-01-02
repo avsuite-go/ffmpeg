@@ -28,6 +28,7 @@ type predictor[P sample] struct {
 	memory     interpolationMemory                 // The predictions with more bits than a pixel.
 	edge       [2][maxEdge]P                       // The samples at the edge of a block, and the same samples after a filter.
 	line       [5 * maxCUSize]P
+	intra      intraMemory[P]
 }
 
 // initialize allocates the buffers.
@@ -167,7 +168,7 @@ func (r *predictor[P]) compensate(dst *block[P], i int, src *picture[P], u regio
 	across, down, x, y := motionFilters(i, src.shiftX, src.shiftY, mv)
 	w, h := dst.area(i, u.width, u.height)
 	from := &src.planes[i]
-	interpolate(dst.from(i, u.part), dst.strides[i], from.pix, src.at(i, u.x, u.y)+y*from.stride+x, from.stride,
+	fastest[P]().interpolate(dst.from(i, u.part), dst.strides[i], from.pix, src.at(i, u.x, u.y)+y*from.stride+x, from.stride,
 		across, down, w, h, r.depth, &r.memory)
 }
 
@@ -183,7 +184,7 @@ func (r *predictor[P]) compensatePrecise(list, i int, src *picture[P], u region,
 	if i != 0 {
 		w, h = w>>src.shiftX, h>>src.shiftY
 	}
-	predictPrecise(list, from.pix, src.at(i, u.x, u.y)+y*from.stride+x, from.stride, across, down, w, h, r.depth, &r.memory)
+	fastest[P]().precise(list, from.pix, src.at(i, u.x, u.y)+y*from.stride+x, from.stride, across, down, w, h, r.depth, &r.memory)
 }
 
 // intraNeighbors tells which samples at the edge of a block are available.
@@ -358,7 +359,7 @@ func (r *predictor[P]) prepareChroma(c *cuData, part int, n *intraNeighbors, pla
 //   - size: The size of the block.
 func (r *predictor[P]) predictLuma(mode int, dst []P, stride, size int) {
 	filter := toInt(int(intraFilterFlags[mode])&size != 0)
-	predictIntra(dst, stride, r.edge[filter][:], size, mode, size <= 16, r.limit)
+	predictIntra(dst, stride, r.edge[filter][:], size, mode, size <= 16, r.limit, &r.intra)
 }
 
 // predictChroma makes a prediction of a color plane from the samples at the edge.
@@ -368,5 +369,5 @@ func (r *predictor[P]) predictLuma(mode int, dst []P, stride, size int) {
 //   - full: True if the color planes have the size of the plane for the brightness.
 func (r *predictor[P]) predictChroma(mode int, dst []P, stride, size int, full bool) {
 	filter := toInt(full && int(intraFilterFlags[mode])&size != 0)
-	predictIntra(dst, stride, r.edge[filter][:], size, mode, false, r.limit)
+	predictIntra(dst, stride, r.edge[filter][:], size, mode, false, r.limit, &r.intra)
 }

@@ -104,6 +104,7 @@ type searchLayer[P sample] struct {
 	root    entropyCoder // The states before and after a transform.
 	temp    entropyCoder
 	test    entropyCoder
+	results [3][2]transformResult // The results of the transform that is not divided.
 
 	// The index for these buffers is the logarithm of the size of the transform minus 2. They have the size of a coding
 	// tree unit.
@@ -141,6 +142,10 @@ type searcher[P sample] struct {
 	skipRecon    [16]P
 	flags        [2][2][maxPartitions]uint8 // The flags of the best mode for the colors.
 	cached       [16]cachedTransform
+
+	// These are the current transform of a color plane for each type of prediction. They are here so that the heap does not get them.
+	intraChroma transformBlock[P]
+	interChroma residualBlock[P]
 }
 
 // cachedTransform is the result for a transform in the first pass of the method that limits the depth by breadth.
@@ -301,8 +306,8 @@ type transformBlock[P sample] struct {
 //   - plane: The number of the plane.
 //   - part: The position in the coding unit.
 //   - log2Size: The logarithm of the size of the transform.
-func (s *searcher[P]) transformBlock(m *mode[P], depth, plane, part, log2Size int) *transformBlock[P] {
-	return &transformBlock[P]{
+func (s *searcher[P]) transformBlock(m *mode[P], depth, plane, part, log2Size int) transformBlock[P] {
+	return transformBlock[P]{
 		source: m.source.from(plane, part), prediction: m.prediction.from(plane, part),
 		residual: s.layers[depth].tempResidual.from(plane, part),
 		stride:   m.source.strides[plane], log2Size: log2Size, plane: plane, part: part,

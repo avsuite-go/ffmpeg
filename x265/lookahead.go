@@ -212,7 +212,7 @@ func (l *lookahead[P]) prepare(frames []*frame[P]) {
 		if l.adaptive {
 			w.adaptQuantizer(f)
 		}
-		l.estimateIntra(f)
+		l.estimateIntra(w, f)
 		f.lowReady = true
 	})
 }

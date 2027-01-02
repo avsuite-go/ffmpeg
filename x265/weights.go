@@ -239,7 +239,7 @@ func (w *weightFinder[P]) moveChroma(ref *frame[P], plane int, vectors []vector,
 			if mv.y&7 != 0 {
 				down = &chromaFilters[mv.y&7]
 			}
-			interpolate(to, from.stride, from.pix, at, from.stride, across, down, blockW, blockH, w.params.BitDepth, &w.memory)
+			fastest[P]().interpolate(to, from.stride, from.pix, at, from.stride, across, down, blockW, blockH, w.params.BitDepth, &w.memory)
 		}
 	}
 }
@@ -252,7 +252,7 @@ func (w *weightFinder[P]) moveChroma(ref *frame[P], plane int, vectors []vector,
 func (w *weightFinder[P]) cost(in *weightInput[P], with *weight) (cost uint32) {
 	ref := in.ref
 	if with != nil {
-		weighPixels(w.weighted, ref, in.stride, in.width, in.height, with.factors(w.params.BitDepth), w.params.BitDepth)
+		fastest[P]().weigh(w.weighted, ref, in.stride, in.width, in.height, with.factors(w.params.BitDepth), w.params.BitDepth)
 		ref = w.weighted
 	}
 	size, block := 8, 0

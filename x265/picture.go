@@ -326,7 +326,7 @@ func (r *reference[P]) applyWeight(finished, rows, rowsInSlice, slice int, p *Pa
 			y, h = y>>r.recon.shiftY, h>>r.recon.shiftY
 		}
 		at := from.at(0, y)
-		weighPixels(to.pix[at:], from.pix[at:], to.stride, to.width, h, r.weights[i], p.BitDepth)
+		fastest[P]().weigh(to.pix[at:], from.pix[at:], to.stride, to.width, h, r.weights[i], p.BitDepth)
 		to.extendRows(y, y+h)
 		if first == 0 {
 			to.extendTop()

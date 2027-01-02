@@ -59,11 +59,22 @@ type levelMap struct {
 // find reads the coefficients.
 //
 // Parameters:
-//   - scan: The order of the coefficients.
+//   - order: The order of the coefficients.
 //   - levels: The coefficients.
-//   - count: The number of coefficients that are not zero.
-func (m *levelMap) find(scan []uint16, levels []int16, count int) {
+//   - count: The number of coefficients that are not zero. It must be more than zero.
+func (m *levelMap) find(order *coefficientOrder, levels []int16, count int) {
 	*m = levelMap{}
+	if !findLevels(m, order, levels, count) {
+		m.findPlain(order.scan, levels, count)
+	}
+}
+
+// findPlain is find for all processors. The map must be empty.
+//
+// Parameters:
+//   - scan: The order of the coefficients.
+//   - levels, count: Refer to find.
+func (m *levelMap) findPlain(scan []uint16, levels []int16, count int) {
 	for at := 0; ; at += coefficientGroup {
 		group, order := at>>log2CoefficientGroup, scan[at:][:coefficientGroup]
 		var signs, flags uint16
@@ -104,7 +115,7 @@ func (e *entropyCoder) codeCoefficients(c *cuData, levels []int16, part, log2Siz
 	}
 	order := c.orderOf(part, log2Size, luma)
 	var m levelMap
-	m.find(order.scan, levels, count)
+	m.find(&order, levels, count)
 	last := int(order.scan[m.last])
 	lastGroup := m.last >> log2CoefficientGroup
 	var groups uint64

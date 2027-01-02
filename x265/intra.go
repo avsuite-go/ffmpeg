@@ -94,51 +94,55 @@ var (
 	inverseAngles = [8]int16{4096, 1638, 910, 630, 482, 390, 315, 256}
 )
 
+// intraMemory has the temporary samples of a prediction.
+type intraMemory[P sample] struct {
+	line   [maxTUSize + 2 + 2*maxTUSize]P // The samples above the block, and samples from the left side before them.
+	turned [maxTUSize * maxTUSize]P       // A prediction with its rows and columns in exchange.
+}
+
 // predictAngle makes a prediction that continues the samples in one direction.
 //
 // Parameters:
 //   - dst, stride: The output and the distance between its rows.
-//   - edge: The samples at the edge.
+//   - edge: The samples at the edge, and one more sample with any value.
 //   - size: The size of the block.
 //   - mode: The mode, from 2 to 34.
 //   - filter: True to make the change at the edge smaller. This is only for the horizontal and the vertical mode.
 //   - limit: The largest value of a pixel.
-func predictAngle[P sample](dst []P, stride int, edge []P, size, mode int, filter bool, limit int) {
+//   - memory: The temporary samples.
+func predictAngle[P sample](dst []P, stride int, edge []P, size, mode int, filter bool, limit int, memory *intraMemory[P]) {
 	n := 2 * size
+	first, other, offset, out, strideO := 1, n+1, mode-modeVertical, dst, stride
 	horizontal := mode < 18
-	above, left := edge[1:][:n], edge[n+1:][:n]
-	offset := mode - modeVertical
 	if horizontal {
 		// A horizontal mode is a vertical mode with an exchange of the rows and the columns.
-		above, left = left, above
-		offset = modeHorizontal - mode
+		first, other, offset, out, strideO = other, first, modeHorizontal-mode, memory.turned[:], size
 	}
-	angle := int(intraAngles[8+offset])
-	if angle == 0 {
-		for y := range size {
-			copy(dst[y*stride:][:size], above)
-		}
+	above, left := edge[first:][:n], edge[other:][:n]
+	switch angle := int(intraAngles[8+offset]); {
+	case angle == 0:
+		copyBlock(out, strideO, above, 0, size, size)
 		if filter {
 			for y := range size {
-				dst[y*stride] = P(clip3(0, limit, int(above[0])+(int(left[y])-int(edge[0]))>>1))
+				out[y*strideO] = P(clip3(0, limit, int(above[0])+(int(left[y])-int(edge[0]))>>1))
 			}
 		}
-	} else {
-		var buffer [maxTUSize + 2 + 2*maxTUSize]P
+	case angle > 0:
+		fastest[P]().slant(out, strideO, edge, first, size, angle)
+	default:
 		const start = maxTUSize // The position of the corner.
-		buffer[start] = edge[0]
-		copy(buffer[start+1:], above)
-		if angle < 0 {
-			sum := 128
-			for i := range -((size * angle) >> 5) - 1 {
-				sum += int(inverseAngles[-offset-1])
-				buffer[start-1-i] = left[sum>>8-1]
-			}
+		line := &memory.line
+		line[start] = edge[0]
+		copy(line[start+1:], above[:size])
+		sum := 128
+		for i := range -((size * angle) >> 5) - 1 {
+			sum += int(inverseAngles[-offset-1])
+			line[start-1-i] = left[sum>>8-1]
 		}
-		fastest[P]().slant(dst, stride, buffer[:], start+1, size, angle)
+		fastest[P]().slant(out, strideO, line[:], start+1, size, angle)
 	}
 	if horizontal {
-		transposeSquare(dst, stride, size)
+		fastest[P]().turn(dst, stride, out, strideO, size)
 	}
 }
 
@@ -165,15 +169,17 @@ func slant[P sample](dst []P, stride int, line []P, at, size, angle int) {
 	}
 }
 
-// transposeSquare exchanges the rows and the columns of a block.
+// turnSquare copies a block and exchanges its rows and its columns.
 //
 // Parameters:
-//   - pix, stride: The block and the distance between its rows.
+//   - dst, strideD: The output and the distance between its rows.
+//   - src, strideS: The block and the distance between its rows.
 //   - size: The size of the block.
-func transposeSquare[P sample](pix []P, stride, size int) {
+func turnSquare[P sample](dst []P, strideD int, src []P, strideS, size int) {
 	for y := range size {
-		for x := y + 1; x < size; x++ {
-			pix[y*stride+x], pix[x*stride+y] = pix[x*stride+y], pix[y*stride+x]
+		row := dst[y*strideD:][:size]
+		for x := range row {
+			row[x] = src[x*strideS+y]
 		}
 	}
 }
@@ -187,13 +193,14 @@ func transposeSquare[P sample](pix []P, stride, size int) {
 //   - mode: The mode.
 //   - filter: True to make the change at the edges smaller.
 //   - limit: The largest value of a pixel.
-func predictIntra[P sample](dst []P, stride int, edge []P, size, mode int, filter bool, limit int) {
+//   - memory: The temporary samples.
+func predictIntra[P sample](dst []P, stride int, edge []P, size, mode int, filter bool, limit int, memory *intraMemory[P]) {
 	switch mode {
 	case modePlanar:
 		fastest[P]().planar(dst, stride, edge, size)
 	case modeDC:
 		predictMean(dst, stride, edge, size, filter)
 	default:
-		predictAngle(dst, stride, edge, size, mode, filter, limit)
+		predictAngle(dst, stride, edge, size, mode, filter, limit, memory)
 	}
 }

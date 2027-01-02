@@ -101,13 +101,13 @@ func (s *searcher[P]) encodeIntraLuma(m *mode[P], g *geometry, depth, part int, 
 			states.root.load(e)
 		}
 		b := s.transformBlock(m, g.depth, 0, part, log2Size)
-		s.predictBlock(c, b, depth)
+		s.predictBlock(c, &b, depth)
 		setTransform(c, part, depth, fullDepth)
 		if s.params.RDOQ != 0 {
 			e.estimateCosts(log2Size, true)
 		}
 		levels := layer.levels[0][part<<unitShift:]
-		count := s.reconstruct(c, b, levels, recon, stride, false)
+		count := s.reconstruct(c, &b, levels, recon, stride, false)
 		coded := toInt(count != 0)
 		flag = uint8(coded << depth)
 		c.setCBF(flag, 0, part, fullDepth)
@@ -187,7 +187,7 @@ func (s *searcher[P]) encodeIntraSmall(m *mode[P], g *geometry, depth, part int,
 	recon, stride := layer.recon.from(0, part), layer.recon.size
 	levels := layer.levels[0][part<<unitShift:]
 	b := s.transformBlock(m, g.depth, 0, part, log2Size)
-	s.predictBlock(c, b, depth)
+	s.predictBlock(c, &b, depth)
 	fill(c.units(c.tuDepth, part, fullDepth), uint8(depth))
 	states.root.load(e)
 	if s.params.RDOQ != 0 {
@@ -199,7 +199,7 @@ func (s *searcher[P]) encodeIntraSmall(m *mode[P], g *geometry, depth, part int,
 		if skip {
 			to, toStride, toLevels = s.skipRecon[:], size, s.skipLevels[:]
 		}
-		count := s.reconstruct(c, b, toLevels, to, toStride, skip)
+		count := s.reconstruct(c, &b, toLevels, to, toStride, skip)
 		if skip && count == 0 {
 			break
 		}
@@ -257,10 +257,10 @@ func (s *searcher[P]) quantIntraLuma(m *mode[P], g *geometry, depth, part, low, 
 		return
 	}
 	b := s.transformBlock(m, g.depth, 0, part, log2Size)
-	s.predictBlock(c, b, depth)
+	s.predictBlock(c, &b, depth)
 	fill(c.units(c.tuDepth, part, fullDepth), uint8(depth))
 	to := &s.recon.planes[0]
-	count := s.reconstruct(c, b, c.coeffs[0][part<<unitShift:], to.pix[s.reconAt(c, 0, part):], to.stride, false)
+	count := s.reconstruct(c, &b, c.coeffs[0][part<<unitShift:], to.pix[s.reconAt(c, 0, part):], to.stride, false)
 	c.setCBF(uint8(toInt(count != 0)<<depth), 0, part, fullDepth)
 }
 
@@ -379,7 +379,8 @@ func (s *searcher[P]) forChromaBlocks(m *mode[P], g *geometry, depth, part int, 
 		var near intraNeighbors
 		findNeighbors(c, at, t.depth, false, &near)
 		for plane := 1; plane < 3; plane++ {
-			b := s.transformBlock(m, g.depth, plane, at, t.log2Size)
+			b := &s.intraChroma
+			*b = s.transformBlock(m, g.depth, plane, at, t.log2Size)
 			s.prepareChroma(c, at, &near, plane)
 			s.predictChroma(c.chromaModeOf(at), b.prediction, b.stride, 1<<t.log2Size, c.format == chroma444)
 			encode(b)

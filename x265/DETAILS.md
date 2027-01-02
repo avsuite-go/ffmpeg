@@ -37,7 +37,8 @@ Most types are generic for the size of a sample: `uint8` for 8 bits, and `uint16
 | `entropy.go`, `coefficients.go`, `syntax.go`, `bitstream.go` | Write the blocks with arithmetic codes |
 | `filter.go`, `deblock.go`, `sao.go` | Filter the decoded pictures, and measure the quality |
 | `headers.go`, `parametersets.go`, `sei.go`, `nal.go` | Write the headers and the messages |
-| `pixel.go`, `kernels.go`, `kernels_vector.go`, `transform_vector.go` | The functions for blocks, and their versions with vector code |
+| `pixel.go`, `kernels.go`, `kernels_vector.go`, `transform_vector.go`, `transform_factors.go` | The functions for blocks, and their versions with vector code |
+| `*_asm_amd64.s`, `*_asm_amd64.go` | The versions with assembly |
 
 The inverse transforms are in the package `internal/hevcdct` of the core module, because the HEVC decoder uses the same functions. The filters for positions between the pixels are in the module `ffmpeg` of [avsuite-go/kernels](https://github.com/avsuite-go/kernels). The decoder also uses them.
 
@@ -47,7 +48,7 @@ The encoder uses the two methods of x265 together. Some goroutines encode differ
 
 The number of pictures that the encoder works on at the same time changes the output, the same as in x265. The number of processors also changes it, because x265 uses this number to divide the work of the lookahead. Use `-threads 1 -x265-params pools=1` to get the same stream on all computers.
 
-### Vector code
+### Vector code and assembly
 
 `kernels.go` has a table of functions for pixels with 8 bits, a table for pixels with more bits, and a table for coefficients. `kernels_vector.go` and `transform_vector.go` put faster functions into these tables if the processor has AVX2. On arm64 and WebAssembly, the same code uses pairs of vectors with 128 bits.
 
@@ -55,7 +56,16 @@ The number of pictures that the encoder works on at the same time changes the ou
 - The transforms of 4x4 and 8x8 values multiply by the full matrix. The transforms of 16x16 and 32x32 values first calculate the sums and the differences of opposite rows.
 - Processors from Intel need a long time to change between vectors with 256 bits and old instructions with 128 bits. The compiler uses the old instructions to copy small vectors. Thus the functions keep the factors of a matrix in full vectors, and erase the upper halves of the registers at the end.
 
-`TestKernels` and `TestCoefficientKernels` compare the functions with the plain code.
+On amd64, assembly replaces most of these functions for pixels with 8 bits, and all of them for coefficients. Pixels with more bits use the vector code, but their coefficients use the assembly.
+
+- `kernels_asm_amd64.go` and `transform_asm_amd64.go` declare the assembly, examine the sizes, and put the functions into the tables. `kernels_noasm.go` is for programs without assembly, and `kernels_asmonly.go` is for programs without vector code.
+- `block_asm_amd64.s` copies, fills, subtracts and adds blocks. `intra_asm_amd64.s` has the predictions from the same picture.
+- `interpolate_asm_amd64.s` has the filters for positions between the pixels. A block that needs the two directions first goes through the filter for the rows.
+- `transform_asm_amd64.s` has the transforms, the quantizers, the search for coefficients that are not zero, and the weights. For 16x16 and 32x32 values, the code examines the size of the values. If their sums fit in 16 bits, the code uses a faster method.
+- The comparison of blocks and the mean of two blocks are in the package `x264/pixelasm`, because the x264 encoder uses the same functions. Thus the module `x265` needs the module `x264`.
+- The functions for copies and for coefficients that get pointers to local variables are not in the tables. A call through a table puts these variables on the heap.
+
+`TestKernels`, `TestCoefficientKernels`, `TestBlocks` and `TestLevelMap` compare the functions with the plain code.
 
 ## Speed
 

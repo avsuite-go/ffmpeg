@@ -401,12 +401,12 @@ func (s *searcher[P]) encodeWhole(m *mode[P], g *geometry, part, depth int, t *c
 		for plane := 1; plane < 3; plane++ {
 			for i := range t.sections {
 				at := part + i*t.units
-				b := residualBlock[P]{
+				s.interChroma = residualBlock[P]{
 					plane: plane, part: at, depth: depth, log2Size: t.log2Size, result: &results[plane][i],
 					levels: layer.levels[plane][c.chromaLevelAt(at):],
 					to:     layer.transformed.from(plane, at), stride: layer.transformed.strides[plane],
 				}
-				yield(&b, c.cbf[plane][at:][:t.units], c.transformSkip[plane][at:][:t.units])
+				yield(&s.interChroma, c.cbf[plane][at:][:t.units], c.transformSkip[plane][at:][:t.units])
 			}
 		}
 	}
@@ -492,21 +492,21 @@ func (s *searcher[P]) encodeTransform(m *mode[P], g *geometry, part, depth int, 
 	}
 	t, chroma := chromaTransformOf(c, g, depth, part)
 	full := transformCost{rate: maxCost}
-	var results [3][2]transformResult
-	layer := &s.layers[log2Size-2]
+	layer, results := &s.layers[log2Size-2], &s.layers[fullDepth].results
+	*results = [3][2]transformResult{}
 	root, test := &s.layers[fullDepth].root, &s.layers[fullDepth].test
 	root.load(e)
 	if whole {
-		full = s.encodeWhole(m, g, part, depth, &t, chroma, writeDivision, &results)
+		full = s.encodeWhole(m, g, part, depth, &t, chroma, writeDivision, results)
 		if s.params.LimitTU != 0 && split {
 			split = !isResidualFlat(&results[0][0], layer.levels[0][part<<unitShift:][:1<<(2*log2Size)])
 		}
 		if save {
-			cached.cost, cached.results, cached.state = full, results, e.coderState
+			cached.cost, cached.results, cached.state = full, *results, e.coderState
 		}
 	}
 	if load {
-		full, results, e.coderState = cached.cost, cached.results, cached.state
+		full, *results, e.coderState = cached.cost, cached.results, cached.state
 		whole = true
 	}
 	if split {

@@ -161,7 +161,7 @@ func (q *quantizer[P]) forward(c *cuData, source []P, sourceStride int, residual
 		shiftDown(coefficients, size, residual, stride, size, uint(-shift))
 	default:
 		if log2Size == 2 && luma && intra {
-			forwardSine(coefficients, residual, stride, depth)
+			levelKernels.Best.sine(coefficients, residual, stride, depth)
 		} else {
 			q.transform(coefficients, residual, stride, size)
 		}
@@ -264,7 +264,7 @@ func (q *quantizer[P]) inverse(c *cuData, residual []int16, stride int, levels [
 //   - order: The order of the coefficients.
 func (q *quantizer[P]) hideSigns(levels []int16, count int, order coefficientOrder) int {
 	m := &q.levels
-	m.find(order.scan, levels, count)
+	m.find(&order, levels, count)
 	lastGroup := m.last >> log2CoefficientGroup
 	m.flags[lastGroup] <<= 15 - m.last&15
 	for group := lastGroup; group >= 0; group-- {
